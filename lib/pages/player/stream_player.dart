@@ -699,6 +699,7 @@ class StreamPlayerState extends State<StreamPlayer> {
             child: Stack(
               fit: StackFit.expand,
               children: [
+                const ColoredBox(color: Colors.black),
                 Video(
                   key: _videoKey,
                   controller: controller,
@@ -739,7 +740,6 @@ class StreamPlayerState extends State<StreamPlayer> {
                     child: PlayerTheme(child: PlayerControls(state: state)),
                   ),
                   fit: BoxFit.contain,
-                  aspectRatio: 16 / 9,
                   pip: const PipConfig(
                     autoEnter: true,
                     preferredSize: Size(1920 / 5, 1080 / 5),

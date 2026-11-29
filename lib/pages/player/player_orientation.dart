@@ -1,8 +1,12 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 
 class PlayerOrientation {
-  static Future<void> lockLandscape() {
-    return SystemChrome.setPreferredOrientations(const [
+  static Future<void> lockLandscape() async {
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: []);
+    }
+    await SystemChrome.setPreferredOrientations(const [
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);

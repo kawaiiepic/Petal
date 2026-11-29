@@ -128,6 +128,8 @@ class _AppNavigationState extends State<AppNavigation> {
       builder: (context, retained, _) {
       final miniVisible = retained != null && dockVisible;
       final collapsed = miniVisible && _miniCollapsed;
+      final clearance = DockClearance.calculate(visible: dockVisible,
+        safeBottom: bottomInset, miniExpanded: miniVisible && !collapsed);
       return RefreshTrigger(
       key: PetalApp.refreshTriggerKey,
       onRefresh: () async {
@@ -164,7 +166,9 @@ class _AppNavigationState extends State<AppNavigation> {
                   children: [
                     NotificationListener<ScrollNotification>(
                       onNotification: _onMiniScroll,
-                      child: home
+                      child: DockClearance(
+                        bottom: clearance,
+                        child: home
                         ? PrimaryScrollController(
                             controller: _homeScroll,
                             child: widget.child,
@@ -173,11 +177,12 @@ class _AppNavigationState extends State<AppNavigation> {
                             // Search already reserves space in its scroll view.
                             padding: EdgeInsets.only(
                               bottom: !search && !overview && dockVisible
-                                  ? bottomInset + IosNavigationDock.clearance + (miniVisible && !collapsed ? 64 : 0)
+                                  ? clearance
                                   : 0,
                             ),
                             child: widget.child,
                           ),
+                      ),
                     ),
                     if (dockVisible)
                       Positioned(

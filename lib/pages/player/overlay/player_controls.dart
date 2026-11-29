@@ -567,9 +567,8 @@ class _PlayerControlsState extends State<PlayerControls> {
           )),
         )),
         SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-            child: Column(
+          minimum: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+          child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
@@ -616,7 +615,13 @@ class _PlayerControlsState extends State<PlayerControls> {
                           ControlButton(onTap: _playNextEpisode,
                             icon: const Icon(LucideIcons.skipForward, size: 20)),
                         ],
-                        SubtitleAudioMenuButton(player: player, onChanged: () => setState(() {})),
+                        SubtitleAudioMenuButton(
+                          key: ValueKey((mediaId, _isShow ? episode.seasonNumber : null,
+                            _isShow ? episode.episodeNumber : null)),
+                          player: player, mediaId: mediaId,
+                          season: _isShow ? episode.seasonNumber : null,
+                          episode: _isShow ? episode.episodeNumber : null,
+                          onChanged: () => setState(() {})),
                         PlayerSettingsMenuButton(player: player),
                         ControlButton(onTap: _toggleFullscreen,
                           icon: Icon(_isFullscreen() ? RadixIcons.exitFullScreen : RadixIcons.enterFullScreen, size: 20)),
@@ -631,7 +636,6 @@ class _PlayerControlsState extends State<PlayerControls> {
                 ),
               ],
             ),
-          ),
         ),
       ],
     );

@@ -1,3 +1,4 @@
+import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/api.dart';
@@ -171,7 +172,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
               itemBuilder: (_, i) => PublicHistoryCard(key: ValueKey(filtered[i].key), play: filtered[i]))),
         ],
       ],
-      SliverToBoxAdapter(child: SizedBox(height: 32 + MediaQuery.viewPaddingOf(context).bottom + (compact ? 82 : 0))),
+      SliverToBoxAdapter(child: SizedBox(height: 16 + (compact ? DockClearance.of(context) : 16))),
     ]);
   }
 }

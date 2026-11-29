@@ -357,8 +357,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       SliverToBoxAdapter(
                         child: SizedBox(
                           height: compact
-                              ? IosNavigationDock.clearance +
-                                    MediaQuery.viewPaddingOf(context).bottom
+                              ? DockClearance.of(context)
                               : 32,
                         ),
                       ),

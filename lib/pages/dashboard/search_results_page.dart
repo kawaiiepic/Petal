@@ -6,7 +6,6 @@ import 'package:petal/widgets/media/media_artwork.dart';
 import 'package:petal/models/tmdb/person_search_result.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:go_router/go_router.dart';
-import 'package:petal/api/retained_player.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/api_cache.dart';
 import 'package:petal/api/social_api.dart';
@@ -420,16 +419,14 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
               slivers.add(_message(LucideIcons.search, 'No results found',
                 'No movies, shows, actors or profiles match “${_query}”.'));
             }
-            return ValueListenableBuilder(valueListenable: RetainedPlayer.instance.available,
-              builder: (context, retained, _) => CustomScrollView(
+            return CustomScrollView(
                 controller: _scroll, primary: false,
                 slivers: [
                   ...slivers,
                   SliverToBoxAdapter(child: SizedBox(height: compact
-                    ? IosNavigationDock.clearance + MediaQuery.viewPaddingOf(context).bottom +
-                      (retained != null ? 64 : 0) : 24)),
+                    ? DockClearance.of(context) : 24)),
                 ],
-              ));
+              );
             },
           ),
         ),

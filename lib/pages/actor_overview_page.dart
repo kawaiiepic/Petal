@@ -1,3 +1,4 @@
+import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/models/media_type.dart';
@@ -162,7 +163,7 @@ class _ActorOverviewPageState extends State<ActorOverviewPage> {
           if (filtered.isEmpty)
             const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(20), child: Text('No credits found.')))
           else _grid(filtered, compact),
-          SliverToBoxAdapter(child: SizedBox(height: 32 + MediaQuery.viewPaddingOf(context).bottom + (compact ? 82 : 0))),
+          SliverToBoxAdapter(child: SizedBox(height: 16 + (compact ? DockClearance.of(context) : 16))),
         ]);
       },
     );

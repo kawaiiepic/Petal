@@ -25,7 +25,8 @@ class IosNavigationDock extends StatelessWidget {
   });
 
   // Leave enough space for content above the floating dock.
-  static const clearance = 82.0;
+  static const clearance = 76.0;
+  static const miniPlayerClearance = 60.0;
 
   final DockDestination selectedDestination;
   final ValueChanged<DockDestination> onSelected;
@@ -58,4 +59,23 @@ class IosNavigationDock extends StatelessWidget {
       ),
     );
   }
+}
+
+ 
+/// A single source of truth for the floating dock's scroll clearance.
+class DockClearance extends InheritedWidget {
+  const DockClearance({super.key, required this.bottom, required super.child});
+  final double bottom;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DockClearance>()?.bottom ?? 0;
+
+  static double calculate({required bool visible, required double safeBottom,
+    required bool miniExpanded}) => visible
+      ? safeBottom + IosNavigationDock.clearance +
+          (miniExpanded ? IosNavigationDock.miniPlayerClearance : 0)
+      : 0;
+
+  @override
+  bool updateShouldNotify(DockClearance oldWidget) => bottom != oldWidget.bottom;
 }

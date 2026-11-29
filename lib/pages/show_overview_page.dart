@@ -353,9 +353,7 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
                     16, 16, 16,
-                    32 + (TvLayout.isCompact(context) && MediaQuery.viewInsetsOf(context).bottom == 0
-                        ? MediaQuery.viewPaddingOf(context).bottom + IosNavigationDock.clearance
-                        : 0),
+                    16 + (TvLayout.isCompact(context) ? DockClearance.of(context) : 16),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

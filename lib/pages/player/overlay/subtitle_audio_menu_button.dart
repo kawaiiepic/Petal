@@ -1,5 +1,7 @@
 import 'package:petal/pages/player/overlay/player_glass_panel.dart';
 import 'package:petal/api/playback_preferences.dart';
+import 'package:petal/api/open_subtitles_api.dart';
+import 'package:petal/utils/app_notifications.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:petal/pages/player/overlay/control_button.dart';
 import 'package:petal/theme/app_typography.dart';
@@ -8,7 +10,86 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 class SubtitleAudioMenuButton extends StatelessWidget {
   final Player player;
   final VoidCallback onChanged;
-  const SubtitleAudioMenuButton({super.key, required this.player, required this.onChanged});
+  final int mediaId;
+  final int? season;
+  final int? episode;
+  const SubtitleAudioMenuButton({super.key, required this.player, required this.onChanged,
+    this.mediaId = 0, this.season, this.episode});
+
+  Future<void> _searchOnline(BuildContext context, Offset anchor) async {
+    final media = player.state.playlist.medias;
+    final index = player.state.playlist.index;
+    if (index < 0 || index >= media.length) return;
+    final uri = media[index].uri;
+    bool stillPlaying() {
+      final current = player.state.playlist;
+      return context.mounted && current.index >= 0 &&
+        current.index < current.medias.length && current.medias[current.index].uri == uri;
+    }
+    bool allLanguages = false;
+    OnlineSubtitle? selected;
+    do {
+      final language = allLanguages ? null : PlaybackPreferences.instance.subtitleLanguage;
+      final request = OpenSubtitlesApi.search(mediaId: mediaId,
+        season: season, episode: episode, language: language);
+      bool searchAll = false;
+      selected = await showPlayerGlassPanel<OnlineSubtitle>(context,
+        title: 'OpenSubtitles', anchor: anchor,
+        builder: (panelContext) => FutureBuilder<List<OnlineSubtitle>>(
+          future: request,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: Padding(padding: EdgeInsets.all(24),
+                child: CircularProgressIndicator()));
+            }
+            return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (snapshot.hasError)
+                  Padding(padding: const EdgeInsets.all(12),
+                    child: Text(OpenSubtitlesApi.errorMessage(snapshot.error!)))
+                else if (snapshot.data?.isEmpty ?? true)
+                  const Padding(padding: EdgeInsets.all(12), child: Text('No matching subtitles found.'))
+                else
+                  for (final result in snapshot.data!)
+                    GestureDetector(behavior: HitTestBehavior.opaque,
+                      onTap: () => closePlayerPanel(panelContext, result),
+                      child: Padding(padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+                        child: Row(children: [
+                          const Icon(LucideIcons.download, size: 18),
+                          const SizedBox(width: 10),
+                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(result.release, maxLines: 2, overflow: TextOverflow.ellipsis),
+                            Text('${result.language.toUpperCase()}${result.hearingImpaired ? ' · SDH' : ''}',
+                              style: const TextStyle(fontSize: 12)),
+                          ])),
+                        ]))),
+                if (!allLanguages)
+                  GestureDetector(behavior: HitTestBehavior.opaque,
+                    onTap: () { searchAll = true; closePlayerPanel(panelContext); },
+                    child: const Padding(padding: EdgeInsets.all(12), child: Text('Search all languages'))),
+              ]);
+          },
+        ));
+      if (!stillPlaying()) return;
+      if (!searchAll) break;
+      allLanguages = true;
+    } while (true);
+    final result = selected;
+    if (result == null || !stillPlaying()) return;
+    try {
+      final data = await OpenSubtitlesApi.download(result);
+      if (!stillPlaying()) return;
+      await PlaybackPreferences.instance.update(subtitle: result.language, enabled: true);
+      if (!stillPlaying()) return;
+      await player.setSubtitleTrack(SubtitleTrack.data(data,
+        title: 'OpenSubtitles · ${result.release}', language: result.language));
+      if (stillPlaying()) onChanged();
+    } catch (error) {
+      if (stillPlaying()) AppNotifications.sendNotification(
+        const Text('OpenSubtitles'), Text(OpenSubtitlesApi.errorMessage(error)));
+    }
+  }
+
 
   Future<void> _open(BuildContext context) async {
     final anchor = playerMenuAnchor(context);
@@ -27,6 +108,7 @@ class SubtitleAudioMenuButton extends StatelessWidget {
     if (!context.mounted || subtitles == null) return;
     if (subtitles!) {
       SubtitleTrack? selected;
+      bool online = false;
       final current = player.state.track.subtitle.id;
       await showPlayerMenu(
         context, anchor: anchor, title: 'Subtitles',
@@ -34,14 +116,18 @@ class SubtitleAudioMenuButton extends StatelessWidget {
           PlayerMenuAction(label: 'Off',
             icon: current == 'no' ? const Icon(LucideIcons.check) : null,
             onPressed: () => selected = SubtitleTrack.no()),
+          if (mediaId > 0) PlayerMenuAction(label: 'Find on OpenSubtitles',
+            icon: const Icon(LucideIcons.search), onPressed: () => online = true),
           for (final track in player.state.tracks.subtitle.where((t) => t.id != 'auto' && t.id != 'no'))
             PlayerMenuAction(label: track.title ?? track.language ?? track.id,
               icon: current == track.id ? const Icon(LucideIcons.check) : null,
               onPressed: () => selected = track),
         ],
       );
+      if (!context.mounted) return;
+      if (online) { await _searchOnline(context, anchor); return; }
       final track = selected;
-      if (!context.mounted || track == null) return;
+      if (track == null) return;
       await PlaybackPreferences.instance.update(subtitle: track.language, enabled: track.id != 'no');
       await player.setSubtitleTrack(track);
     } else {
