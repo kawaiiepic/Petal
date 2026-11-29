@@ -76,6 +76,63 @@ class StreamPlayerState extends State<StreamPlayer> {
   bool _finishedThisSession = false;
 
   Timer? _saveProgress;
+  Timer? _presenceTimer;
+  bool _presenceSent = false;
+  PlaybackItem? _presenceItem;
+  String? _presenceTitle, _presenceEpisodeTitle;
+
+  void _stopPresence() {
+    if (_presenceSent && _profileKey == BackendApi.profileCacheKey && _ownsPlayer) {
+      BackendApi.presence?.sendStop();
+    }
+    _presenceSent = false;
+  }
+
+  void _publishPresence() {
+    if (!mounted || !_ownsPlayer || _profileKey == null ||
+        _profileKey != BackendApi.profileCacheKey || _leaving || _switching ||
+        _failure != null || isOffline || player.state.completed ||
+        player.state.duration <= Duration.zero || _item.mediaId <= 0) {
+      _stopPresence();
+      return;
+    }
+    final ep = _item.episode;
+    if (!identical(_presenceItem, _item) || _presenceTitle == null) return;
+    BackendApi.presence?.sendHeartbeat(tmdbId: _item.mediaId,
+      mediaType: ep == null ? 'movie' : 'show', season: ep?.seasonNumber,
+      episode: ep?.episodeNumber, position: player.state.position.inSeconds,
+      duration: player.state.duration.inSeconds, title: _presenceTitle,
+      episodeTitle: _presenceEpisodeTitle, playing: player.state.playing);
+    _presenceSent = true;
+  }
+
+  Future<void> _loadPresenceTitle() async {
+    final item = _item;
+    _presenceItem = item;
+    _presenceTitle = null;
+    _presenceEpisodeTitle = null;
+    try {
+      final ep = item.episode;
+      if (ep == null) {
+        final movie = await TMDB.movie(item.mediaId);
+        if (!mounted || !_ownsPlayer || !identical(item, _item)) return;
+        _presenceTitle = movie.title;
+      } else {
+        final show = await TMDB.tvShow(item.mediaId);
+        if (!mounted || !_ownsPlayer || !identical(item, _item)) return;
+        _presenceTitle = show.name;
+        try {
+          final episode = await TMDB.tvEpisode(item.mediaId, ep.seasonNumber, ep.episodeNumber);
+          if (!mounted || !_ownsPlayer || !identical(item, _item)) return;
+          _presenceEpisodeTitle = episode.name;
+        } catch (_) {}
+      }
+    } catch (_) {
+      if (!mounted || !_ownsPlayer || !identical(item, _item)) return;
+      _presenceTitle = 'Media ${item.mediaId}';
+    }
+    _publishPresence();
+  }
   StreamSubscription<(bool, Duration)>? _discordSub;
 
   @override
@@ -114,6 +171,8 @@ class StreamPlayerState extends State<StreamPlayer> {
     );
 
     _watchPlayback();
+    _presenceTimer = Timer.periodic(const Duration(seconds: 10), (_) => _publishPresence());
+    _subscriptions.add(player.stream.playing.listen((_) => _publishPresence()));
     _opening = _retained.serialize(() async {
       if (!mounted || !_ownsPlayer) return;
       if (retained != null && _retained.loaded == retained) {
@@ -124,7 +183,7 @@ class StreamPlayerState extends State<StreamPlayer> {
         _lastWrittenProgress = retained.lastWritten;
         setState(() => _switching = false);
         await player.play();
-        if (mounted && _ownsPlayer && !isOffline) _setupDiscord();
+        if (mounted && _ownsPlayer && !isOffline) { _setupDiscord(); unawaited(_loadPresenceTitle()); }
       } else {
         await player.stop();
         if (mounted && _ownsPlayer) await _startStream();
@@ -140,6 +199,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   Future<void> _leave() async {
     if (_leaving) return;
     _leaving = true;
+    _stopPresence();
     try {
       if (_ownsPlayer) await player.pause();
       await _saveCurrentProgress();
@@ -282,6 +342,7 @@ class StreamPlayerState extends State<StreamPlayer> {
       player.stream.completed.listen((done) {
         if (!_ownsPlayer || _switching || _failure != null) return;
         // End-of-file alone is not evidence of 90% progress.
+        if (done) _stopPresence();
         if (done &&
             !_finishedThisSession &&
             WatchProgress.isWatched(_ratio())) {
@@ -510,7 +571,7 @@ class StreamPlayerState extends State<StreamPlayer> {
       if (!mounted || !_ownsPlayer) return;
       _retained.loaded = RetainedMedia(item: _item, source: stream, profileKey: _profileKey);
       setState(() => _switching = false);
-      if (!isOffline) _setupDiscord();
+      if (!isOffline) { _setupDiscord(); unawaited(_loadPresenceTitle()); }
     } catch (_) {
       if (mounted) _handleFailure();
     }
@@ -662,6 +723,8 @@ class StreamPlayerState extends State<StreamPlayer> {
 
   @override
   void dispose() {
+    _presenceTimer?.cancel();
+    _stopPresence();
     final owns = _ownsPlayer;
     if (owns) {
       unawaited(_saveCurrentProgress());

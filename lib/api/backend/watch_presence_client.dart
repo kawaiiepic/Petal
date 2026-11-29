@@ -58,6 +58,7 @@ class WatchPresenceClient {
 
   void _scheduleReconnect() {
     if (_disposed) return;
+    _sessionsController.add(const []);
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(const Duration(seconds: 3), connect);
   }
@@ -71,8 +72,10 @@ class WatchPresenceClient {
     required int duration,
     String? title,
     String? episodeTitle,
+    bool playing = true,
   }) {
-    _channel?.sink.add(
+    if (_disposed || _channel == null) return;
+    try { _channel?.sink.add(
       jsonEncode({
         'type': 'heartbeat',
         'profileId': profileId,
@@ -84,12 +87,14 @@ class WatchPresenceClient {
         'episode': episode,
         'position': position,
         'duration': duration,
+        'playing': playing,
       }),
-    );
+    ); } catch (_) {}
   }
 
   void sendStop() {
-    _channel?.sink.add(jsonEncode({'type': 'stop', 'profileId': profileId}));
+    if (_disposed) return;
+    try { _channel?.sink.add(jsonEncode({'type': 'stop', 'profileId': profileId})); } catch (_) {}
   }
 
   void startHeartbeatLoop({

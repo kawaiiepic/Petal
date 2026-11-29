@@ -1,6 +1,8 @@
 import 'package:petal/pages/player/overlay/player_glass_panel.dart';
 import 'package:petal/api/playback_preferences.dart';
 import 'package:petal/api/open_subtitles_api.dart';
+import 'package:petal/models/subtitle_transcript.dart';
+import 'package:petal/pages/player/overlay/subtitle_transcript_panel.dart';
 import 'package:petal/utils/app_notifications.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:petal/pages/player/overlay/control_button.dart';
@@ -91,21 +93,38 @@ class SubtitleAudioMenuButton extends StatelessWidget {
   }
 
 
+  Future<void> _showTranscript(BuildContext context, Offset anchor) async {
+    final track = player.state.track.subtitle;
+    // The full contents of embedded subtitle tracks are not exposed by media_kit.
+    // External data tracks (including downloaded OpenSubtitles SRTs) are available.
+    final cues = track.data ? parseSubtitleTranscript(track.id) : <SubtitleCue>[];
+    await showPlayerGlassPanel<void>(context, title: 'Subtitle transcript', anchor: anchor,
+      builder: (_) => cues.isEmpty
+        ? const Padding(padding: EdgeInsets.all(12),
+            child: Text('A full transcript is available for downloaded text subtitles. Choose Find on OpenSubtitles to load one. Embedded tracks are not supported yet.'))
+        : SubtitleTranscriptPanel(player: player, cues: cues));
+  }
+
   Future<void> _open(BuildContext context) async {
     final anchor = playerMenuAnchor(context);
     bool? subtitles;
+    bool transcript = false;
     await showPlayerMenu(
       context, anchor: anchor, title: 'Audio & subtitles',
       actions: [
         PlayerMenuAction(
           label: 'Subtitles · ${player.state.track.subtitle.id == 'no' ? 'Off' : player.state.track.subtitle.language ?? 'Auto'}',
           icon: const Icon(LucideIcons.typeOutline), onPressed: () => subtitles = true),
+        PlayerMenuAction(label: 'Subtitle transcript', icon: const Icon(LucideIcons.fileText),
+          onPressed: () => transcript = true),
         PlayerMenuAction(
           label: 'Audio · ${player.state.track.audio.language ?? 'Auto'}',
           icon: const Icon(LucideIcons.volume2), onPressed: () => subtitles = false),
       ],
     );
-    if (!context.mounted || subtitles == null) return;
+    if (!context.mounted) return;
+    if (transcript) { await _showTranscript(context, anchor); return; }
+    if (subtitles == null) return;
     if (subtitles!) {
       SubtitleTrack? selected;
       bool online = false;

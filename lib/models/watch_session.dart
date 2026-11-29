@@ -9,6 +9,7 @@ class WatchSession {
   final int position;
   final int duration;
   final int lastSeen;
+  final bool playing;
 
   const WatchSession({
     required this.profileId,
@@ -21,6 +22,7 @@ class WatchSession {
     required this.position,
     required this.duration,
     required this.lastSeen,
+    this.playing = true,
   });
 
   factory WatchSession.fromJson(Map<String, dynamic> json) {
@@ -35,6 +37,7 @@ class WatchSession {
       position: json['position'] as int,
       duration: json['duration'] as int,
       lastSeen: json['lastSeen'] as int,
+      playing: json['playing'] != false,
     );
   }
 
@@ -49,6 +52,7 @@ class WatchSession {
     'position': position,
     'duration': duration,
     'lastSeen': lastSeen,
+    'playing': playing,
   };
 
   double get progress => duration > 0 ? position / duration : 0.0;

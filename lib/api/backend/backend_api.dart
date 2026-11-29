@@ -35,18 +35,31 @@ class BackendApi {
       ? '${authState.id}:${authState.selectedProfile!.id}'
       : null;
 
-  static WatchPresenceClient presence = WatchPresenceClient();
+  static WatchPresenceClient? presence;
+  static String? _presenceKey;
+
+  static void _syncPresence() {
+    final key = profileCacheKey;
+    if (key == _presenceKey) return;
+    _presenceKey = key;
+    presence?.dispose();
+    presence = null;
+    BackendCache.sessions.value = [];
+    if (key == null) return;
+    final client = WatchPresenceClient(profileId: authState.selectedProfile!.id);
+    presence = client;
+    client.sessions.listen((sessions) {
+      if (identical(presence, client)) BackendCache.sessions.value = sessions;
+    });
+    client.connect();
+  }
 
   static Future<void> init() async {
     await prepareCookieManager();
     BackendApi.authState.addListener(BackendCache.onAuthChanged);
 
-    presence.connect();
-
-    presence.sessions.listen((s) {
-      BackendCache.sessions.value = s;
-      print(s.toString());
-    });
+    authState.addListener(_syncPresence);
+    _syncPresence();
   }
 
   static Future<void> prepareCookieManager() async {

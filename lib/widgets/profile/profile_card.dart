@@ -186,7 +186,11 @@ class _ProfileCardState extends State<ProfileCard> {
                     ],
                   ],
                 ),
-                if (selectedSession != null) Text('${selectedSession.title}'),
+                if (selectedSession != null) ...[
+                  Text(selectedSession.playing ? 'Watching' : 'Paused', style: const TextStyle(fontSize: 11)),
+                  Text(selectedSession.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  if (selectedSession.isShow) Text('S${selectedSession.season} · E${selectedSession.episode}', style: const TextStyle(fontSize: 11)),
+                ],
               ],
             );
           },

@@ -1,4 +1,5 @@
 import 'package:petal/navigation/ios_navigation_dock.dart';
+import 'package:petal/widgets/profile/currently_watching.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/api.dart';
@@ -144,6 +145,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                     child: const Text('Follow')),
             ])),
           ]))),
+        SliverToBoxAdapter(child: CurrentlyWatching(profileId: profile.id)),
         if (_error != null) SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!))),
         if (_loading) const SliverToBoxAdapter(child: Center(child: PetalActivityIndicator()))
         else if (_historyError != null) SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(20),
