@@ -29,6 +29,7 @@ class PetalAi {
   ));
   bool _signingIn = false;
   Future<String>? _refreshing;
+  String? _refreshingId;
   static String _random() => base64UrlEncode(List<int>.generate(
     32, (_) => Random.secure().nextInt(256),
   )).replaceAll('=', '');
@@ -244,10 +245,18 @@ class PetalAi {
         DateTime.now().millisecondsSinceEpoch + 60000) {
       return row['access_token'] as String;
     }
-    if (_refreshing != null) return _refreshing!;
+    final id = row['client_id'] as String;
+    if (_refreshing != null) {
+      if (_refreshingId != id) throw StateError('AI account changed');
+      return _refreshing!;
+    }
     final pending = _refresh(row);
+    _refreshingId = id;
     _refreshing = pending;
-    try { return await pending; } finally { _refreshing = null; }
+    try { return await pending; } finally {
+      _refreshing = null;
+      _refreshingId = null;
+    }
   }
 
   Future<String> _refresh(Map<String, dynamic> row) async {
@@ -289,7 +298,9 @@ class PetalAi {
   }
 
   Stream<String> respond(String model, List<Map<String, String>> messages) async* {
+    final id = await activeId();
     final token = await _access();
+    if (await activeId() != id) throw StateError('AI account changed');
     final response = await _dio.post<ResponseBody>('$_resource/responses',
       data: {'model': model, 'input': messages, 'store': false, 'stream': true},
       options: Options(responseType: ResponseType.stream,
