@@ -1,3 +1,4 @@
+import 'package:petal/widgets/settings/ai_settings_card.dart';
 import 'package:petal/widgets/home/surprise_watchlist_button.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -35,7 +36,7 @@ class HomeQuickActions extends StatelessWidget {
                     DialogConfiguration(),
                     builder: (dialogContext) => AlertDialog(
                       title: const Text('Chat with AI'),
-                      content: const Text('AI chat isn’t available in Petal yet.'),
+                      content: const PetalAiChat(),
                       actions: [
                         PetalButton.secondary(
                           onPressed: () => Navigator.of(dialogContext).pop(),
