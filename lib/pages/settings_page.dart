@@ -18,8 +18,23 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+enum SettingsCategory {
+  appearance('Appearance', 'Theme and display', '/settings/appearance', LucideIcons.lightbulb),
+  playback('Playback', 'Player, audio and subtitles', '/settings/playback', LucideIcons.play),
+  library('Library', 'Playback history and imports', '/settings/library', LucideIcons.library),
+  storage('Downloads & Storage', 'Offline sync and image cache', '/settings/storage', LucideIcons.refreshCcwDot),
+  network('Network', 'Backend and query proxy', '/settings/network', LucideIcons.globe);
+
+  const SettingsCategory(this.title, this.description, this.path, this.icon);
+  final String title;
+  final String description;
+  final String path;
+  final IconData icon;
+}
+
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.category});
+  final SettingsCategory? category;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -37,16 +52,20 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   void initState() {
     super.initState();
-    _packageInfo = PackageInfo.fromPlatform();
+    if (widget.category == null) {
+      _packageInfo = PackageInfo.fromPlatform();
     _contributors = BackendApi.dio.get(
       'https://api.github.com/repos/kawaiiepic/Petal/contributors',
     );
     _latestRemoteCommit = BackendApi.dio.get(
       'https://api.github.com/repos/kawaiiepic/Petal/commits/${GitStamp.buildBranch}',
     );
-    _proxyUrlController = TextEditingController(text: QueryProxy.url.value);
-    QueryProxy.url.addListener(_syncProxyField);
-    _loadSelectedPlayer();
+    } else if (widget.category == SettingsCategory.network) {
+      _proxyUrlController = TextEditingController(text: QueryProxy.url.value);
+      QueryProxy.url.addListener(_syncProxyField);
+    } else if (widget.category == SettingsCategory.playback) {
+      _loadSelectedPlayer();
+    }
   }
 
   void _syncProxyField() {
@@ -96,45 +115,34 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   void dispose() {
-    QueryProxy.url.removeListener(_syncProxyField);
-    _proxyUrlController.dispose();
+    if (widget.category == SettingsCategory.network) {
+      QueryProxy.url.removeListener(_syncProxyField);
+      _proxyUrlController.dispose();
+    }
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    headers: [
-      AppBar(title: const Text("Settings & About"), leading: [BackButton()]),
-    ],
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: SingleChildScrollView(
-        child: Column(
-          spacing: 12,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PetalButton.outline(
-              onPressed: () => context.push('/history'),
-              child: const Text('Manage playback history'),
-            ),
-            PetalButton.card(
-              leading: const Icon(LucideIcons.sparkles),
-              trailing: const Icon(LucideIcons.chevronRight),
-              onPressed: () => context.push('/settings/ai'),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Artificial Intelligence'),
-                  Text('AI accounts, models and privacy'),
-                ],
-              ),
-            ),
-            const PlaybackPreferencesCard(),
-            const OfflineSyncCard(),
-            PetalButton.outline(
-              onPressed: () => context.push('/home-layout'),
-              child: const Text('Customize Home'),
-            ),
+  Widget _categoryLink({
+    required String title,
+    required String description,
+    required IconData icon,
+    required String path,
+  }) => PetalButton.card(
+    key: ValueKey('settings-category:$path'),
+    leading: Icon(icon),
+    trailing: const Icon(LucideIcons.chevronRight),
+    onPressed: () => context.push(path),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        Text(description),
+      ],
+    ),
+  );
+
+  List<Widget> _mainSettings() => [
             PetalButton.card(
               leading: const Icon(LucideIcons.info),
               child: FutureBuilder<PackageInfo>(
@@ -158,6 +166,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           spacing: 2,
                           children: [
+                            const Text("App Info", style: TextStyle(fontWeight: FontWeight.w600)),
                             Text("App: ${data.appName}"),
                             Text(
                               "Version: ${data.version}+${data.buildNumber}",
@@ -273,143 +282,26 @@ class _SettingsPageState extends State<SettingsPage> {
                 },
               ),
             ),
-
-            Card(
-              child: Basic(
-                leading: const Icon(LucideIcons.play),
-                leadingAlignment: Alignment.center,
-                title: const Text("External Player"),
-                subtitle: const Text("Choose your preferred player"),
-                trailing: Select<String>(
-                  itemBuilder: (context, item) {
-                    return Text(item);
-                  },
-                  popupConstraints: const BoxConstraints(
-                    maxHeight: 300,
-                    maxWidth: 200,
-                  ),
-                  onChanged: (value) {
-                    setState(() {
-                      if (value == null) return;
-                      _setSelectedPlayer(value);
-                    });
-                  },
-                  value: selectedPlayer,
-                  placeholder: const Text('Select a player'),
-                  popup: const SelectPopup(
-                    items: SelectItemList(
-                      children: [
-                        SelectItemButton(
-                          value: 'Disabled',
-                          child: Text('Disabled'),
-                        ),
-                        SelectItemButton(
-                          value: 'Outplayer',
-                          child: Text('Outplayer'),
-                        ),
-                        SelectItemButton(
-                          value: 'MX Player',
-                          child: Text('MX Player'),
-                        ),
-                      ],
-                    ),
-                  ).call,
-                ),
-              ),
-            ),
-
-            Card(
-              child: ValueListenableBuilder<ThemeMode>(
-                valueListenable: AppTheme.mode,
-                builder: (context, mode, _) => Basic(
-                  leading: const Icon(LucideIcons.lightbulb),
-                  leadingAlignment: Alignment.center,
-                  title: const Text("Theme"),
-                  subtitle: const Text("Choose light, dark, or system"),
-                  trailing: Select<ThemeMode>(
-                    itemBuilder: (context, item) {
-                      return Text(item.name.toUpperCase());
-                    },
-                    popupConstraints: const BoxConstraints(
-                      maxHeight: 300,
-                      maxWidth: 200,
-                    ),
-                    onChanged: (value) {
-                      setState(() {
-                        if (value == null) return;
-                        AppTheme.set(value);
-                      });
-                    },
-                    value: mode,
-                    placeholder: const Text('Change theme'),
-                    popup: const SelectPopup(
-                      items: SelectItemList(
-                        children: [
-                          SelectItemButton(
-                            value: ThemeMode.system,
-                            child: Text('System'),
-                          ),
-                          SelectItemButton(
-                            value: ThemeMode.light,
-                            child: Text('Light'),
-                          ),
-                          SelectItemButton(
-                            value: ThemeMode.dark,
-                            child: Text('Dark'),
-                          ),
-                        ],
-                      ),
-                    ).call,
-                  ),
-                ),
-              ),
-            ),
-
-            Card(
-              child: ValueListenableBuilder<bool>(
-                valueListenable: QueryProxy.enabled,
-                builder: (context, proxyOn, _) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Basic(
-                      leading: const Icon(LucideIcons.globe),
-                      leadingAlignment: Alignment.center,
-                      title: const Text("Proxy all queries"),
-                      subtitle: const Text(
-                        "Send catalog, search, and addon requests through your backend",
-                      ),
-                      trailing: PetalSwitch(
-                        value: proxyOn,
-                        onChanged: (value) => QueryProxy.setEnabled(value),
-                      ),
-                    ),
-                    if (proxyOn) ...[
-                      const SizedBox(height: 8),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                        child: TextField(
-                          controller: _proxyUrlController,
-                          placeholder: Text(QueryProxy.defaultUrl),
-                          onSubmitted: QueryProxy.setUrl,
-                          onEditingComplete: () =>
-                              QueryProxy.setUrl(_proxyUrlController.text),
-                          features: const [
-                            InputFeature.clear(
-                              visibility: InputFeatureVisibility.textNotEmpty,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-
-            const LibraryImportCard(),
-
-            Divider(),
-
+    for (final category in SettingsCategory.values)
+      _categoryLink(
+        title: category.title,
+        description: category.description,
+        icon: category.icon,
+        path: category.path,
+      ),
+    _categoryLink(
+      title: 'Customize Home',
+      description: 'Sections and layout',
+      icon: LucideIcons.library,
+      path: '/home-layout',
+    ),
+    _categoryLink(
+      title: 'Artificial Intelligence',
+      description: 'AI accounts, models and privacy',
+      icon: LucideIcons.sparkles,
+      path: '/settings/ai',
+    ),
+    Divider(),
             PetalButton.card(
               leading: const Icon(LucideIcons.newspaper),
               trailing: Icon(LucideIcons.link2),
@@ -437,20 +329,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 ],
               ),
             ),
-
-            PetalButton.card(
-              leading: const Icon(LucideIcons.refreshCcwDot),
-              trailing: Icon(LucideIcons.bug),
-              onPressed: _clearImageCache,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text("Clear Image Cache"),
-                  const Text("Free up space used by cached thumbnails"),
-                ],
-              ),
-            ),
-
             PetalButton.card(
               leading: const Icon(LucideIcons.badgeInfo),
               trailing: Icon(LucideIcons.link2),
@@ -512,8 +390,185 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
             ),
-          ],
-        ),
+  ];
+
+  List<Widget> _settingsFor(SettingsCategory category) => switch (category) {
+    SettingsCategory.appearance => [
+            Card(
+              child: ValueListenableBuilder<ThemeMode>(
+                valueListenable: AppTheme.mode,
+                builder: (context, mode, _) => Basic(
+                  leading: const Icon(LucideIcons.lightbulb),
+                  leadingAlignment: Alignment.center,
+                  title: const Text("Theme"),
+                  subtitle: const Text("Choose light, dark, or system"),
+                  trailing: Select<ThemeMode>(
+                    itemBuilder: (context, item) {
+                      return Text(item.name.toUpperCase());
+                    },
+                    popupConstraints: const BoxConstraints(
+                      maxHeight: 300,
+                      maxWidth: 200,
+                    ),
+                    onChanged: (value) {
+                      setState(() {
+                        if (value == null) return;
+                        AppTheme.set(value);
+                      });
+                    },
+                    value: mode,
+                    placeholder: const Text('Change theme'),
+                    popup: const SelectPopup(
+                      items: SelectItemList(
+                        children: [
+                          SelectItemButton(
+                            value: ThemeMode.system,
+                            child: Text('System'),
+                          ),
+                          SelectItemButton(
+                            value: ThemeMode.light,
+                            child: Text('Light'),
+                          ),
+                          SelectItemButton(
+                            value: ThemeMode.dark,
+                            child: Text('Dark'),
+                          ),
+                        ],
+                      ),
+                    ).call,
+                  ),
+                ),
+              ),
+            ),
+    ],
+    SettingsCategory.playback => [
+            Card(
+              child: Basic(
+                leading: const Icon(LucideIcons.play),
+                leadingAlignment: Alignment.center,
+                title: const Text("External Player"),
+                subtitle: const Text("Choose your preferred player"),
+                trailing: Select<String>(
+                  itemBuilder: (context, item) {
+                    return Text(item);
+                  },
+                  popupConstraints: const BoxConstraints(
+                    maxHeight: 300,
+                    maxWidth: 200,
+                  ),
+                  onChanged: (value) {
+                    setState(() {
+                      if (value == null) return;
+                      _setSelectedPlayer(value);
+                    });
+                  },
+                  value: selectedPlayer,
+                  placeholder: const Text('Select a player'),
+                  popup: const SelectPopup(
+                    items: SelectItemList(
+                      children: [
+                        SelectItemButton(
+                          value: 'Disabled',
+                          child: Text('Disabled'),
+                        ),
+                        SelectItemButton(
+                          value: 'Outplayer',
+                          child: Text('Outplayer'),
+                        ),
+                        SelectItemButton(
+                          value: 'MX Player',
+                          child: Text('MX Player'),
+                        ),
+                      ],
+                    ),
+                  ).call,
+                ),
+              ),
+            ),
+      const PlaybackPreferencesCard(),
+    ],
+    SettingsCategory.library => [
+      PetalButton.outline(
+        onPressed: () => context.push('/history'),
+        child: const Text('Manage playback history'),
+      ),
+      const LibraryImportCard(),
+    ],
+    SettingsCategory.storage => [
+      const OfflineSyncCard(),
+            PetalButton.card(
+              leading: const Icon(LucideIcons.refreshCcwDot),
+              trailing: const Icon(LucideIcons.chevronRight),
+              onPressed: _clearImageCache,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text("Clear Image Cache"),
+                  const Text("Free up space used by cached thumbnails"),
+                ],
+              ),
+            ),
+    ],
+    SettingsCategory.network => [
+            Card(
+              child: ValueListenableBuilder<bool>(
+                valueListenable: QueryProxy.enabled,
+                builder: (context, proxyOn, _) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Basic(
+                      leading: const Icon(LucideIcons.globe),
+                      leadingAlignment: Alignment.center,
+                      title: const Text("Proxy all queries"),
+                      subtitle: const Text(
+                        "Send catalog, search, and addon requests through your backend",
+                      ),
+                      trailing: PetalSwitch(
+                        value: proxyOn,
+                        onChanged: (value) => QueryProxy.setEnabled(value),
+                      ),
+                    ),
+                    if (proxyOn) ...[
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        child: TextField(
+                          controller: _proxyUrlController,
+                          placeholder: Text(QueryProxy.defaultUrl),
+                          onSubmitted: QueryProxy.setUrl,
+                          onEditingComplete: () =>
+                              QueryProxy.setUrl(_proxyUrlController.text),
+                          features: const [
+                            InputFeature.clear(
+                              visibility: InputFeatureVisibility.textNotEmpty,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+    ],
+  };
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    headers: [
+      AppBar(
+        title: Text(widget.category?.title ?? 'Settings & About'),
+        leading: [BackButton()],
+      ),
+    ],
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        spacing: 12,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: widget.category == null
+            ? _mainSettings()
+            : _settingsFor(widget.category!),
       ),
     ),
   );
