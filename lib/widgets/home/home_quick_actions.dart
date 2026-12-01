@@ -9,13 +9,13 @@ class HomeQuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!showSurprise) return const SizedBox.shrink();
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(20, 12, 20, 8),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 360),
-          child: SizedBox(height: 48, width: double.infinity, child: SurpriseWatchlistButton()),
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: const SizedBox(height: 48, width: double.infinity, child: SurpriseWatchlistButton()),
         ),
       ),
     );
