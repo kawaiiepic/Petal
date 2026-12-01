@@ -12,11 +12,12 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 class SubtitleAudioMenuButton extends StatelessWidget {
   final Player player;
   final VoidCallback onChanged;
+  final VoidCallback? onAudioSelected;
   final int mediaId;
   final int? season;
   final int? episode;
   const SubtitleAudioMenuButton({super.key, required this.player, required this.onChanged,
-    this.mediaId = 0, this.season, this.episode});
+    this.mediaId = 0, this.season, this.episode, this.onAudioSelected});
 
   Future<void> _searchOnline(BuildContext context, Offset anchor) async {
     final media = player.state.playlist.medias;
@@ -166,6 +167,7 @@ class SubtitleAudioMenuButton extends StatelessWidget {
       );
       final track = selected;
       if (!context.mounted || track == null) return;
+      onAudioSelected?.call();
       await PlaybackPreferences.instance.update(audio: track.language);
       await player.setAudioTrack(track);
     }

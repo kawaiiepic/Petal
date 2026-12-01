@@ -140,6 +140,23 @@ void main() {
     }
   });
 
+  test('automatic audio favors ordinary tracks over description', () {
+    final state = StreamPlayerState();
+    const described = AudioTrack('1', 'English (Audio Description)', 'eng');
+    const english = AudioTrack('2', 'English', 'eng');
+    const vietnamese = AudioTrack('3', 'VI', 'vi');
+    const silent = AudioTrack('no', null, null);
+    const tracks = [silent, described, english, vietnamese];
+    expect(state.preferredAudioTrack(tracks, 'en'), english);
+    expect(state.preferredAudioTrack(tracks, 'vi'), vietnamese);
+    expect(
+      state.preferredAudioTrack([described, vietnamese], 'en'),
+      vietnamese,
+    );
+    expect(state.preferredAudioTrack([silent, described], 'en'), described);
+    expect(state.preferredAudioTrack([silent], 'en'), isNull);
+  });
+
   test(
     'Home layout hides redundant Start now and persists hide/reorder changes',
     () async {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -11,7 +12,7 @@ abstract final class ResumableDownload {
     required File file,
     required CancelToken cancelToken,
     required void Function(int, int) progress,
-    required void Function(String?) validator,
+    required FutureOr<void> Function(String?) validator,
     String? previousValidator,
   }) async {
     var offset = await file.exists() ? await file.length() : 0;
@@ -77,19 +78,22 @@ abstract final class ResumableDownload {
       throw StateError('Server returned an invalid download range.');
     }
     if (response.statusCode != 206) offset = 0;
-    validator(
-      response.headers.value('etag')?.startsWith('W/') == false
-          ? response.headers.value('etag')
-          : response.headers.value('last-modified'),
-    );
+    try {
+      if (cancelToken.isCancelled) throw cancelToken.cancelError!;
+      // Never record a new validator alongside an old partial file.
+      if (offset == 0) await file.writeAsBytes(const []);
+      await validator(currentValidator);
+      if (cancelToken.isCancelled) throw cancelToken.cancelError!;
+    } catch (_) {
+      await response.data!.stream.listen((_) {}).cancel();
+      rethrow;
+    }
     final length =
         int.tryParse(response.headers.value('content-length') ?? '') ?? 0;
     final total = match != null && match.group(3) != '*'
         ? int.parse(match.group(3)!)
         : (length > 0 ? offset + length : 0);
-    final sink = file.openWrite(
-      mode: offset > 0 ? FileMode.append : FileMode.write,
-    );
+    final sink = file.openWrite(mode: FileMode.append);
     var received = offset;
     try {
       await for (final bytes in response.data!.stream) {

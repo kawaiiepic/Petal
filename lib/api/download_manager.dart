@@ -66,6 +66,7 @@ class DownloadManager {
     entry.status = DownloadStatus.queued;
     entry.error = null;
     _update(entry);
+    await _persist();
     _pump();
   }
 
@@ -84,6 +85,13 @@ class DownloadManager {
 
   static bool _loaded = false;
   static Future<void> _writes = Future.value();
+  static Future<void>? _pendingWrite;
+  static final _dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 30),
+    ),
+  );
   static Future<void>? _metadataRefresh;
   static final _cancellations = <String, CancelToken>{};
   static final _jobs = <String, Future<void>>{};
@@ -151,8 +159,12 @@ class DownloadManager {
   }
 
   static Future<void> _persist() {
-    final json = jsonEncode(items.value.map((e) => e.toJson()).toList());
-    return _writes = _writes.catchError((Object _) {}).then((_) async {
+    // Callers share any write that has not snapshotted the index yet.
+    return _pendingWrite ??= _writes = _writes.catchError((Object _) {}).then((
+      _,
+    ) async {
+      _pendingWrite = null;
+      final json = jsonEncode(items.value.map((e) => e.toJson()).toList());
       final file = await _indexFile();
       final temporary = File('${file.path}.tmp');
       await temporary.writeAsString(json, flush: true);
@@ -284,25 +296,11 @@ class DownloadManager {
     required int season,
     required int episode,
   }) async {
-    await load();
-    final id = _id(tmdbId: tmdbId, season: season, episode: episode);
-    if (items.value.any(
-      (item) => item.id == id && item.status != DownloadStatus.failed,
-    ))
-      return;
-    _removed.remove(id);
-    items.value = [
-      ...items.value.where((item) => item.id != id),
-      DownloadEntry(
-        id: id,
-        title: title,
-        tmdbId: tmdbId,
-        season: season,
-        episode: episode,
-      ),
-    ];
-    await _persist();
-    _pump();
+    await _enqueueEpisodes(
+      tmdbId: tmdbId,
+      season: season,
+      titles: {episode: title},
+    );
   }
 
   static Future<void> enqueueSeason({
@@ -311,14 +309,41 @@ class DownloadManager {
     required int season,
     required List<int> episodes,
   }) async {
-    for (final episode in episodes) {
-      await enqueueEpisode(
-        tmdbId: tmdbId,
-        title: '$showName S$season:E$episode',
-        season: season,
-        episode: episode,
+    await _enqueueEpisodes(
+      tmdbId: tmdbId,
+      season: season,
+      titles: {for (final e in episodes) e: '$showName S$season:E$e'},
+    );
+  }
+
+  static Future<void> _enqueueEpisodes({
+    required int tmdbId,
+    required int season,
+    required Map<int, String> titles,
+  }) async {
+    await load();
+    final existing = {for (final item in items.value) item.id: item};
+    final additions = <DownloadEntry>[];
+    for (final MapEntry(key: episode, value: title) in titles.entries) {
+      final id = _id(tmdbId: tmdbId, season: season, episode: episode);
+      final old = existing[id];
+      if (old != null && old.status != DownloadStatus.failed) continue;
+      existing.remove(id);
+      _removed.remove(id);
+      additions.add(
+        DownloadEntry(
+          id: id,
+          title: title,
+          tmdbId: tmdbId,
+          season: season,
+          episode: episode,
+        ),
       );
     }
+    if (additions.isEmpty) return;
+    items.value = [...existing.values, ...additions];
+    await _persist();
+    _pump();
   }
 
   static Future<void> remove(String id) async {
@@ -394,23 +419,26 @@ class DownloadManager {
     _busy = true;
     try {
       while (true) {
-        final queued = items.value
-            .where((item) => item.status == DownloadStatus.queued)
-            .firstOrNull;
+        final queued = items.value.firstWhereOrNull(
+          (item) =>
+              item.status == DownloadStatus.queued &&
+              !_removed.contains(item.id),
+        );
         if (queued == null) {
           waitingForWifi.value = false;
           break;
         }
         final local =
             queued.url != null && Uri.tryParse(queued.url!)?.scheme == 'file';
-        if (wifiOnly.value && !local && !await DownloadNetwork.wifi()) {
-          waitingForWifi.value = true;
-          break;
-        }
-        waitingForWifi.value = false;
+        final canStart =
+            !wifiOnly.value || local || await DownloadNetwork.wifi();
+        waitingForWifi.value = !canStart;
+        // The Wi-Fi check and notifier listeners may change the queue.
         if (queued.status != DownloadStatus.queued ||
-            _removed.contains(queued.id))
+            _removed.contains(queued.id)) {
           continue;
+        }
+        if (!canStart) break;
         final job = _run(queued);
         _jobs[queued.id] = job;
         try {
@@ -429,7 +457,6 @@ class DownloadManager {
     items.value = [
       for (final item in items.value) item.id == entry.id ? entry : item,
     ];
-    _persist();
   }
 
   static Future<void> _run(DownloadEntry entry) async {
@@ -437,6 +464,7 @@ class DownloadManager {
     _update(entry);
     final cancellation = CancelToken();
     _cancellations[entry.id] = cancellation;
+    final progressClock = Stopwatch()..start();
     try {
       var url = entry.url;
       if (url == null || Uri.tryParse(url)?.scheme != 'file')
@@ -454,7 +482,6 @@ class DownloadManager {
           if (cancellation.isCancelled) throw cancellation.cancelError!;
           entry.status = DownloadStatus.unavailable;
           entry.error = 'Missing IMDb id';
-          _update(entry);
           return;
         }
         final streams = await StreamApi.fetchStreams(
@@ -476,7 +503,6 @@ class DownloadManager {
           if (cancellation.isCancelled) throw cancellation.cancelError!;
           entry.status = DownloadStatus.unavailable;
           entry.error = 'No downloadable source';
-          _update(entry);
           return;
         }
         url = match.url;
@@ -493,25 +519,29 @@ class DownloadManager {
           : 'mp4';
       final file = File('${dir.path}/${entry.id}.$safeExt');
       entry.path = file.path;
-      await _persist();
       if (Uri.tryParse(url)?.scheme == 'file') {
+        await _persist();
+        if (cancellation.isCancelled) throw cancellation.cancelError!;
         await File.fromUri(Uri.parse(url)).copy(file.path);
       } else {
         await ResumableDownload.run(
-          dio: Dio(),
+          dio: _dio,
           url: url,
           file: file,
           cancelToken: cancellation,
           previousValidator: entry.validator,
           validator: (value) {
             entry.validator = value;
-            _persist();
+            return _persist();
           },
           progress: (count, total) {
             entry.downloadedBytes = count;
             entry.totalBytes = total > 0 ? total : 0;
             if (total > 0) entry.progress = count / total;
-            items.value = [...items.value];
+            if (progressClock.elapsedMilliseconds >= 150) {
+              progressClock.reset();
+              _update(entry);
+            }
           },
         );
       }
@@ -522,21 +552,30 @@ class DownloadManager {
       entry.downloadedBytes = entry.totalBytes = await file.length();
       entry.progress = 1;
       entry.status = DownloadStatus.done;
-      _update(entry);
     } catch (error) {
-      if (_removed.contains(entry.id)) return;
-      if (entry.status == DownloadStatus.paused) {
-        _update(entry);
+      if (_removed.contains(entry.id) || entry.status == DownloadStatus.paused)
         return;
-      }
       if (error is DioException && CancelToken.isCancel(error)) {
         entry.status = DownloadStatus.queued;
-        _update(entry);
         return;
       }
       entry.status = DownloadStatus.failed;
-      entry.error = error.toString();
-      _update(entry);
+      entry.error = switch (error) {
+        DioException(
+          type: DioExceptionType.connectionTimeout ||
+              DioExceptionType.receiveTimeout,
+        ) =>
+          'Download timed out. Try again.',
+        DioException() => 'Could not download this source. Try again.',
+        _ => 'Could not save the download. Try again.',
+      };
+    } finally {
+      if (!_removed.contains(entry.id) &&
+          entry.status != DownloadStatus.paused) {
+        _update(entry);
+        // A background index failure must not stop the next queued download.
+        await _persist().catchError((Object _) {});
+      }
     }
   }
 }

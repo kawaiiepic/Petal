@@ -80,6 +80,72 @@ void main() {
     expect(adapter.requests, isEmpty);
   });
 
+  test('a season is enqueued as one batch in episode order', () async {
+    final pauses = <Future<void>>[];
+    void pauseBatch() {
+      final batch = DownloadManager.items.value;
+      DownloadManager.items.removeListener(pauseBatch);
+      expect(batch.map((item) => item.episode), [3, 1, 2]);
+      pauses.addAll(batch.map((item) => DownloadManager.pause(item.id)));
+    }
+
+    await DownloadManager.load();
+    DownloadManager.items.addListener(pauseBatch);
+    addTearDown(() => DownloadManager.items.removeListener(pauseBatch));
+    await DownloadManager.enqueueSeason(
+      tmdbId: 43,
+      showName: 'Example Show',
+      season: 1,
+      episodes: [3, 1, 3, 2],
+    );
+    expect(pauses, hasLength(3));
+    await Future.wait(pauses);
+    final rows = jsonDecode(
+      await File('${root.path}/downloads/index.json').readAsString(),
+    ) as List;
+    expect(rows.map((row) => row['episode']), [3, 1, 2]);
+    for (final entry in [...DownloadManager.items.value]) {
+      await DownloadManager.remove(entry.id);
+    }
+  });
+
+  test('the queue skips an entry removed while dispatching', () async {
+    final source = File('${root.path}/queued.mp4');
+    await source.writeAsBytes([1, 2, 3]);
+    final first = DownloadEntry(
+      id: 'movie-44',
+      title: 'Remove me',
+      tmdbId: 44,
+      url: source.uri.toString(),
+    );
+    DownloadManager.items.value = [first];
+    DownloadManager.waitingForWifi.value = true;
+    Future<void>? removal;
+    void removeFirst() {
+      if (!DownloadManager.waitingForWifi.value) {
+        removal ??= DownloadManager.remove(first.id);
+      }
+    }
+
+    DownloadManager.waitingForWifi.addListener(removeFirst);
+    addTearDown(() =>
+        DownloadManager.waitingForWifi.removeListener(removeFirst));
+    await DownloadManager.enqueueStream(
+      stream: StreamItem.localFile(path: source.path, title: 'Next'),
+      tmdbId: 45,
+      title: 'Next',
+    );
+    expect(removal, isNotNull);
+    await removal;
+    final next = DownloadManager.find(tmdbId: 45)!;
+    for (var i = 0; i < 100 && next.status == DownloadStatus.running; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(first.status, DownloadStatus.queued);
+    expect(next.status, DownloadStatus.done);
+    await DownloadManager.remove(next.id);
+  });
+
   test(
     'local progress is saved to disk, and deleting a download deletes the file',
     () async {

@@ -51,6 +51,7 @@ class StreamPlayer extends StatefulWidget {
 class StreamPlayerState extends State<StreamPlayer> {
   late PlaybackItem _item;
   bool _switching = true;
+  bool _manualAudio = false;
   bool _syncSuspended = false;
   String? _failure;
   double _lastGoodProgress = 0;
@@ -360,8 +361,6 @@ class StreamPlayerState extends State<StreamPlayer> {
           subtitles: tracks.subtitle,
           audioLang: PlaybackPreferences.instance.audioLanguage,
           subtitleLang: PlaybackPreferences.instance.subtitleLanguage,
-          preferAd: true,
-          allowAd: true,
         );
         _applyResume();
       }),
@@ -425,8 +424,6 @@ class StreamPlayerState extends State<StreamPlayer> {
       subtitles: tracks.subtitle,
       audioLang: PlaybackPreferences.instance.audioLanguage,
       subtitleLang: PlaybackPreferences.instance.subtitleLanguage,
-      preferAd: true,
-      allowAd: true,
     );
   }
 
@@ -555,6 +552,7 @@ class StreamPlayerState extends State<StreamPlayer> {
             throw StateError('Playback opening cancelled');
           await PlaybackPreferences.instance.apply(player);
           if (!mounted || !_ownsPlayer) throw StateError('Playback opening cancelled');
+          _manualAudio = false;
           _switching = false;
           final tracks = player.state.tracks;
           applyPreferredTracks(
@@ -562,8 +560,6 @@ class StreamPlayerState extends State<StreamPlayer> {
             subtitles: tracks.subtitle,
             audioLang: PlaybackPreferences.instance.audioLanguage,
             subtitleLang: PlaybackPreferences.instance.subtitleLanguage,
-            preferAd: true,
-            allowAd: true,
           );
           _applyResume();
         },
@@ -614,12 +610,13 @@ class StreamPlayerState extends State<StreamPlayer> {
         RegExp(r'\bcomment(ary)?\b').hasMatch(name);
   }
 
-  bool _isAudioDescription(String? title, String? language) {
-    final name = '${title ?? ''} ${language ?? ''}'.toLowerCase();
+  bool _isAudioDescription(String? title) {
+    final name = (title ?? '').toLowerCase();
     return name.contains('audio description') ||
         name.contains('audio-description') ||
         name.contains('described') ||
-        RegExp(r'\b(ad|vi|dvb-ad|sadh)\b').hasMatch(name) ||
+        name.contains('visually impaired') ||
+        RegExp(r'\b(ad|dvb-ad|sadh)\b').hasMatch(name) ||
         name.contains('descriptive');
   }
 
@@ -635,7 +632,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   }) {
     bool ok(T t) {
       final commentary = _isCommentary(title(t));
-      final ad = _isAudioDescription(title(t), language(t));
+      final ad = _isAudioDescription(title(t));
 
       if (preferAd && !ad) return false;
       if (!allowAd && ad) return false;
@@ -658,15 +655,22 @@ class StreamPlayerState extends State<StreamPlayer> {
         allowAd: allowAd,
       );
     }
-    if (matches.isEmpty) return null;
+    return matches.firstOrNull;
+  }
 
-    matches.sort((a, b) {
-      final aAd = _isAudioDescription(title(a), language(a));
-      final bAd = _isAudioDescription(title(b), language(b));
-      if (preferAd && aAd != bAd) return aAd ? -1 : 1;
-      return 0;
-    });
-    return matches.first;
+  AudioTrack? preferredAudioTrack(List<AudioTrack> audios, String language) {
+    final tracks = audios.where((t) => t.id != 'auto' && t.id != 'no');
+    final ordinary = tracks.where(
+      (t) => !_isAudioDescription(t.title) && !_isCommentary(t.title),
+    );
+    return pickTrack<AudioTrack>(
+          tracks: ordinary.toList(),
+          preferred: language,
+          language: (t) => t.language,
+          title: (t) => t.title,
+        ) ??
+        ordinary.firstOrNull ??
+        tracks.firstOrNull;
   }
 
   void applyPreferredTracks({
@@ -674,28 +678,12 @@ class StreamPlayerState extends State<StreamPlayer> {
     required List<SubtitleTrack> subtitles,
     required String audioLang,
     required String subtitleLang,
-    bool preferCommentary = false,
-    bool allowCommentary = false,
-    bool preferAd = false,
-    bool allowAd = false,
   }) {
-    final audio = pickTrack<AudioTrack>(
-      tracks: audios,
-      preferred: audioLang,
-      language: (t) => t.language,
-      title: (t) => t.title,
-      preferCommentary: preferCommentary,
-      allowCommentary: allowCommentary,
-      preferAd: preferAd,
-      allowAd: allowAd,
-    );
-    if (audio != null) {
-      player.setAudioTrack(audio);
-    } else {
-      if (audios.isNotEmpty) player.setAudioTrack(audios.first);
-      print(
-        'No $audioLang audio in ${audios.map((a) => '${a.language}/${a.title}').toList()}',
-      );
+    if (!_manualAudio) {
+      final audio = preferredAudioTrack(audios, audioLang);
+      if (audio != null && player.state.track.audio.id != audio.id) {
+        player.setAudioTrack(audio);
+      }
     }
 
     if (!PlaybackPreferences.instance.subtitles) {
@@ -800,7 +788,12 @@ class StreamPlayerState extends State<StreamPlayer> {
                   ),
                   controls: (state) => PlaybackScope(
                     playEpisode: _playEpisode,
-                    child: PlayerTheme(child: PlayerControls(state: state)),
+                    child: PlayerTheme(
+                      child: PlayerControls(
+                        state: state,
+                        onAudioSelected: () => _manualAudio = true,
+                      ),
+                    ),
                   ),
                   fit: BoxFit.contain,
                   pip: const PipConfig(

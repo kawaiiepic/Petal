@@ -48,13 +48,14 @@ void main() {
     String? previous,
     CancelToken? cancel,
     void Function(int, int)? progress,
+    FutureOr<void> Function(String?)? validator,
   }) => ResumableDownload.run(
     dio: dio,
     url: 'https://media.test/video',
     file: file,
     cancelToken: cancel ?? CancelToken(),
     previousValidator: previous,
-    validator: (_) {},
+    validator: validator ?? (_) {},
     progress: progress ?? (_, _) {},
   );
   ResponseBody bytes(
@@ -99,6 +100,30 @@ void main() {
       expect(await file.readAsBytes(), [1, 2, 3]);
     },
   );
+  test(
+    'restart clears old bytes before persisting the new validator',
+    () async {
+      await file.writeAsBytes([9, 9]);
+      adapter.respond = (_) => bytes(
+        [1, 2, 3],
+        200,
+        {
+          'etag': ['"new"'],
+        },
+      );
+      await download(
+        previous: '"old"',
+        validator: (value) async {
+          expect(value, '"new"');
+          expect(await file.length(), 0);
+          await Future<void>.delayed(Duration.zero);
+          expect(await file.length(), 0);
+        },
+      );
+      expect(await file.readAsBytes(), [1, 2, 3]);
+    },
+  );
+
   test('changed validator requests a fresh full file', () async {
     await file.writeAsBytes([9, 9]);
     adapter.respond = (request) => request.headers.containsKey('Range')
@@ -161,6 +186,23 @@ void main() {
       expect(await file.readAsBytes(), [1, 2]);
     },
   );
+  test('a stalled response body fails with a receive timeout', () async {
+    dio.options.receiveTimeout = const Duration(milliseconds: 50);
+    final stalled = StreamController<Uint8List>();
+    addTearDown(stalled.close);
+    adapter.respond = (_) => ResponseBody(stalled.stream, 200);
+    await expectLater(
+      download(),
+      throwsA(
+        isA<DioException>().having(
+          (error) => error.type,
+          'type',
+          DioExceptionType.receiveTimeout,
+        ),
+      ),
+    );
+  });
+
   test('cancelling transfer retains received partial bytes', () async {
     final token = CancelToken();
     adapter.respond = (_) => ResponseBody(

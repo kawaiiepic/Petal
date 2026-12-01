@@ -40,7 +40,9 @@ Widget videoControls(VideoState state) {
 class PlayerControls extends StatefulWidget {
   final VideoState state;
 
-  const PlayerControls({super.key, required this.state});
+  final VoidCallback? onAudioSelected;
+
+  const PlayerControls({super.key, required this.state, this.onAudioSelected});
 
   @override
   State<StatefulWidget> createState() => _PlayerControlsState();
@@ -619,6 +621,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                           key: ValueKey((mediaId, _isShow ? episode.seasonNumber : null,
                             _isShow ? episode.episodeNumber : null)),
                           player: player, mediaId: mediaId,
+                          onAudioSelected: widget.onAudioSelected,
                           season: _isShow ? episode.seasonNumber : null,
                           episode: _isShow ? episode.episodeNumber : null,
                           onChanged: () => setState(() {})),
