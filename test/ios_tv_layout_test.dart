@@ -136,7 +136,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 450));
     expect(carousel.controller!.page, closeTo(0, .01));
     expect(find.text('Chat with AI'), findsOneWidget);
-    expect(find.text('Surprise me from my watchlist'), findsNothing);
+    expect(find.text('Surprise me'), findsNothing);
     await tester.drag(hero, const Offset(0, -230));
     await draw();
     expect(find.text('Popular Movies'), findsOneWidget);
