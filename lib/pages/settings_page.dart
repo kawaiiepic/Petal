@@ -1,4 +1,3 @@
-import 'package:petal/widgets/settings/ai_settings_card.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/settings/offline_sync_card.dart';
 import 'package:petal/widgets/settings/playback_preferences_card.dart';
@@ -118,7 +117,18 @@ class _SettingsPageState extends State<SettingsPage> {
               onPressed: () => context.push('/history'),
               child: const Text('Manage playback history'),
             ),
-            const AiSettingsCard(),
+            PetalButton.card(
+              leading: const Icon(LucideIcons.sparkles),
+              trailing: const Icon(LucideIcons.chevronRight),
+              onPressed: () => context.push('/settings/ai'),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Artificial Intelligence'),
+                  Text('AI accounts, models and privacy'),
+                ],
+              ),
+            ),
             const PlaybackPreferencesCard(),
             const OfflineSyncCard(),
             PetalButton.outline(
