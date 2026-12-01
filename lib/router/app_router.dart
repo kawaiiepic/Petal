@@ -207,6 +207,13 @@ class AppRouter {
         path: '/settings',
         pageBuilder: (context, state) => _navigationPage(state, SettingsPage()),
       ),
+      for (final category in SettingsCategory.values)
+        GoRoute(
+          path: category.path,
+          pageBuilder: (context, state) => _navigationPage(
+            state, SettingsPage(category: category),
+          ),
+        ),
       GoRoute(
         path: '/settings/ai',
         pageBuilder: (context, state) => _navigationPage(state, const AiSettingsPage()),
