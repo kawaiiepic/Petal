@@ -1,3 +1,4 @@
+import 'package:petal/widgets/settings/ai_settings_card.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/settings/offline_sync_card.dart';
 import 'package:petal/widgets/settings/playback_preferences_card.dart';
@@ -117,6 +118,7 @@ class _SettingsPageState extends State<SettingsPage> {
               onPressed: () => context.push('/history'),
               child: const Text('Manage playback history'),
             ),
+            const AiSettingsCard(),
             const PlaybackPreferencesCard(),
             const OfflineSyncCard(),
             PetalButton.outline(
