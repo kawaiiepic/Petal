@@ -52,6 +52,9 @@ Install Apple's [TestFlight app](https://apps.apple.com/app/testflight/id8992476
 
 ### Desktop
 
+<details>
+<summary>Show desktop screenshots</summary>
+
 <div align="center">
 
 <img src="assets/screenshots/desktop-home.webp" alt="Petal desktop home with featured titles, sidebar and On Deck shelf" width="100%" />
@@ -66,7 +69,12 @@ Install Apple's [TestFlight app](https://apps.apple.com/app/testflight/id8992476
 | **Actor overview** | **User profile** |
 | <img src="assets/screenshots/actor.webp" alt="Actor biography and filmography" width="440" /> | <img src="assets/screenshots/profile.webp" alt="User profile and watch history" width="440" /> |
 
+</details>
+
 ### iOS
+
+<details>
+<summary>Show iOS screenshots</summary>
 
 | Home | Source selection |
 |:---:|:---:|
@@ -77,6 +85,8 @@ Install Apple's [TestFlight app](https://apps.apple.com/app/testflight/id8992476
 <img src="assets/screenshots/ios-video-player.webp" alt="Petal video player on iOS in landscape" width="640" />
 
 </div>
+
+</details>
 
 ---
 
