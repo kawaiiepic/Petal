@@ -24,7 +24,7 @@ enum SettingsCategory {
   playback('Playback', 'Player, audio and subtitles', '/settings/playback', LucideIcons.play),
   library('Library & Downloads', 'History, imports and offline storage', '/settings/library', LucideIcons.library),
   storage('Downloads & Storage', 'Offline sync and image cache', '/settings/storage', LucideIcons.refreshCcwDot),
-  network('Advanced', 'Network and AI settings', '/settings/network', LucideIcons.globe);
+  network('Advanced', 'Network settings', '/settings/network', LucideIcons.globe);
 
   const SettingsCategory(this.title, this.description, this.path, this.icon);
   final String title;
@@ -559,12 +559,6 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
     ],
     SettingsCategory.network => [
-      _categoryLink(
-        title: 'Artificial Intelligence',
-        description: 'AI accounts, models and privacy',
-        icon: LucideIcons.sparkles,
-        path: '/settings/ai',
-      ),
             Card(
               child: ValueListenableBuilder<bool>(
                 valueListenable: QueryProxy.enabled,

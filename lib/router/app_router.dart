@@ -28,7 +28,6 @@ import 'package:petal/pages/player/stream_player.dart';
 import 'package:petal/pages/public_profile_page.dart';
 import 'package:petal/pages/settings_page.dart';
 import 'package:petal/pages/admin_page.dart';
-import 'package:petal/widgets/settings/ai_settings_card.dart';
 import 'package:petal/pages/show_overview_page.dart';
 import 'package:petal/pages/stats_page.dart';
 import 'package:petal/pages/streams_page.dart';
@@ -120,11 +119,6 @@ class AppRouter {
             path: '/settings/admin',
             pageBuilder: (context, state) =>
                 _navigationPage(state, const AdminPage()),
-          ),
-          GoRoute(
-            path: '/settings/ai',
-            pageBuilder: (context, state) =>
-                _navigationPage(state, const AiSettingsPage()),
           ),
           GoRoute(
             path: '/person/:id',
