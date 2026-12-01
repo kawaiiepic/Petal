@@ -17,6 +17,10 @@ class _AdminPageState extends State<AdminPage> {
   final _label = TextEditingController();
   final _maxUses = TextEditingController(text: '1');
   String? _historyId;
+  String? _revealedId;
+  String? _revealedToken;
+  String _userQuery = '';
+  int? _userTotal;
   List<Map<String, dynamic>> _history = [];
   int? get _useLimit {
     final n = int.tryParse(_maxUses.text.trim());
@@ -51,6 +55,9 @@ class _AdminPageState extends State<AdminPage> {
         _items.clear();
         _history.clear();
         _historyId = null;
+        _revealedId = null;
+        _revealedToken = null;
+        _userTotal = null;
         _newToken = null;
         _forbidden = true;
       });
@@ -76,6 +83,9 @@ class _AdminPageState extends State<AdminPage> {
         _items.clear();
         _history.clear();
         _historyId = null;
+        _revealedId = null;
+        _revealedToken = null;
+        _userTotal = null;
         _newToken = null;
       } else {
         _error = 'Request failed. Refresh and try again.';
@@ -86,7 +96,10 @@ class _AdminPageState extends State<AdminPage> {
   Future<void> _fetch({required bool append}) async {
     final response = await BackendApi.dio.get(
       '$_base/${_tokens ? 'tokens' : 'users'}',
-      queryParameters: {if (append && _cursor != null) 'cursor': _cursor},
+      queryParameters: {
+        if (append && _cursor != null) 'cursor': _cursor,
+        if (!_tokens && _userQuery.isNotEmpty) 'q': _userQuery,
+      },
     );
     final data = response.data as Map;
     if (data['success'] != true) throw StateError('Request failed');
@@ -98,7 +111,10 @@ class _AdminPageState extends State<AdminPage> {
         _items.clear();
         _historyId = null;
         _history.clear();
+        _revealedId = null;
+        _revealedToken = null;
       }
+      if (!_tokens) _userTotal = (data['total'] as num?)?.toInt();
       _items.addAll(rows);
       _cursor = data['next_cursor'] as String?;
     });
@@ -126,6 +142,11 @@ class _AdminPageState extends State<AdminPage> {
       _items.clear();
       _cursor = null;
       _search.clear();
+      _userQuery = '';
+      _userTotal = null;
+      _revealedId = null;
+      _revealedToken = null;
+      _newToken = null;
       _historyId = null;
       _history.clear();
       _confirmRevoke = null;
@@ -178,6 +199,48 @@ class _AdminPageState extends State<AdminPage> {
     }
   }
 
+  void _searchUsers() {
+    if (_busy || !_allowed || _tokens) return;
+    setState(() {
+      _userQuery = _search.text.trim();
+      _items.clear();
+      _cursor = null;
+      _userTotal = null;
+    });
+    _load();
+  }
+
+  Future<void> _reveal(String id) async {
+    if (_busy || !_allowed) return;
+    if (_revealedId == id) {
+      setState(() { _revealedId = null; _revealedToken = null; });
+      return;
+    }
+    setState(() { _busy = true; _error = null; _revealedId = null; _revealedToken = null; });
+    try {
+      final response = await BackendApi.dio.get('$_base/tokens/$id/reveal');
+      final data = response.data as Map;
+      if (data['success'] != true) throw StateError('Request failed');
+      final token = data['token'] as String;
+      if (!mounted || !_allowed) return;
+      setState(() { _revealedId = id; _revealedToken = token; });
+    } catch (e) {
+      _failed(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _dateTime(dynamic value) {
+    if (value == null) return 'Unknown';
+    final raw = value.toString();
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) return raw;
+    final t = parsed.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}:${two(t.second)} (local)';
+  }
+
   Future<void> _showHistory(String id) async {
     if (_busy || !_allowed) return;
     if (_historyId == id) {
@@ -211,7 +274,8 @@ class _AdminPageState extends State<AdminPage> {
         Text('${row['email'] ?? ''}'),
         if (row['full_name'] != null) Text('Name: ${row['full_name']}'),
         Text('Profiles: ${row['profile_count'] ?? 0}'),
-        Text('Joined: ${row['created_at'] ?? 'Unknown'}'),
+        Text('Signed up: ${_dateTime(row['created_at'])}'),
+        if (row['invitation_label'] != null) Text('Invitation: ${row['invitation_label']}'),
         Text('Account ID: ${row['id']}'),
       ],
     ),
@@ -232,7 +296,21 @@ class _AdminPageState extends State<AdminPage> {
           Text('${row['label']} · $status',
               style: const TextStyle(fontWeight: FontWeight.w600)),
           Text("${row['token_prefix']}…"),
-          Text("Created: ${row['created_at']}"),
+          if (row['can_reveal'] == 1) ...[
+            PetalButton.outline(onPressed: _busy ? null : () => _reveal(id),
+                child: Text(_revealedId == id ? 'Hide full token' : 'Reveal full token')),
+            if (_revealedId == id && _revealedToken != null) ...[
+              Text(_revealedToken!),
+              PetalButton.primary(onPressed: () async {
+                final token = _revealedToken;
+                if (token == null || !_allowed) return;
+                await Clipboard.setData(ClipboardData(text: token));
+                if (mounted && _allowed) setState(() => _notice = 'Token copied.');
+              }, child: const Text('Copy full token')),
+            ],
+          ] else
+            const Text('Full code unavailable for this older hash-only token.'),
+          Text("Created: ${_dateTime(row['created_at'])}"),
           if (row['creator_username'] != null)
             Text("Created by: ${row['creator_username']}"),
           Text('$count / $limit uses · ${revoked ? 0 : (limit - count).clamp(0, limit)} remaining'),
@@ -241,7 +319,7 @@ class _AdminPageState extends State<AdminPage> {
                 child: Text(_historyId == id ? 'Hide redemption history' : 'View redemption history')),
           if (_historyId == id)
             for (final redemption in _history)
-              Text('${redemption['username'] ?? redemption['user_id'] ?? 'Deleted account'} · ${redemption['redeemed_at']}'),
+              Text('${redemption['username'] ?? redemption['user_id'] ?? 'Deleted account'} · ${_dateTime(redemption['redeemed_at'])}'),
           if (revoked) Text("Revoked: ${row['revoked_at']}"),
           if (!exhausted && !revoked)
             if (_confirmRevoke == id) ...[
@@ -261,7 +339,7 @@ class _AdminPageState extends State<AdminPage> {
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
-    final visible = _items.where((row) => query.isEmpty ||
+    final visible = _items.where((row) => !_tokens || query.isEmpty ||
         row.values.any((value) => value.toString().toLowerCase().contains(query)));
     return Scaffold(
       headers: [AppBar(title: const Text('Administration'), leading: [BackButton()])],
@@ -288,7 +366,7 @@ class _AdminPageState extends State<AdminPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Text('Create registration token', style: TextStyle(fontWeight: FontWeight.w600)),
-                        const Text('Choose how many accounts can register. Copy the full code when created.'),
+                        const Text('Choose how many accounts can register. Reveal or copy the full code later from its token card.'),
                         PetalTextField(controller: _label, placeholder: const Text('Label (e.g. Beta tester)'),
                             maxLength: 100, enabled: !_busy, onChanged: (_) => setState(() {})),
                         const Text('Maximum uses (1–1000)'),
@@ -306,7 +384,7 @@ class _AdminPageState extends State<AdminPage> {
                       spacing: 8,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text('New invitation · shown once'),
+                        const Text('New invitation'),
                         Text(_newToken!),
                         PetalButton.primary(onPressed: () async {
                           final token = _newToken;
@@ -318,8 +396,14 @@ class _AdminPageState extends State<AdminPage> {
                             child: const Text('Dismiss')),
                       ],
                     )),
-                  PetalTextField(controller: _search, placeholder: const Text('Filter loaded entries'),
-                      onChanged: (_) => setState(() {})),
+                  if (!_tokens) ...[
+                    Text(_userTotal == null ? 'Registered accounts · newest first' : '$_userTotal ${_userQuery.isEmpty ? 'registered accounts' : 'matching accounts'} · newest first'),
+                    PetalTextField(controller: _search, placeholder: const Text('Search all users'),
+                        maxLength: 100, onChanged: (_) => setState(() {}), onSubmitted: (_) => _searchUsers()),
+                    PetalButton.outline(onPressed: _busy ? null : _searchUsers, child: const Text('Search users')),
+                  ] else
+                    PetalTextField(controller: _search, placeholder: const Text('Filter loaded tokens'),
+                        onChanged: (_) => setState(() {})),
                   PetalButton.outline(onPressed: _busy ? null : () => _load(), child: const Text('Refresh')),
                   if (_notice != null) Text(_notice!),
                   if (_error != null) Text(_error!),
