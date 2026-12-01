@@ -36,6 +36,7 @@ class MediaCard extends StatefulWidget {
   final bool showProgress;
   final bool isLoading;
   final bool showLogo;
+  final Widget? topRightAccessory;
   final String? logoUrl;
 
   const MediaCard({
@@ -52,6 +53,7 @@ class MediaCard extends StatefulWidget {
     this.primaryActionLabel = 'Play',
     this.orientation = Orientation.portrait,
     this.showLogo = true,
+    this.topRightAccessory,
     this.isLoading = false,
     this.progress,
     this.showProgress = true,
@@ -490,18 +492,31 @@ class _MediaCardState extends State<MediaCard> {
                           type: widget.target!.type,
                         ),
                       ),
-                    if (_platform != null)
+                    if (_platform != null || widget.topRightAccessory != null)
                       Positioned(
                         top: 8,
                         right: 8,
                         child: FutureBuilder<MediaPlatform?>(
                           future: _platform,
-                          builder: (context, snapshot) =>
-                              snapshot.connectionState ==
-                                      ConnectionState.done &&
-                                  snapshot.hasData
-                              ? MediaPlatformBadge(platform: snapshot.data!)
-                              : const SizedBox.shrink(),
+                          builder: (context, snapshot) {
+                            final platform = snapshot.connectionState ==
+                                    ConnectionState.done
+                                ? snapshot.data
+                                : null;
+                            return Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 6,
+                              children: [
+                                if (widget.topRightAccessory != null)
+                                  widget.topRightAccessory!,
+                                if (platform != null)
+                                  SizedBox.square(
+                                    dimension: 21,
+                                    child: MediaPlatformBadge(platform: platform),
+                                  ),
+                              ],
+                            );
+                          },
                         ),
                       ),
                   ],
