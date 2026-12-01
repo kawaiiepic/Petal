@@ -250,7 +250,18 @@ class PetalAi {
     } on DioException catch (error) {
       final status = error.response?.statusCode;
       final requestId = error.response?.headers.value('x-request-id');
-      final safeId = requestId != null && RegExp(r'^[a-zA-Z0-9_-]{1,128}
+      final safeId = requestId != null &&
+              requestId.length <= 128 &&
+              requestId.isNotEmpty &&
+              !RegExp(r'[^a-zA-Z0-9_-]').hasMatch(requestId)
+          ? requestId
+          : null;
+      final httpDetail = status == null ? '' : ' (HTTP $status)';
+      final requestDetail = safeId == null ? '' : ', request $safeId';
+      final diagnostic =
+          'OpenAI connection failed while $stage$httpDetail$requestDetail.';
+      debugPrint('[Petal AI] $diagnostic');
+      throw PetalAiException(diagnostic);
     } on FormatException catch (error) {
       const known = {'Invalid identity token', 'Unsupported identity signature',
         'Untrusted identity issuer', 'Invalid identity signature', 'Invalid identity claims',
@@ -262,139 +273,6 @@ class PetalAi {
       final diagnostic = 'Sign-in failed while $stage (${error.runtimeType}).';
       debugPrint('[Petal AI] $diagnostic');
       throw PetalAiException(diagnostic);
-    } finally {
-      await server?.close(force: true);
-      _signingIn = false;
-    }
-  }
-
-  Future<void> disconnect() async {
-    final id = await activeId();
-    if (id == null) return;
-    final profiles = await _profiles();
-    final row = _map(profiles[id]);
-    try {
-      if (row['refresh_token'] is String) {
-        final discovery = _map((await _dio.get(
-          '$_auth/.well-known/openid-configuration',
-        )).data);
-        final revoke = Uri.parse(discovery['revocation_endpoint'] as String);
-        if (revoke.scheme != 'https' || revoke.host != 'auth.openai.com') {
-          throw StateError('Invalid revocation endpoint');
-        }
-        await _dio.post(revoke.toString(), data: {
-          'token': row['refresh_token'], 'token_type_hint': 'refresh_token',
-          'client_id': id,
-        }, options: Options(contentType: Headers.formUrlEncodedContentType));
-      }
-    } finally {
-      profiles[id] = {'client_id': id, 'sub': row['sub'], 'email': row['email']};
-      await _storage.write(key: _key, value: jsonEncode(profiles));
-      await _storage.delete(key: _activeKey);
-    }
-  }
-
-  Future<String> _access() async {
-    final row = await _active();
-    if (row == null || !_allowed(row) || row['access_token'] is! String) {
-      throw StateError('Connect ChatGPT and allow plan usage first');
-    }
-    if ((row['expires_at'] as num? ?? 0) >
-        DateTime.now().millisecondsSinceEpoch + 60000) {
-      return row['access_token'] as String;
-    }
-    final id = row['client_id'] as String;
-    if (_refreshing != null) {
-      if (_refreshingId != id) throw StateError('AI account changed');
-      return _refreshing!;
-    }
-    final pending = _refresh(row);
-    _refreshingId = id;
-    _refreshing = pending;
-    try { return await pending; } finally {
-      _refreshing = null;
-      _refreshingId = null;
-    }
-  }
-
-  Future<String> _refresh(Map<String, dynamic> row) async {
-    final id = row['client_id'] as String;
-    final refresh = row['refresh_token'];
-    if (refresh is! String) throw StateError('Reconnect ChatGPT');
-    final data = await _exchange({
-      'grant_type': 'refresh_token', 'client_id': id,
-      'refresh_token': refresh, 'resource': _resource,
-    });
-    if (data['access_token'] is! String || data['expires_in'] is! num ||
-        (data['token_type'] as String? ?? '').toLowerCase() != 'bearer') {
-      throw const FormatException('Invalid refresh response');
-    }
-    final profiles = await _profiles();
-    final current = profiles[id];
-    if (current is! Map || current['refresh_token'] != refresh ||
-        await activeId() != id) throw StateError('Account changed');
-    final next = <String, dynamic>{
-      ...row, ...data, 'id_token': row['id_token'],
-      'expires_at': DateTime.now().millisecondsSinceEpoch +
-          (data['expires_in'] as num).toInt() * 1000,
-    };
-    profiles[id] = next;
-    await _storage.write(key: _key, value: jsonEncode(profiles));
-    if (!_allowed(next)) throw StateError('Plan usage permission revoked');
-    return next['access_token'] as String;
-  }
-
-  Future<List<Map<String, String>>> models() async {
-    final token = await _access();
-    final result = _map((await _dio.get('$_resource/models',
-      options: Options(headers: {'Authorization': 'Bearer $token'}),
-    )).data);
-    return (result['models'] as List).map(_map)
-      .where((m) => m['visibility'] == 'list' && m['slug'] is String)
-      .map((m) => {'id': m['slug'] as String,
-        'name': (m['display_name'] ?? m['slug']) as String}).toList();
-  }
-
-  Stream<String> respond(String model, List<Map<String, String>> messages) async* {
-    final id = await activeId();
-    final token = await _access();
-    if (await activeId() != id) throw StateError('AI account changed');
-    final response = await _dio.post<ResponseBody>('$_resource/responses',
-      data: {'model': model, 'input': messages, 'store': false, 'stream': true},
-      options: Options(responseType: ResponseType.stream,
-        headers: {'Authorization': 'Bearer $token'}),
-    );
-    final body = response.data;
-    if (body == null) throw StateError('Empty AI response');
-    var complete = false;
-    await for (final line in body.stream.cast<List<int>>()
-        .transform(utf8.decoder).transform(const LineSplitter())) {
-      if (!line.startsWith('data:')) continue;
-      final payload = line.substring(5).trim();
-      if (payload.isEmpty || payload == '[DONE]') continue;
-      final event = _map(jsonDecode(payload));
-      switch (event['type']) {
-        case 'response.output_text.delta':
-          if (event['delta'] is String) yield event['delta'] as String;
-          break;
-        case 'response.completed':
-          complete = true;
-          break;
-        case 'response.failed':
-        case 'response.incomplete':
-        case 'error':
-          throw StateError('AI response did not complete');
-      }
-    }
-    if (!complete) throw StateError('AI stream ended early');
-  }
-}
-).hasMatch(requestId) ? requestId : null;
-      final diagnostic = 'OpenAI connection failed while $stage${status == null ? "" : " (HTTP $status)"}${safeId == null ? "" : ", request $safeId"}.';
-      debugPrint('[Petal AI] $diagnostic');
-      throw PetalAiException(diagnostic);
-    } catch (_) {
-      throw PetalAiException('Sign-in failed while $stage. ${stage.contains("storage") || stage.contains("credentials") ? "Make sure your system keyring is running and unlocked." : "Try again."}');
     } finally {
       await server?.close(force: true);
       _signingIn = false;
