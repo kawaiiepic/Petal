@@ -15,6 +15,13 @@ class AdminPage extends StatefulWidget {
 
 class _AdminPageState extends State<AdminPage> {
   final _label = TextEditingController();
+  final _maxUses = TextEditingController(text: '1');
+  String? _historyId;
+  List<Map<String, dynamic>> _history = [];
+  int? get _useLimit {
+    final n = int.tryParse(_maxUses.text.trim());
+    return n != null && n >= 1 && n <= 1000 ? n : null;
+  }
   final _search = TextEditingController();
   final _items = <Map<String, dynamic>>[];
   final _account = BackendApi.authState.id;
@@ -42,6 +49,8 @@ class _AdminPageState extends State<AdminPage> {
     if (mounted && !_allowed) {
       setState(() {
         _items.clear();
+        _history.clear();
+        _historyId = null;
         _newToken = null;
         _forbidden = true;
       });
@@ -52,6 +61,7 @@ class _AdminPageState extends State<AdminPage> {
   void dispose() {
     BackendApi.authState.removeListener(_authChanged);
     _label.dispose();
+    _maxUses.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -64,6 +74,8 @@ class _AdminPageState extends State<AdminPage> {
       if (denied || !_allowed) {
         _forbidden = true;
         _items.clear();
+        _history.clear();
+        _historyId = null;
         _newToken = null;
       } else {
         _error = 'Request failed. Refresh and try again.';
@@ -82,7 +94,11 @@ class _AdminPageState extends State<AdminPage> {
         .map((row) => Map<String, dynamic>.from(row as Map)).toList();
     if (!mounted || !_allowed) return;
     setState(() {
-      if (!append) _items.clear();
+      if (!append) {
+        _items.clear();
+        _historyId = null;
+        _history.clear();
+      }
       _items.addAll(rows);
       _cursor = data['next_cursor'] as String?;
     });
@@ -110,6 +126,8 @@ class _AdminPageState extends State<AdminPage> {
       _items.clear();
       _cursor = null;
       _search.clear();
+      _historyId = null;
+      _history.clear();
       _confirmRevoke = null;
     });
     _load();
@@ -117,19 +135,21 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> _create() async {
     final label = _label.text.trim();
-    if (_busy || !_allowed || label.isEmpty || _newToken != null) return;
+    final limit = _useLimit;
+    if (_busy || !_allowed || label.isEmpty || limit == null || _newToken != null) return;
     setState(() {
       _busy = true;
       _error = null;
       _notice = null;
     });
     try {
-      final res = await BackendApi.dio.post('$_base/tokens', data: {'label': label});
+      final res = await BackendApi.dio.post('$_base/tokens', data: {'label': label, 'max_uses': limit});
       final token = (res.data as Map)['token'] as String;
       if (!mounted || !_allowed) return;
       setState(() {
         _newToken = token;
         _label.clear();
+        _maxUses.text = '1';
       });
       await _fetch(append: false);
     } catch (e) {
@@ -158,6 +178,29 @@ class _AdminPageState extends State<AdminPage> {
     }
   }
 
+  Future<void> _showHistory(String id) async {
+    if (_busy || !_allowed) return;
+    if (_historyId == id) {
+      setState(() { _historyId = null; _history.clear(); });
+      return;
+    }
+    setState(() { _busy = true; _error = null; _historyId = null; _history.clear(); });
+    try {
+      final response = await BackendApi.dio.get('$_base/tokens/$id/redemptions');
+      final data = response.data as Map;
+      if (data['success'] != true) throw StateError('Request failed');
+      if (!mounted || !_allowed) return;
+      setState(() {
+        _historyId = id;
+        _history = (data['items'] as List).map((row) => Map<String, dynamic>.from(row as Map)).toList();
+      });
+    } catch (e) {
+      _failed(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Widget _userCard(Map<String, dynamic> row) => Card(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -176,9 +219,11 @@ class _AdminPageState extends State<AdminPage> {
 
   Widget _tokenCard(Map<String, dynamic> row) {
     final id = row['id'] as String;
-    final used = row['redeemed_at'] != null;
+    final count = (row['use_count'] as num?)?.toInt() ?? 0;
+    final limit = (row['max_uses'] as num?)?.toInt() ?? 1;
+    final exhausted = count >= limit;
     final revoked = row['revoked_at'] != null;
-    final status = used ? 'Used' : revoked ? 'Revoked' : 'Available';
+    final status = revoked ? 'Revoked' : exhausted ? 'Exhausted' : 'Available';
     return Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -190,10 +235,15 @@ class _AdminPageState extends State<AdminPage> {
           Text("Created: ${row['created_at']}"),
           if (row['creator_username'] != null)
             Text("Created by: ${row['creator_username']}"),
-          if (used) Text("Used by: ${row['redeemer_username'] ?? row['redeemed_by'] ?? 'Deleted account'}"),
-          if (used) Text("Used: ${row['redeemed_at']}"),
+          Text('$count / $limit uses · ${revoked ? 0 : (limit - count).clamp(0, limit)} remaining'),
+          if (count > 0)
+            PetalButton.outline(onPressed: _busy ? null : () => _showHistory(id),
+                child: Text(_historyId == id ? 'Hide redemption history' : 'View redemption history')),
+          if (_historyId == id)
+            for (final redemption in _history)
+              Text('${redemption['username'] ?? redemption['user_id'] ?? 'Deleted account'} · ${redemption['redeemed_at']}'),
           if (revoked) Text("Revoked: ${row['revoked_at']}"),
-          if (!used && !revoked)
+          if (!exhausted && !revoked)
             if (_confirmRevoke == id) ...[
               const Text('Revoke this invitation? It cannot be restored.'),
               PetalButton.destructive(onPressed: _busy ? null : () => _revoke(id),
@@ -238,10 +288,15 @@ class _AdminPageState extends State<AdminPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Text('Create registration token', style: TextStyle(fontWeight: FontWeight.w600)),
-                        const Text('Single-use invitation. Copy the full code when created.'),
+                        const Text('Choose how many accounts can register. Copy the full code when created.'),
                         PetalTextField(controller: _label, placeholder: const Text('Label (e.g. Beta tester)'),
                             maxLength: 100, enabled: !_busy, onChanged: (_) => setState(() {})),
-                        PetalButton.primary(onPressed: _busy || _label.text.trim().isEmpty || _newToken != null ? null : _create,
+                        const Text('Maximum uses (1–1000)'),
+                        PetalTextField(controller: _maxUses, placeholder: const Text('1'),
+                            keyboardType: TextInputType.number, maxLength: 4,
+                            enabled: !_busy, onChanged: (_) => setState(() {})),
+                        if (_useLimit == null) const Text('Enter a whole number between 1 and 1000.'),
+                        PetalButton.primary(onPressed: _busy || _label.text.trim().isEmpty || _useLimit == null || _newToken != null ? null : _create,
                             child: const Text('Create token')),
                       ],
                     )),
