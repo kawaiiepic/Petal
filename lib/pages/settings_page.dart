@@ -54,12 +54,12 @@ class _SettingsPageState extends State<SettingsPage> {
     super.initState();
     if (widget.category == null) {
       _packageInfo = PackageInfo.fromPlatform();
-    _contributors = BackendApi.dio.get(
-      'https://api.github.com/repos/kawaiiepic/Petal/contributors',
-    );
-    _latestRemoteCommit = BackendApi.dio.get(
-      'https://api.github.com/repos/kawaiiepic/Petal/commits/${GitStamp.buildBranch}',
-    );
+      _contributors = BackendApi.dio.get(
+        'https://api.github.com/repos/kawaiiepic/Petal/contributors',
+      );
+      _latestRemoteCommit = BackendApi.dio.get(
+        'https://api.github.com/repos/kawaiiepic/Petal/commits/${GitStamp.buildBranch}',
+      );
     } else if (widget.category == SettingsCategory.network) {
       _proxyUrlController = TextEditingController(text: QueryProxy.url.value);
       QueryProxy.url.addListener(_syncProxyField);
@@ -144,8 +144,14 @@ class _SettingsPageState extends State<SettingsPage> {
 
   List<Widget> _mainSettings() => [
             PetalButton.card(
+              key: const ValueKey('settings-app-info'),
               leading: const Icon(LucideIcons.info),
-              child: FutureBuilder<PackageInfo>(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  const Text('App Info', style: TextStyle(fontWeight: FontWeight.w600)),
+                  FutureBuilder<PackageInfo>(
                 future: _packageInfo,
                 builder: (context, infoSnapshot) {
                   if (infoSnapshot.hasError) {
@@ -166,7 +172,6 @@ class _SettingsPageState extends State<SettingsPage> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           spacing: 2,
                           children: [
-                            const Text("App Info", style: TextStyle(fontWeight: FontWeight.w600)),
                             Text("App: ${data.appName}"),
                             Text(
                               "Version: ${data.version}+${data.buildNumber}",
@@ -277,9 +282,11 @@ class _SettingsPageState extends State<SettingsPage> {
                         );
                       }
                     case _:
-                      return const SizedBox();
+                      return const Text('Loading app info…');
                   }
                 },
+                  ),
+                ],
               ),
             ),
     for (final category in SettingsCategory.values)
