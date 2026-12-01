@@ -52,6 +52,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   late PlaybackItem _item;
   bool _switching = true;
   bool _manualAudio = false;
+  (String, bool)? _manualSubtitlePreference;
   bool _syncSuspended = false;
   String? _failure;
   double _lastGoodProgress = 0;
@@ -135,6 +136,7 @@ class StreamPlayerState extends State<StreamPlayer> {
     _publishPresence();
   }
   StreamSubscription<(bool, Duration)>? _discordSub;
+  int _discordUpdate = 0;
 
   @override
   void initState() {
@@ -218,6 +220,8 @@ class StreamPlayerState extends State<StreamPlayer> {
   void _setupDiscord() {
     if (isOffline) return;
     _discordSub?.cancel();
+    _discordUpdate++;
+    final item = _item;
 
     final stream$ = Rx.combineLatest2<bool, Duration, (bool, Duration)>(
       player.stream.playing.startWith(player.state.playing),
@@ -226,35 +230,52 @@ class StreamPlayerState extends State<StreamPlayer> {
     ).where((data) => data.$2 > Duration.zero).distinct();
 
     _discordSub = stream$.listen((data) async {
-      final item = _item;
-      final episode = item.episode;
-      if (episode != null) {
-        final show = await TMDB.tvShow(_item.mediaId);
-        final ep = await TMDB.tvEpisode(
-          _item.mediaId,
-          episode.seasonNumber,
-          episode.episodeNumber,
-        );
-        if (!mounted || !_ownsPlayer || _switching || !identical(item, _item)) return;
-        Discord.updateStatus(
-          show.name,
-          '${ep.seasonNumber}x${ep.episodeNumber} ${ep.name}',
-          player.state.position,
-          data.$2,
-          ep.stillUrl ?? '',
-          data.$1,
-        );
-      } else {
-        final movie = await TMDB.movie(_item.mediaId);
-        if (!mounted || _switching || !identical(item, _item)) return;
-        Discord.updateStatus(
-          '${movie.title} (${movie.releaseDate.year})',
-          movie.genres.map((item) => item.name).join(', '),
-          player.state.position,
-          data.$2,
-          movie.images?.posters.first.url ?? '',
-          data.$1,
-        );
+      final update = ++_discordUpdate;
+      bool isCurrent() =>
+          mounted &&
+          _ownsPlayer &&
+          !_leaving &&
+          !_switching &&
+          _failure == null &&
+          identical(item, _item) &&
+          update == _discordUpdate;
+
+      if (!isCurrent()) return;
+      try {
+        final episode = item.episode;
+        if (episode != null) {
+          final show = await TMDB.tvShow(item.mediaId);
+          if (!isCurrent()) return;
+          final ep = await TMDB.tvEpisode(
+            item.mediaId,
+            episode.seasonNumber,
+            episode.episodeNumber,
+          );
+          if (!isCurrent()) return;
+          await Discord.updateStatus(
+            show.name,
+            '${ep.seasonNumber}x${ep.episodeNumber} ${ep.name}',
+            player.state.position,
+            data.$2,
+            ep.stillUrl ?? '',
+            data.$1,
+            isCurrent: isCurrent,
+          );
+        } else {
+          final movie = await TMDB.movie(item.mediaId);
+          if (!isCurrent()) return;
+          await Discord.updateStatus(
+            '${movie.title} (${movie.releaseDate.year})',
+            movie.genres.map((genre) => genre.name).join(', '),
+            player.state.position,
+            data.$2,
+            movie.images?.posters.firstOrNull?.url ?? '',
+            data.$1,
+            isCurrent: isCurrent,
+          );
+        }
+      } catch (_) {
+        // Missing metadata and Discord outages must not interrupt playback.
       }
     });
   }
@@ -401,7 +422,21 @@ class StreamPlayerState extends State<StreamPlayer> {
     });
   }
 
+  void _onSubtitleSelected(SubtitleTrack track) {
+    final language = track.language?.trim().toLowerCase();
+    _manualSubtitlePreference = (
+      language == null || language.isEmpty
+          ? PlaybackPreferences.instance.subtitleLanguage
+          : language,
+      track.id != 'no',
+    );
+  }
+
   void _preferencesChanged() {
+    final prefs = PlaybackPreferences.instance;
+    if (_manualSubtitlePreference != (prefs.subtitleLanguage, prefs.subtitles)) {
+      _manualSubtitlePreference = null;
+    }
     if (mounted) {
       setState(() {});
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -553,6 +588,7 @@ class StreamPlayerState extends State<StreamPlayer> {
           await PlaybackPreferences.instance.apply(player);
           if (!mounted || !_ownsPlayer) throw StateError('Playback opening cancelled');
           _manualAudio = false;
+          _manualSubtitlePreference = null;
           _switching = false;
           final tracks = player.state.tracks;
           applyPreferredTracks(
@@ -574,8 +610,10 @@ class StreamPlayerState extends State<StreamPlayer> {
   }
 
   bool _matchesLanguage(String? language, String? title, String preferred) {
-    final want = preferred.toLowerCase().trim().split('-').first;
-    final lang = (language ?? '').toLowerCase().trim();
+    String baseLanguage(String tag) =>
+        tag.toLowerCase().trim().split(RegExp('[-_]')).first;
+    final want = baseLanguage(preferred);
+    final lang = baseLanguage(language ?? '');
     final name = (title ?? '').toLowerCase();
 
     if (want.isEmpty) return false;
@@ -593,15 +631,17 @@ class StreamPlayerState extends State<StreamPlayer> {
       'pt': {'pt', 'por', 'portuguese'},
       'ru': {'ru', 'rus', 'russian'},
       'it': {'it', 'ita', 'italian'},
+      'vi': {'vi', 'vie', 'vietnamese'},
     };
 
     final names = aliases.values.firstWhere(
       (names) => names.contains(want),
       orElse: () => {want},
     );
-    if (names.contains(lang) || lang.startsWith(want)) return true;
-    if (names.any((n) => n.length > 2 && name.contains(n))) return true;
-    return false;
+    if (names.contains(lang)) return true;
+    return names.any(
+      (n) => n.length > 2 && RegExp('\\b${RegExp.escape(n)}\\b').hasMatch(name),
+    );
   }
 
   bool _isCommentary(String? title) {
@@ -686,6 +726,7 @@ class StreamPlayerState extends State<StreamPlayer> {
       }
     }
 
+    if (_manualSubtitlePreference != null) return;
     if (!PlaybackPreferences.instance.subtitles) {
       player.setSubtitleTrack(SubtitleTrack.no());
       return;
@@ -731,7 +772,7 @@ class StreamPlayerState extends State<StreamPlayer> {
     }
     _saveProgress?.cancel();
     _discordSub?.cancel();
-    if (!isOffline) Discord.resetStatus();
+    if (owns && !isOffline) unawaited(Discord.resetStatus());
     if (owns) PlayerOrientation.restorePortrait();
     super.dispose();
   }
@@ -792,6 +833,7 @@ class StreamPlayerState extends State<StreamPlayer> {
                       child: PlayerControls(
                         state: state,
                         onAudioSelected: () => _manualAudio = true,
+                        onSubtitleSelected: _onSubtitleSelected,
                       ),
                     ),
                   ),

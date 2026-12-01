@@ -13,11 +13,20 @@ class SubtitleAudioMenuButton extends StatelessWidget {
   final Player player;
   final VoidCallback onChanged;
   final VoidCallback? onAudioSelected;
+  final ValueChanged<SubtitleTrack>? onSubtitleSelected;
   final int mediaId;
   final int? season;
   final int? episode;
-  const SubtitleAudioMenuButton({super.key, required this.player, required this.onChanged,
-    this.mediaId = 0, this.season, this.episode, this.onAudioSelected});
+  const SubtitleAudioMenuButton({
+    super.key,
+    required this.player,
+    required this.onChanged,
+    this.mediaId = 0,
+    this.season,
+    this.episode,
+    this.onAudioSelected,
+    this.onSubtitleSelected,
+  });
 
   Future<void> _searchOnline(BuildContext context, Offset anchor) async {
     final media = player.state.playlist.medias;
@@ -82,10 +91,15 @@ class SubtitleAudioMenuButton extends StatelessWidget {
     try {
       final data = await OpenSubtitlesApi.download(result);
       if (!stillPlaying()) return;
-      await PlaybackPreferences.instance.update(subtitle: result.language, enabled: true);
+      final track = SubtitleTrack.data(
+        data,
+        title: 'OpenSubtitles · ${result.release}',
+        language: result.language,
+      );
+      onSubtitleSelected?.call(track);
+      await PlaybackPreferences.instance.update(subtitle: track.language, enabled: true);
       if (!stillPlaying()) return;
-      await player.setSubtitleTrack(SubtitleTrack.data(data,
-        title: 'OpenSubtitles · ${result.release}', language: result.language));
+      await player.setSubtitleTrack(track);
       if (stillPlaying()) onChanged();
     } catch (error) {
       if (stillPlaying()) AppNotifications.sendNotification(
@@ -148,7 +162,9 @@ class SubtitleAudioMenuButton extends StatelessWidget {
       if (online) { await _searchOnline(context, anchor); return; }
       final track = selected;
       if (track == null) return;
+      onSubtitleSelected?.call(track);
       await PlaybackPreferences.instance.update(subtitle: track.language, enabled: track.id != 'no');
+      if (!context.mounted) return;
       await player.setSubtitleTrack(track);
     } else {
       AudioTrack? selected;

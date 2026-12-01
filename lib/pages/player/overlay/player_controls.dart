@@ -41,8 +41,14 @@ class PlayerControls extends StatefulWidget {
   final VideoState state;
 
   final VoidCallback? onAudioSelected;
+  final ValueChanged<SubtitleTrack>? onSubtitleSelected;
 
-  const PlayerControls({super.key, required this.state, this.onAudioSelected});
+  const PlayerControls({
+    super.key,
+    required this.state,
+    this.onAudioSelected,
+    this.onSubtitleSelected,
+  });
 
   @override
   State<StatefulWidget> createState() => _PlayerControlsState();
@@ -622,6 +628,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                             _isShow ? episode.episodeNumber : null)),
                           player: player, mediaId: mediaId,
                           onAudioSelected: widget.onAudioSelected,
+                          onSubtitleSelected: widget.onSubtitleSelected,
                           season: _isShow ? episode.seasonNumber : null,
                           episode: _isShow ? episode.episodeNumber : null,
                           onChanged: () => setState(() {})),
