@@ -4,6 +4,7 @@ import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/models/catalog_item.dart';
 import 'package:petal/models/media_type.dart';
+import 'package:petal/models/media_card_target.dart';
 import 'package:petal/widgets/catalog/catalog_item_widget.dart';
 import 'package:petal/widgets/media/media_card.dart';
 import 'package:petal/widgets/media/media_platform_badge.dart';
@@ -108,4 +109,35 @@ void main() {
       await tester.pump(const Duration(milliseconds: 10));
     },
   );
+
+  testWidgets('watched accessory and provider logo occupy separate slots', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ShadcnApp(
+        home: const Center(
+          child: SizedBox(
+            width: 200,
+            height: 112,
+            child: MediaCard(
+              orientation: Orientation.landscape,
+              showLogo: false,
+              imageUrl: 'https://img.example/still.jpg',
+              target: MediaCardTarget(tmdbId: 42, type: MediaType.show),
+              topRightAccessory: Icon(LucideIcons.check, size: 20),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+    final check = tester.getRect(find.byIcon(LucideIcons.check));
+    final provider = tester.getRect(find.byType(MediaPlatformBadge));
+    expect(check.right, lessThan(provider.left));
+    expect(check.center.dy, closeTo(provider.center.dy, 1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 10));
+  });
+
 }
