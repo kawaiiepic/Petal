@@ -41,6 +41,12 @@ class EpisodePortraitCard extends StatelessWidget {
         label: episode.name,
         semanticLabel: '$label · ${episode.name} · ${episode.releaseLabel}',
         showLogo: false,
+        topRightAccessory: watched
+            ? const Semantics(
+                label: 'Watched',
+                child: Icon(LucideIcons.check, color: Colors.white, size: 20),
+              )
+            : null,
         showDefaultContextMenu: false,
         target: MediaCardTarget(tmdbId: tmdbId, type: MediaType.show,
           season: episode.seasonNumber, episode: episode.episodeNumber),
@@ -50,7 +56,7 @@ class EpisodePortraitCard extends StatelessWidget {
             children: [
               OverviewThumbnailCaption(title: episode.name, subtitle: label,
                 subtitleColor: future ? Colors.red : null),
-              Positioned(top: 6, left: 6, right: watched ? 36 : 6,
+              Positioned(top: 6, left: 6, right: watched ? 63 : 35,
                 child: Align(alignment: Alignment.topLeft,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -63,9 +69,6 @@ class EpisodePortraitCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (watched)
-                const Positioned(top: 8, right: 8,
-                  child: Icon(LucideIcons.check, color: Colors.white, size: 20)),
             ],
           ),
         ),
