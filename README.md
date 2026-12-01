@@ -66,20 +66,17 @@ Install Apple's [TestFlight app](https://apps.apple.com/app/testflight/id8992476
 | **Actor overview** | **User profile** |
 | <img src="assets/screenshots/actor.webp" alt="Actor biography and filmography" width="440" /> | <img src="assets/screenshots/profile.webp" alt="User profile and watch history" width="440" /> |
 
-### Compact layout
+### iOS
+
+| Home | Source selection |
+|:---:|:---:|
+| <img src="assets/screenshots/ios-home.webp" alt="Petal home on iOS" width="320" /> | <img src="assets/screenshots/ios-source-picker.webp" alt="Petal source selection on iOS" width="320" /> |
 
 <div align="center">
 
-<img src="assets/screenshots/compact-home.webp" alt="Petal compact home layout with bottom navigation" width="320" />
+<img src="assets/screenshots/ios-video-player.webp" alt="Petal video player on iOS in landscape" width="640" />
 
 </div>
-
-<details>
-<summary>Source selection preview</summary>
-
-<img src="assets/screenshots/source-picker.webp" alt="Petal source selection sheet" width="900" />
-
-</details>
 
 ---
 
