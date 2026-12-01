@@ -78,7 +78,7 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
     catch (error) {
       if (mounted) setState(() => _message = error is PetalAiException
         ? error.message
-        : 'Could not read or save AI settings. Check that your system keyring is available and unlocked.');
+        : 'Could not read or save AI settings. Check your device’s credential storage permissions.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -205,6 +205,8 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
             ),
             if (_busy) const PetalActivityIndicator(),
             if (_message != null) Text(_message!),
+            if (_message != null)
+              const Text('On Linux, run Petal from a terminal and check lines starting with [Petal AI]. These diagnostics do not include credentials.'),
           ],
         ),
       ),
