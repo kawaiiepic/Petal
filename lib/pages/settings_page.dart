@@ -53,6 +53,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   void initState() {
     super.initState();
+    BackendApi.authState.addListener(_authChanged);
     if (widget.category == null) {
       _packageInfo = PackageInfo.fromPlatform();
       _contributors = BackendApi.dio.get(
@@ -67,6 +68,10 @@ class _SettingsPageState extends State<SettingsPage> {
     } else if (widget.category == SettingsCategory.playback) {
       _loadSelectedPlayer();
     }
+  }
+
+  void _authChanged() {
+    if (mounted) setState(() {});
   }
 
   void _syncProxyField() {
@@ -116,6 +121,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   void dispose() {
+    BackendApi.authState.removeListener(_authChanged);
     if (widget.category == SettingsCategory.network) {
       QueryProxy.url.removeListener(_syncProxyField);
       _proxyUrlController.dispose();
@@ -311,6 +317,13 @@ class _SettingsPageState extends State<SettingsPage> {
         description: category.description,
         icon: category.icon,
         path: category.path,
+      ),
+    if (BackendApi.authState.isAdmin)
+      _categoryLink(
+        title: 'Administration',
+        description: 'Accounts and registration invitations',
+        icon: LucideIcons.lock,
+        path: '/settings/admin',
       ),
     Divider(),
             PetalButton.card(

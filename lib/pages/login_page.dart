@@ -72,7 +72,7 @@ class _LoginPageState extends State<LoginPage> {
       final username = usernameController.text;
       final email = emailController.text;
       final password = passwordController.text;
-      final token = registrationTokenController.text;
+      final token = registrationTokenController.text.trim();
       final response = await BackendApi.dio.post(
         "${Api.ServerUrl}/users/register",
         data: {
@@ -89,7 +89,7 @@ class _LoginPageState extends State<LoginPage> {
       if (response.data["status"] == "already-exist")
         throw Exception("Account already exist");
       if (response.data["success"] != true) {
-        throw Exception("Registration failed");
+        throw Exception(response.data["error"] ?? "Registration failed");
       }
       final verified = await BackendApi.verifySession();
       if (!mounted) return;
@@ -99,11 +99,14 @@ class _LoginPageState extends State<LoginPage> {
         setState(() => error =
             'Session verification failed. See [Petal auth] debug messages.');
       }
-    } catch (e) {
+    } on DioException catch (e) {
       if (!mounted) return;
-      setState(() {
-        error = e.toString();
-      });
+      final data = e.response?.data;
+      setState(() => error = data is Map && data['error'] is String
+          ? data['error'] as String : 'Registration failed. Check your details and token.');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => error = 'Registration failed. Check your details and token.');
     } finally {
       if (mounted) setState(() => loading = false);
     }

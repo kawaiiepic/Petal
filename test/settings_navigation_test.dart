@@ -75,6 +75,10 @@ void main() {
     await draw();
     expect(find.text('Settings & About').hitTestable(), findsOneWidget);
     expect(search.hitTestable(), findsOneWidget);
+    expect(find.text('Administration'), findsNothing);
+    router.go('/settings/admin');
+    await draw();
+    expect(router.state.uri.path, '/settings');
     await tester.ensureVisible(find.text('Playback'));
     await tester.tap(find.text('Playback'));
     await draw();
