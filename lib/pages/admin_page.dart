@@ -15,6 +15,12 @@ class AdminPage extends StatefulWidget {
 
 class _AdminPageState extends State<AdminPage> {
   final _label = TextEditingController();
+  final _reason = TextEditingController();
+  String? _moderationId;
+  String? _moderationAction;
+  String _status = 'all';
+  bool _audit = false;
+  bool get _users => !_tokens && !_audit;
   final _maxUses = TextEditingController(text: '1');
   String? _historyId;
   String? _revealedId;
@@ -59,6 +65,9 @@ class _AdminPageState extends State<AdminPage> {
         _revealedToken = null;
         _userTotal = null;
         _newToken = null;
+        _moderationId = null;
+        _moderationAction = null;
+        _reason.clear();
         _forbidden = true;
       });
     }
@@ -68,6 +77,7 @@ class _AdminPageState extends State<AdminPage> {
   void dispose() {
     BackendApi.authState.removeListener(_authChanged);
     _label.dispose();
+    _reason.dispose();
     _maxUses.dispose();
     _search.dispose();
     super.dispose();
@@ -87,6 +97,9 @@ class _AdminPageState extends State<AdminPage> {
         _revealedToken = null;
         _userTotal = null;
         _newToken = null;
+        _moderationId = null;
+        _moderationAction = null;
+        _reason.clear();
       } else {
         _error = 'Request failed. Refresh and try again.';
       }
@@ -95,10 +108,11 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> _fetch({required bool append}) async {
     final response = await BackendApi.dio.get(
-      '$_base/${_tokens ? 'tokens' : 'users'}',
+      '$_base/${_audit ? 'audit' : _tokens ? 'tokens' : 'users'}',
       queryParameters: {
         if (append && _cursor != null) 'cursor': _cursor,
-        if (!_tokens && _userQuery.isNotEmpty) 'q': _userQuery,
+        if (_users && _userQuery.isNotEmpty) 'q': _userQuery,
+        if (_users) 'status': _status,
       },
     );
     final data = response.data as Map;
@@ -114,7 +128,7 @@ class _AdminPageState extends State<AdminPage> {
         _revealedId = null;
         _revealedToken = null;
       }
-      if (!_tokens) _userTotal = (data['total'] as num?)?.toInt();
+      if (_users) _userTotal = (data['total'] as num?)?.toInt();
       _items.addAll(rows);
       _cursor = data['next_cursor'] as String?;
     });
@@ -135,10 +149,14 @@ class _AdminPageState extends State<AdminPage> {
     }
   }
 
-  void _switch(bool tokens) {
-    if (_busy || _tokens == tokens) return;
+  void _switch(bool tokens, {bool audit = false}) {
+    if (_busy || (_tokens == tokens && _audit == audit)) return;
     setState(() {
       _tokens = tokens;
+      _audit = audit;
+      _moderationId = null;
+      _moderationAction = null;
+      _reason.clear();
       _items.clear();
       _cursor = null;
       _search.clear();
@@ -200,7 +218,7 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   void _searchUsers() {
-    if (_busy || !_allowed || _tokens) return;
+    if (_busy || !_allowed || !_users) return;
     setState(() {
       _userQuery = _search.text.trim();
       _items.clear();
@@ -208,6 +226,63 @@ class _AdminPageState extends State<AdminPage> {
       _userTotal = null;
     });
     _load();
+  }
+
+  void _filterStatus(String status) {
+    if (_busy || !_users || _status == status) return;
+    setState(() {
+      _status = status;
+      _moderationId = null;
+      _moderationAction = null;
+      _reason.clear();
+      _items.clear();
+      _cursor = null;
+      _userTotal = null;
+    });
+    _load();
+  }
+
+  void _confirmModeration(String id, String action) {
+    setState(() {
+      _moderationId = id;
+      _moderationAction = action;
+      _reason.clear();
+    });
+  }
+
+  String _actionName(String? action) => switch (action) {
+    'suspend' => 'Suspend account',
+    'reinstate' => 'Reinstate account',
+    'revoke_sessions' => 'Sign out all devices',
+    _ => 'Unknown action',
+  };
+
+  Future<void> _moderate() async {
+    final id = _moderationId;
+    final action = _moderationAction;
+    final reason = _reason.text.trim();
+    if (_busy || !_allowed || id == null || action == null || reason.isEmpty) return;
+    setState(() { _busy = true; _error = null; _notice = null; });
+    try {
+      final res = await BackendApi.dio.post('$_base/users/$id/moderation',
+        data: {'action': action, 'reason': reason});
+      final data = res.data as Map;
+      if (data['success'] != true) throw StateError('Request failed');
+      if (!mounted || !_allowed) return;
+      setState(() {
+        _notice = action == 'reinstate' ? 'Account reinstated. The user can sign in again.'
+            : action == 'suspend' ? 'Account suspended. Sessions revoked.'
+            : '${data['revoked_sessions'] ?? 0} sessions revoked.';
+        _moderationId = null;
+        _moderationAction = null;
+        _reason.clear();
+      });
+      await _fetch(append: false);
+    } catch (e) {
+      _failed(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _reveal(String id) async {
@@ -234,7 +309,7 @@ class _AdminPageState extends State<AdminPage> {
   String _dateTime(dynamic value) {
     if (value == null) return 'Unknown';
     final raw = value.toString();
-    final parsed = DateTime.tryParse(raw);
+    final parsed = value is num ? DateTime.fromMillisecondsSinceEpoch(value.toInt() * 1000, isUtc: true) : DateTime.tryParse(raw);
     if (parsed == null) return raw;
     final t = parsed.toLocal();
     String two(int n) => n.toString().padLeft(2, '0');
@@ -264,7 +339,11 @@ class _AdminPageState extends State<AdminPage> {
     }
   }
 
-  Widget _userCard(Map<String, dynamic> row) => Card(
+  Widget _userCard(Map<String, dynamic> row) {
+    final id = row['id'] as String;
+    final suspended = row['suspended_at'] != null;
+    final protected = row['is_admin'] == 1 || id == _account;
+    return Card(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 6,
@@ -277,6 +356,52 @@ class _AdminPageState extends State<AdminPage> {
         Text('Signed up: ${_dateTime(row['created_at'])}'),
         if (row['invitation_label'] != null) Text('Invitation: ${row['invitation_label']}'),
         Text('Account ID: ${row['id']}'),
+        Text(suspended ? 'Status: Suspended' : 'Status: Active'),
+        Text('Last active: ${_dateTime(row['last_active_at'])}'),
+        Text('Active sessions: ${row['active_sessions'] ?? 0}'),
+        if (suspended) ...[
+          Text('Suspended: ${_dateTime(row['suspended_at'])}'),
+          Text('Reason: ${row['suspension_reason'] ?? 'Not recorded'}'),
+        ],
+        if (protected)
+          const Text('Protected administrator account')
+        else if (_moderationId == id) ...[
+          Text(_actionName(_moderationAction), style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(_moderationAction == 'suspend'
+              ? 'Blocks sign-ins and revokes sessions. Account data is preserved.'
+              : _moderationAction == 'reinstate'
+                  ? 'Restores sign-in access. Old sessions remain revoked.'
+                  : 'Revokes current sessions. The user can sign in again.'),
+          PetalTextField(controller: _reason, placeholder: const Text('Reason (required)'),
+              maxLength: 500, enabled: !_busy, onChanged: (_) => setState(() {})),
+          PetalButton.destructive(onPressed: _busy || _reason.text.trim().isEmpty ? null : _moderate,
+              child: const Text('Confirm action')),
+          PetalButton.ghost(onPressed: _busy ? null : () => setState(() {
+            _moderationId = null; _moderationAction = null; _reason.clear();
+          }), child: const Text('Cancel')),
+        ] else ...[
+          if (suspended)
+            PetalButton.outline(onPressed: _busy ? null : () => _confirmModeration(id, 'reinstate'), child: const Text('Reinstate account'))
+          else
+            PetalButton.destructive(onPressed: _busy ? null : () => _confirmModeration(id, 'suspend'), child: const Text('Suspend account')),
+          if (!suspended)
+            PetalButton.outline(onPressed: _busy ? null : () => _confirmModeration(id, 'revoke_sessions'), child: const Text('Sign out all devices')),
+        ],
+      ],
+    ),
+  );
+  }
+
+  Widget _auditCard(Map<String, dynamic> row) => Card(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        Text(_actionName(row['action'] as String?), style: const TextStyle(fontWeight: FontWeight.w600)),
+        Text("Account: ${row['target_username'] ?? row['target_id']}"),
+        Text("Administrator: ${row['actor_username'] ?? row['actor_id']}"),
+        Text("Reason: ${row['reason']}"),
+        Text(_dateTime(row['created_at'])),
       ],
     ),
   );
@@ -352,13 +477,17 @@ class _AdminPageState extends State<AdminPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(children: [
-                    Expanded(child: _tokens
+                    Expanded(child: !_users
                         ? PetalButton.outline(onPressed: _busy ? null : () => _switch(false), child: const Text('Users'))
                         : PetalButton.primary(onPressed: () {}, child: const Text('Users'))),
                     const SizedBox(width: 8),
                     Expanded(child: !_tokens
                         ? PetalButton.outline(onPressed: _busy ? null : () => _switch(true), child: const Text('Tokens'))
                         : PetalButton.primary(onPressed: () {}, child: const Text('Tokens'))),
+                    const SizedBox(width: 8),
+                    Expanded(child: !_audit
+                        ? PetalButton.outline(onPressed: _busy ? null : () => _switch(false, audit: true), child: const Text('Audit log'))
+                        : PetalButton.primary(onPressed: () {}, child: const Text('Audit log'))),
                   ]),
                   if (_tokens) ...[
                     Card(child: Column(
@@ -396,21 +525,28 @@ class _AdminPageState extends State<AdminPage> {
                             child: const Text('Dismiss')),
                       ],
                     )),
-                  if (!_tokens) ...[
+                  if (_users) ...[
                     Text(_userTotal == null ? 'Registered accounts · newest first' : '$_userTotal ${_userQuery.isEmpty ? 'registered accounts' : 'matching accounts'} · newest first'),
                     PetalTextField(controller: _search, placeholder: const Text('Search all users'),
                         maxLength: 100, onChanged: (_) => setState(() {}), onSubmitted: (_) => _searchUsers()),
                     PetalButton.outline(onPressed: _busy ? null : _searchUsers, child: const Text('Search users')),
-                  ] else
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final status in ['all', 'active', 'suspended'])
+                        if (_status == status)
+                          PetalButton.primary(onPressed: () {}, child: Text(status))
+                        else
+                          PetalButton.outline(onPressed: _busy ? null : () => _filterStatus(status), child: Text(status)),
+                    ]),
+                  ] else if (_tokens)
                     PetalTextField(controller: _search, placeholder: const Text('Filter loaded tokens'),
                         onChanged: (_) => setState(() {})),
                   PetalButton.outline(onPressed: _busy ? null : () => _load(), child: const Text('Refresh')),
                   if (_notice != null) Text(_notice!),
                   if (_error != null) Text(_error!),
                   if (_busy) const Center(child: PetalActivityIndicator()),
-                  if (!_busy && _items.isEmpty && _error == null) Text(_tokens ? 'No invitations yet.' : 'No accounts found.'),
+                  if (!_busy && _items.isEmpty && _error == null) Text(_audit ? 'No moderation actions yet.' : _tokens ? 'No invitations yet.' : 'No accounts found.'),
                   if (!_busy && _items.isNotEmpty && visible.isEmpty) const Text('No matching loaded entries.'),
-                  for (final row in visible) _tokens ? _tokenCard(row) : _userCard(row),
+                  for (final row in visible) _audit ? _auditCard(row) : _tokens ? _tokenCard(row) : _userCard(row),
                   if (_cursor != null)
                     PetalButton.outline(onPressed: _busy ? null : () => _load(append: true), child: const Text('Load more')),
                 ],
