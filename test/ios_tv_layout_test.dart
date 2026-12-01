@@ -9,6 +9,7 @@ import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/router/app_router.dart';
 import 'package:petal/theme/app_theme.dart';
 import 'package:petal/widgets/back_button.dart';
+import 'package:petal/widgets/library/library_page_header.dart';
 import 'package:petal/widgets/catalog/catalog_item_widget.dart';
 import 'package:petal/widgets/home/featured_autoplay.dart';
 import 'package:petal/widgets/home/ios_featured_hero.dart';
@@ -162,6 +163,17 @@ void main() {
       await tester.tap(tab(label));
       await draw();
       expect(find.text(heading).hitTestable(), findsOneWidget);
+      final libraryHeader = find.byType(LibraryPageHeader);
+      expect(libraryHeader, findsOneWidget);
+      expect(tester.getTopLeft(libraryHeader).dy, greaterThanOrEqualTo(54));
+      if (destination == DockDestination.collection) {
+        final watching = find.text('Watching');
+        expect(watching, findsOneWidget);
+        final text = tester.widget<Text>(watching);
+        expect(text.maxLines, 1);
+        expect(text.softWrap, isFalse);
+        expect(tester.getSize(watching).height, lessThan(35));
+      }
       expect(find.byType(BackButton), findsNothing);
       expect(tab('Home'), findsOneWidget);
       expect(selected(), destination);
