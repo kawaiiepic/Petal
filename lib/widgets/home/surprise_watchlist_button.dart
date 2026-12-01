@@ -27,7 +27,9 @@ class SurpriseWatchlistButton extends StatelessWidget {
                   );
                 },
           child: const Text(
-            'Surprise me from my watchlist',
+            'Surprise me',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
           ),
         );
