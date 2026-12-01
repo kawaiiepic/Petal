@@ -160,51 +160,55 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
     children: [
       if (widget.section == null) Padding(
         padding: const EdgeInsets.fromLTRB(8, 0, 20, 0),
-        child: Row(
-          spacing: 8,
-          children: [
-            Flexible(
-              child: Semantics(
-                button: true,
-                child: FocusableActionDetector(
-                  mouseCursor: SystemMouseCursors.click,
-                  shortcuts: const {
-                    SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-                    SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Semantics(
+            button: true,
+            child: FocusableActionDetector(
+              mouseCursor: SystemMouseCursors.click,
+              shortcuts: const {
+                SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+                SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+              },
+              actions: {
+                ActivateIntent: CallbackAction<ActivateIntent>(
+                  onInvoke: (_) {
+                    context.go(section.route);
+                    return null;
                   },
-                  actions: {
-                    ActivateIntent: CallbackAction<ActivateIntent>(
-                      onInvoke: (_) {
-                        context.go(section.route);
-                        return null;
-                      },
-                    ),
-                  },
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => context.go(section.route),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 6,
-                        children: [
-                          Flexible(child: Text(section.label, style: TextStyle(
+                ),
+              },
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => context.go(section.route),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          section.label,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
                             color: Theme.of(context).colorScheme.foreground,
-                            fontSize: 21, fontWeight: FontWeight.w700,
-                          ))),
-                          if (count != null) SecondaryBadge(child: Text('$count')),
-                          Icon(LucideIcons.chevronRight, size: 16,
-                            color: Theme.of(context).colorScheme.mutedForeground),
-                        ],
+                            fontSize: 21,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                    ),
+                      if (count != null) SecondaryBadge(child: Text('$count')),
+                      Icon(LucideIcons.chevronRight, size: 16,
+                        color: Theme.of(context).colorScheme.mutedForeground),
+                    ],
                   ),
                 ),
               ),
             ),
-            const Spacer(),
-          ],
+          ),
         ),
       ),
       if (itemCount == 0)
