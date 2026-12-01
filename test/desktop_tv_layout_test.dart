@@ -12,6 +12,7 @@ import 'package:petal/widgets/arrow_button.dart';
 import 'package:petal/widgets/home/desktop_featured_hero.dart';
 import 'package:petal/widgets/home/featured_autoplay.dart';
 import 'package:petal/widgets/home/featured_pagination.dart';
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/search/search_discovery.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -130,12 +131,21 @@ void main() {
     expect(hero.left, bounds.left + tvDesktopSidebarWidth);
     expect(hero.right, bounds.right);
     expect(hero.height, closeTo(bounds.height * .55, .1));
-    final surprise = tester.getRect(find.text('Surprise me from my watchlist'));
+    final surprise = tester.getRect(find.text('Surprise me'));
     final chat = find.text('Chat with AI');
     final chatBounds = tester.getRect(chat);
     expect(surprise.top, greaterThan(hero.bottom));
     expect(chatBounds.left, greaterThan(surprise.right));
     expect(chatBounds.center.dy, closeTo(surprise.center.dy, .1));
+    final surpriseButton = tester.getSize(
+      find.widgetWithText(PetalButton, 'Surprise me'),
+    );
+    final chatButton = tester.getSize(
+      find.widgetWithText(PetalButton, 'Chat with AI'),
+    );
+    expect(surpriseButton.width, closeTo(chatButton.width, .1));
+    expect(surpriseButton.height, closeTo(chatButton.height, .1));
+    expect(surpriseButton.height, 48);
     expect(
       chatBounds.bottom,
       lessThan(tester.getTopLeft(find.text('Popular Movies')).dy),
