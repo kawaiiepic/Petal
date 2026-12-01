@@ -1,5 +1,6 @@
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:petal/api/offline_progress_sync.dart';
+import 'package:petal/api/retired_credentials_cleanup.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:go_router/go_router.dart';
 import 'package:media_kit/media_kit.dart';
@@ -15,6 +16,7 @@ import 'package:window_manager/window_manager.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
+  await clearRetiredCredentials();
   await AppTheme.load();
   await QueryProxy.load();
   await UserLibrary.load();

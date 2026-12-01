@@ -4,6 +4,7 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 class AuthState extends ChangeNotifier {
   bool loggedIn = false;
   bool initializing = true;
+  bool isAdmin = false;
 
   String? id = "";
   String? email = "";
@@ -15,12 +16,14 @@ class AuthState extends ChangeNotifier {
   void setLoggedIn(Map<String, dynamic>? jwt) {
     if (jwt != null) {
       loggedIn = true;
+      isAdmin = jwt['is_admin'] == true;
       id = jwt['id'];
       email = jwt['email'];
       username = jwt['username'];
       iat = jwt['iat'];
     } else {
       loggedIn = false;
+      isAdmin = false;
       selectedProfile = null;
       id = null;
       email = null;

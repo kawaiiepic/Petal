@@ -24,7 +24,7 @@ enum SettingsCategory {
   playback('Playback', 'Player, audio and subtitles', '/settings/playback', LucideIcons.play),
   library('Library & Downloads', 'History, imports and offline storage', '/settings/library', LucideIcons.library),
   storage('Downloads & Storage', 'Offline sync and image cache', '/settings/storage', LucideIcons.refreshCcwDot),
-  network('Advanced', 'Network and AI settings', '/settings/network', LucideIcons.globe);
+  network('Advanced', 'Network settings', '/settings/network', LucideIcons.globe);
 
   const SettingsCategory(this.title, this.description, this.path, this.icon);
   final String title;
@@ -53,6 +53,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   void initState() {
     super.initState();
+    BackendApi.authState.addListener(_authChanged);
     if (widget.category == null) {
       _packageInfo = PackageInfo.fromPlatform();
       _contributors = BackendApi.dio.get(
@@ -67,6 +68,10 @@ class _SettingsPageState extends State<SettingsPage> {
     } else if (widget.category == SettingsCategory.playback) {
       _loadSelectedPlayer();
     }
+  }
+
+  void _authChanged() {
+    if (mounted) setState(() {});
   }
 
   void _syncProxyField() {
@@ -116,6 +121,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   void dispose() {
+    BackendApi.authState.removeListener(_authChanged);
     if (widget.category == SettingsCategory.network) {
       QueryProxy.url.removeListener(_syncProxyField);
       _proxyUrlController.dispose();
@@ -311,6 +317,13 @@ class _SettingsPageState extends State<SettingsPage> {
         description: category.description,
         icon: category.icon,
         path: category.path,
+      ),
+    if (BackendApi.authState.isAdmin)
+      _categoryLink(
+        title: 'Administration',
+        description: 'Accounts and registration invitations',
+        icon: LucideIcons.lock,
+        path: '/settings/admin',
       ),
     Divider(),
             PetalButton.card(
@@ -546,12 +559,6 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
     ],
     SettingsCategory.network => [
-      _categoryLink(
-        title: 'Artificial Intelligence',
-        description: 'AI accounts, models and privacy',
-        icon: LucideIcons.sparkles,
-        path: '/settings/ai',
-      ),
             Card(
               child: ValueListenableBuilder<bool>(
                 valueListenable: QueryProxy.enabled,

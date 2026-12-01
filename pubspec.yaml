@@ -46,8 +46,6 @@ dependencies:
       path: libs/linux/media_kit_libs_linux
 
   flutter_secure_storage: ^11.2.0
-  crypto: ^3.0.8
-  pointycastle: ^3.9.1
   uuid: ^4.6.0
   url_launcher: ^6.3.2
   cached_network_image: ^4.0.0
