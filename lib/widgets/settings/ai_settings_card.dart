@@ -8,9 +8,26 @@ import 'package:petal/models/media_type.dart';
 import 'package:petal/utils/history_timeline.dart';
 import 'package:petal/api/petal_ai.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
+import 'package:petal/widgets/back_button.dart' as petal;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+class AiSettingsPage extends StatelessWidget {
+  const AiSettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    headers: [
+      AppBar(title: const Text('Artificial Intelligence'),
+        leading: [petal.BackButton()]),
+    ],
+    child: const SingleChildScrollView(
+      padding: EdgeInsets.all(16),
+      child: AiSettingsCard(),
+    ),
+  );
+}
 
 class AiSettingsCard extends StatefulWidget {
   const AiSettingsCard({super.key});
@@ -36,28 +53,32 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
     final accounts = await _ai.accounts();
     final active = await _ai.activeId();
     final prefs = await SharedPreferences.getInstance();
-    List<Map<String, String>> models = [];
-    if (accounts.any((a) => a['id'] == active && a['sharing'] == true)) {
-      try { models = await _ai.models(); }
-      catch (_) { _message = 'Could not load models. Reconnect or try again.'; }
-    }
     if (!mounted) return;
     setState(() {
-      _accounts = accounts; _active = active; _models = models;
+      _accounts = accounts; _active = active; _models = [];
       _model = prefs.getString('petal.ai.model.${active ?? ""}');
       _spoilers = prefs.getBool('petal.ai.spoilers') ?? true;
       _watchlist = prefs.getBool('petal.ai.watchlist.$_profile') ?? false;
       _history = prefs.getBool('petal.ai.history.$_profile') ?? false;
     });
+    if (accounts.any((a) => a['id'] == active && a['sharing'] == true)) {
+      try {
+        final models = await _ai.models();
+        if (mounted) setState(() => _models = models);
+      } catch (_) {
+        if (mounted) setState(() => _message = 'Account saved, but model loading failed. Reconnect or refresh models.');
+      }
+    }
   }
 
   Future<void> _run(Future<void> Function() action) async {
     if (!mounted) return;
     setState(() { _busy = true; _message = null; });
     try { await action(); }
-    catch (_) {
-      if (mounted) setState(() => _message =
-        'Could not complete the connection. Return to Petal and try again.');
+    catch (error) {
+      if (mounted) setState(() => _message = error is PetalAiException
+        ? error.message
+        : 'Could not read or save AI settings. Check that your system keyring is available and unlocked.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -65,6 +86,7 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
 
   @override
   Widget build(BuildContext context) {
+    final signedIn = _accounts.any((a) => a['id'] == _active && a['signedIn'] == true);
     final connected = _accounts.any((a) => a['id'] == _active &&
         a['sharing'] == true);
     return Card(
@@ -74,16 +96,18 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 10,
           children: [
-            const Text('Artificial intelligence',
+            const Text('AI account',
               style: TextStyle(fontWeight: FontWeight.w600)),
             const Text('Connect an eligible ChatGPT plan. Your prompts are sent '
               'directly to OpenAI, not through Petal’s backend.'),
-            Text(connected ? 'Connected to ChatGPT' : 'ChatGPT not connected'),
+            Text(connected ? 'Connected to ChatGPT' : signedIn
+              ? 'Signed in · ChatGPT plan usage not enabled'
+              : _busy ? 'Checking ChatGPT connection…' : 'ChatGPT not connected'),
             PetalButton.primary(
               onPressed: _busy ? null : () => _run(() async {
                 await _ai.signIn(); await _load();
               }),
-              child: const Text('Continue with ChatGPT'),
+              child: Text(signedIn ? 'Add another ChatGPT account' : 'Continue with ChatGPT'),
             ),
             for (final account in _accounts)
               Basic(
@@ -92,14 +116,17 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
                     'Saved account'),
                 trailing: PetalButton.secondary(
                   onPressed: _busy ? null : () => _run(() async {
-                    if (account['sharing'] == true) {
+                    if (account['sharing'] == true && account['id'] != _active) {
                       await _ai.select(account['id'] as String);
                     } else {
-                      await _ai.signIn(registration: account['id'] as String);
+                      await _ai.signIn(registration: account['id'] as String,
+                        requestConsent: account['sharing'] != true);
                     }
                     await _load();
                   }),
-                  child: Text(account['sharing'] == true ? 'Use' : 'Reconnect'),
+                  child: Text(account['sharing'] == true
+                    ? (account['id'] == _active ? 'Reconnect' : 'Use')
+                    : account['signedIn'] == true ? 'Enable plan usage' : 'Reconnect'),
                 ),
               ),
             if (_active != null)
@@ -172,7 +199,7 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
               'ChatGPT conversations and memories are not accessible.'),
             PetalButton.link(
               onPressed: () => launchUrl(
-                Uri.parse('https://chatgpt.com/#settings/usage'),
+                Uri.parse('https://chatgpt.com/settings/usage'),
                 mode: LaunchMode.externalApplication),
               child: const Text('Manage ChatGPT usage and access'),
             ),
@@ -317,7 +344,7 @@ class _PetalAiChatState extends State<PetalAiChat> {
         PetalButton.link(onPressed: _busy ? null : () {
           final router = GoRouter.of(context);
           Navigator.of(context).pop();
-          router.push('/settings');
+          router.push('/settings/ai');
         }, child: const Text('AI settings')),
       ],
     ),
