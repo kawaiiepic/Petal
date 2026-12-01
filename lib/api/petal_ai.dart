@@ -12,6 +12,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
+class PetalAiException implements Exception {
+  const PetalAiException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
 class PetalAi {
   PetalAi._();
   static final instance = PetalAi._();
@@ -53,7 +60,8 @@ class PetalAi {
         final row = _map(entry.value);
         return <String, dynamic>{
           'id': entry.key, 'email': row['email'],
-          'sharing': _allowed(row) && row['access_token'] != null,
+          'signedIn': row['id_token'] is String,
+          'sharing': _allowed(row) && row['access_token'] is String,
         };
       }).toList();
 
@@ -120,10 +128,11 @@ class PetalAi {
     return claims;
   }
 
-  Future<void> signIn({String? registration}) async {
+  Future<void> signIn({String? registration, bool requestConsent = false}) async {
     if (_signingIn) throw StateError('Sign-in already running');
     _signingIn = true;
     HttpServer? server;
+    var stage = 'reading saved credentials';
     try {
       final prefs = await SharedPreferences.getInstance();
       var host = prefs.getString('petal.ai.host');
@@ -133,6 +142,7 @@ class PetalAi {
       }
       final profiles = await _profiles();
       final old = registration == null ? null : _map(profiles[registration]);
+      stage = 'starting the local sign-in callback';
       final state = _random(), nonce = _random(), verifier = _random();
       final challenge = base64UrlEncode(
         sha256.convert(ascii.encode(verifier)).bytes,
@@ -149,7 +159,9 @@ class PetalAi {
         request.response.headers.contentType = ContentType.text;
         request.response.headers.set('Cache-Control', 'no-store');
         request.response.write(valid
-          ? 'Return to Petal to finish signing in.'
+          ? (params['error'] != null
+              ? 'Authorization was not completed. Return to Petal.'
+              : 'Authorization received. Return to Petal to finish verifying and saving your account.')
           : 'Invalid sign-in callback.');
         await request.response.close();
         if (valid && !callback.isCompleted) callback.complete(request.uri);
@@ -158,6 +170,8 @@ class PetalAi {
         queryParameters: {
           'client_id': registration ?? 'dynamic_agent_client',
           if (registration == null) 'agent_name_hint': 'Petal',
+          if (requestConsent) 'prompt': 'consent',
+          if (old?['email'] is String) 'login_hint': old!['email'] as String,
           if (old?['id_token'] is String) 'id_token_hint': old!['id_token'] as String,
           'ext_agent_host_id': host,
           'response_type': 'code', 'redirect_uri': redirect,
@@ -166,13 +180,18 @@ class PetalAi {
           'code_challenge_method': 'S256', 'code_challenge': challenge,
         },
       );
+      stage = 'opening the browser';
       if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
         throw StateError('Could not open the browser');
       }
+      stage = 'waiting for the browser callback';
       final params = (await callback.future.timeout(
         const Duration(minutes: 3),
       )).queryParameters;
-      if (params['error'] != null) throw StateError('Authorization declined');
+      if (params['error'] != null) {
+        throw const PetalAiException('ChatGPT authorization was declined or cancelled. Try again and approve plan usage.');
+      }
+      stage = 'checking the OAuth callback';
       final client = params['client_id'] ?? registration;
       final code = params['code'];
       if (client == null || client.isEmpty || client == 'dynamic_agent_client' ||
@@ -180,11 +199,13 @@ class PetalAi {
           (registration != null && registration != client)) {
         throw const FormatException('Invalid registration callback');
       }
+      stage = 'exchanging the authorization code';
       final data = await _exchange({
         'grant_type': 'authorization_code', 'client_id': client,
         'code': code, 'code_verifier': verifier,
         'redirect_uri': redirect, 'resource': _resource,
       });
+      stage = 'verifying the OpenAI identity token';
       final identity = await _verify(data['id_token'] as String, client, nonce);
       if (old != null && old['sub'] != identity['sub']) {
         throw StateError('Account identity changed');
@@ -200,10 +221,23 @@ class PetalAi {
         'expires_at': DateTime.now().millisecondsSinceEpoch +
             (data['expires_in'] as num).toInt() * 1000,
       };
+      stage = 'saving the account in secure storage';
       final updated = await _profiles();
       updated[client] = row;
       await _storage.write(key: _key, value: jsonEncode(updated));
       await select(client);
+      if (await activeId() != client || (await _active())?['sub'] != identity['sub']) {
+        throw const PetalAiException('Secure storage did not retain your account. Check that your system keyring is unlocked.');
+      }
+    } on PetalAiException {
+      rethrow;
+    } on TimeoutException {
+      throw PetalAiException('Sign-in timed out while $stage. Keep Petal open and retry.');
+    } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      throw PetalAiException('OpenAI connection failed while $stage${status == null ? "" : " (HTTP $status)"}.');
+    } catch (_) {
+      throw PetalAiException('Sign-in failed while $stage. ${stage.contains("storage") || stage.contains("credentials") ? "Make sure your system keyring is running and unlocked." : "Try again."}');
     } finally {
       await server?.close(force: true);
       _signingIn = false;
@@ -238,7 +272,7 @@ class PetalAi {
 
   Future<String> _access() async {
     final row = await _active();
-    if (row == null || !_allowed(row)) {
+    if (row == null || !_allowed(row) || row['access_token'] is! String) {
       throw StateError('Connect ChatGPT and allow plan usage first');
     }
     if ((row['expires_at'] as num? ?? 0) >
