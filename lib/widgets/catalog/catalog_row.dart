@@ -31,12 +31,10 @@ class CatalogRow extends StatelessWidget {
         : '${catalog!.name} ― $label';
     return HomeSection(
       title: title,
-      editorial: true,
       child: MediaShelf(
         cardWidth: compact ? width : 126,
         cardHeight: compact ? width * 1.5 : 189,
         spacing: compact ? 12 : 16,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
         itemCount: catalogItems?.length ?? 10,
         itemBuilder: (context, index) {
           final item = catalogItems?[index];

@@ -103,6 +103,22 @@ class AppRouter {
           ..._libraryRoutes(),
           _searchRoute(),
           GoRoute(
+            path: '/settings',
+            pageBuilder: (context, state) =>
+                _navigationPage(state, const SettingsPage()),
+          ),
+          for (final category in SettingsCategory.values)
+            GoRoute(
+              path: category.path,
+              pageBuilder: (context, state) =>
+                  _navigationPage(state, SettingsPage(category: category)),
+            ),
+          GoRoute(
+            path: '/settings/ai',
+            pageBuilder: (context, state) =>
+                _navigationPage(state, const AiSettingsPage()),
+          ),
+          GoRoute(
             path: '/person/:id',
             pageBuilder: (context, state) => _navigationPage(state,
               ActorOverviewPage(key: ValueKey('person:${state.pathParameters['id']}'),
@@ -202,21 +218,6 @@ class AppRouter {
           final title = state.uri.queryParameters['title'] ?? 'Comments';
           return CommentsPage(mediaType: type, tmdbId: tmdb, title: title);
         },
-      ),
-      GoRoute(
-        path: '/settings',
-        pageBuilder: (context, state) => _navigationPage(state, SettingsPage()),
-      ),
-      for (final category in SettingsCategory.values)
-        GoRoute(
-          path: category.path,
-          pageBuilder: (context, state) => _navigationPage(
-            state, SettingsPage(category: category),
-          ),
-        ),
-      GoRoute(
-        path: '/settings/ai',
-        pageBuilder: (context, state) => _navigationPage(state, const AiSettingsPage()),
       ),
       GoRoute(
         path: '/trakt-import',

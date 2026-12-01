@@ -1,9 +1,50 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:petal/models/catalog.dart';
+import 'package:petal/widgets/catalog/catalog_item_widget.dart';
+import 'package:petal/widgets/catalog/catalog_row.dart';
+import 'package:petal/widgets/home/home_shelf_skeleton.dart';
+import 'package:petal/widgets/media/media_artwork_placeholder.dart';
 import 'package:petal/widgets/home_section.dart';
 import 'package:petal/widgets/watch_meta_overlay.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
+import 'package:sizer/sizer.dart';
 
 void main() {
+  testWidgets('catalog headings and artwork align with Home shelves', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final catalog = Catalog(name: 'New', type: 'movie', id: 'new', url: '');
+    for (final width in [390.0, 1000.0]) {
+      tester.view.physicalSize = Size(width, 800);
+      await tester.pumpWidget(
+        Sizer(
+          builder: (_, _, _) => ShadcnApp(
+            home: Column(
+              children: [
+                CatalogRow(catalog: catalog, catalogItems: null),
+                const HomeShelfSkeleton(title: 'Most rewatched'),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.getTopLeft(find.text('New ― Movie')).dx,
+        tester.getTopLeft(find.text('Most rewatched')).dx,
+      );
+      final standardArtwork = find.descendant(
+        of: find.byType(HomeShelfSkeleton),
+        matching: find.byType(MediaArtworkPlaceholder),
+      );
+      expect(
+        tester.getTopLeft(find.byType(CatalogItemWidget).first).dx,
+        tester.getTopLeft(standardArtwork.first).dx,
+      );
+    }
+  });
+
   testWidgets('shelf headings are static and trailing actions still work', (
     tester,
   ) async {
