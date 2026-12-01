@@ -1,4 +1,5 @@
 import 'package:petal/widgets/ios/ios_controls.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:petal/widgets/settings/offline_sync_card.dart';
 import 'package:petal/widgets/settings/playback_preferences_card.dart';
 
@@ -19,11 +20,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 enum SettingsCategory {
-  appearance('Appearance', 'Theme and display', '/settings/appearance', LucideIcons.lightbulb),
+  appearance('General', 'Theme and Home layout', '/settings/appearance', LucideIcons.lightbulb),
   playback('Playback', 'Player, audio and subtitles', '/settings/playback', LucideIcons.play),
-  library('Library', 'Playback history and imports', '/settings/library', LucideIcons.library),
+  library('Library & Downloads', 'History, imports and offline storage', '/settings/library', LucideIcons.library),
   storage('Downloads & Storage', 'Offline sync and image cache', '/settings/storage', LucideIcons.refreshCcwDot),
-  network('Network', 'Backend and query proxy', '/settings/network', LucideIcons.globe);
+  network('Advanced', 'Network and AI settings', '/settings/network', LucideIcons.globe);
 
   const SettingsCategory(this.title, this.description, this.path, this.icon);
   final String title;
@@ -143,14 +144,23 @@ class _SettingsPageState extends State<SettingsPage> {
   );
 
   List<Widget> _mainSettings() => [
-            PetalButton.card(
+            glass.GlassContainer(
               key: const ValueKey('settings-app-info'),
-              leading: const Icon(LucideIcons.info),
-              child: Column(
+              useOwnLayer: true,
+              shape: const glass.LiquidRoundedSuperellipse(borderRadius: 16),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 6,
                 children: [
-                  const Text('App Info', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const Row(
+                    spacing: 10,
+                    children: [
+                      Icon(LucideIcons.info),
+                      Text('App Info', style: TextStyle(fontWeight: FontWeight.w600)),
+                    ],
+                  ),
                   FutureBuilder<PackageInfo>(
                 future: _packageInfo,
                 builder: (context, infoSnapshot) {
@@ -288,26 +298,20 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ],
               ),
+              ),
             ),
-    for (final category in SettingsCategory.values)
+    for (final category in const [
+      SettingsCategory.appearance,
+      SettingsCategory.playback,
+      SettingsCategory.library,
+      SettingsCategory.network,
+    ])
       _categoryLink(
         title: category.title,
         description: category.description,
         icon: category.icon,
         path: category.path,
       ),
-    _categoryLink(
-      title: 'Customize Home',
-      description: 'Sections and layout',
-      icon: LucideIcons.library,
-      path: '/home-layout',
-    ),
-    _categoryLink(
-      title: 'Artificial Intelligence',
-      description: 'AI accounts, models and privacy',
-      icon: LucideIcons.sparkles,
-      path: '/settings/ai',
-    ),
     Divider(),
             PetalButton.card(
               leading: const Icon(LucideIcons.newspaper),
@@ -359,44 +363,57 @@ class _SettingsPageState extends State<SettingsPage> {
 
             Divider(),
 
-            Card(
-              child: Basic(
-                leading: const Icon(LucideIcons.messageSquareWarning),
-                leadingAlignment: Alignment.center,
-                title: const Text("Community"),
-                subtitle: const Text("Join our Discord or GitHub"),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      variance: ButtonVariance.ghost,
-                      icon: const Icon(BootstrapIcons.discord),
-                      onPressed: () => _launchUrl("https://discord.com/"),
-                    ),
-                    IconButton(
-                      variance: ButtonVariance.ghost,
-                      icon: const Icon(LucideIcons.github),
-                      onPressed: () =>
-                          _launchUrl("https://github.com/kawaiiepic/Petal"),
-                    ),
-                  ],
-                ),
-              ),
+    glass.GlassContainer(
+      useOwnLayer: true,
+      shape: const glass.LiquidRoundedSuperellipse(borderRadius: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            const Row(
+              spacing: 10,
+              children: [
+                Icon(LucideIcons.messageSquareWarning),
+                Expanded(child: Text('Community', style: TextStyle(fontWeight: FontWeight.w600))),
+              ],
             ),
-
-            Card(
-              child: Basic(
-                leading: const Icon(LucideIcons.wallet),
-                leadingAlignment: Alignment.center,
-                title: const Text("Donate"),
-                subtitle: const Text("Support development of the app"),
-                trailing: PetalButton.ghost(
-                  onPressed: () =>
-                      _launchUrl("https://github.com/sponsors/kawaiiepic"),
-                  child: const Text("Donate"),
+            Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: PetalButton.secondary(
+                    onPressed: () => _launchUrl('https://discord.gg/D6a4p2G7Yn'),
+                    leading: const Icon(BootstrapIcons.discord, size: 16),
+                    child: const Text('Discord', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
                 ),
-              ),
+                Expanded(
+                  child: PetalButton.secondary(
+                    onPressed: () => _launchUrl('https://github.com/kawaiiepic/Petal'),
+                    leading: const Icon(LucideIcons.github, size: 16),
+                    child: const Text('GitHub', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+              ],
             ),
+          ],
+        ),
+      ),
+    ),
+    PetalButton.card(
+      leading: const Icon(LucideIcons.wallet),
+      trailing: const Icon(LucideIcons.link2),
+      onPressed: () => _launchUrl('https://github.com/sponsors/kawaiiepic'),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Donate'),
+          Text('Support development of the app'),
+        ],
+      ),
+    ),
   ];
 
   List<Widget> _settingsFor(SettingsCategory category) => switch (category) {
@@ -447,6 +464,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
             ),
+      _categoryLink(
+        title: 'Customize Home',
+        description: 'Sections and layout',
+        icon: LucideIcons.library,
+        path: '/home-layout',
+      ),
     ],
     SettingsCategory.playback => [
             Card(
@@ -500,6 +523,12 @@ class _SettingsPageState extends State<SettingsPage> {
         child: const Text('Manage playback history'),
       ),
       const LibraryImportCard(),
+      _categoryLink(
+        title: 'Downloads & Storage',
+        description: 'Offline sync and image cache',
+        icon: LucideIcons.refreshCcwDot,
+        path: SettingsCategory.storage.path,
+      ),
     ],
     SettingsCategory.storage => [
       const OfflineSyncCard(),
@@ -517,6 +546,12 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
     ],
     SettingsCategory.network => [
+      _categoryLink(
+        title: 'Artificial Intelligence',
+        description: 'AI accounts, models and privacy',
+        icon: LucideIcons.sparkles,
+        path: '/settings/ai',
+      ),
             Card(
               child: ValueListenableBuilder<bool>(
                 valueListenable: QueryProxy.enabled,
