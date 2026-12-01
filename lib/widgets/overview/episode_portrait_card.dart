@@ -42,9 +42,9 @@ class EpisodePortraitCard extends StatelessWidget {
         semanticLabel: '$label · ${episode.name} · ${episode.releaseLabel}',
         showLogo: false,
         topRightAccessory: watched
-            ? const Semantics(
+            ? Semantics(
                 label: 'Watched',
-                child: Icon(LucideIcons.check, color: Colors.white, size: 20),
+                child: const Icon(LucideIcons.check, color: Colors.white, size: 20),
               )
             : null,
         showDefaultContextMenu: false,
