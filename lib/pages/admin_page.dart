@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/widgets/back_button.dart';
@@ -254,6 +255,7 @@ class _AdminPageState extends State<AdminPage> {
     'suspend' => 'Suspend account',
     'reinstate' => 'Reinstate account',
     'revoke_sessions' => 'Sign out all devices',
+    'view_profile_activity' => 'Viewed profile activity',
     _ => 'Unknown action',
   };
 
@@ -353,6 +355,7 @@ class _AdminPageState extends State<AdminPage> {
         Text('${row['email'] ?? ''}'),
         if (row['full_name'] != null) Text('Name: ${row['full_name']}'),
         Text('Profiles: ${row['profile_count'] ?? 0}'),
+        PetalButton.outline(onPressed: _busy ? null : () => context.push('/settings/admin/profiles?user=$id'), child: const Text('View profiles & activity')),
         Text('Signed up: ${_dateTime(row['created_at'])}'),
         if (row['invitation_label'] != null) Text('Invitation: ${row['invitation_label']}'),
         Text('Account ID: ${row['id']}'),
@@ -400,7 +403,8 @@ class _AdminPageState extends State<AdminPage> {
         Text(_actionName(row['action'] as String?), style: const TextStyle(fontWeight: FontWeight.w600)),
         Text("Account: ${row['target_username'] ?? row['target_id']}"),
         Text("Administrator: ${row['actor_username'] ?? row['actor_id']}"),
-        Text("Reason: ${row['reason']}"),
+        if (row['profile_name'] != null) Text("Profile: ${row['profile_name']}"),
+        Text(row['action'] == 'view_profile_activity' ? "Section: ${row['reason']}" : "Reason: ${row['reason']}"),
         Text(_dateTime(row['created_at'])),
       ],
     ),

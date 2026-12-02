@@ -28,6 +28,7 @@ import 'package:petal/pages/player/stream_player.dart';
 import 'package:petal/pages/public_profile_page.dart';
 import 'package:petal/pages/settings_page.dart';
 import 'package:petal/pages/admin_page.dart';
+import 'package:petal/pages/admin_profile_activity_page.dart';
 import 'package:petal/pages/show_overview_page.dart';
 import 'package:petal/pages/stats_page.dart';
 import 'package:petal/pages/streams_page.dart';
@@ -90,7 +91,7 @@ class AppRouter {
       if (!BackendApi.authState.loggedIn && !loggingIn) return '/login';
 
       if (BackendApi.authState.loggedIn && onOffline) return '/';
-      if (state.matchedLocation == '/settings/admin' &&
+      if (state.uri.path.startsWith('/settings/admin') &&
           !BackendApi.authState.isAdmin) return '/settings';
 
       return null;
@@ -119,6 +120,11 @@ class AppRouter {
             path: '/settings/admin',
             pageBuilder: (context, state) =>
                 _navigationPage(state, const AdminPage()),
+          ),
+          GoRoute(
+            path: '/settings/admin/profiles',
+            pageBuilder: (context, state) => _navigationPage(state,
+              AdminProfileActivityPage(userId: state.uri.queryParameters['user'] ?? '')),
           ),
           GoRoute(
             path: '/person/:id',
