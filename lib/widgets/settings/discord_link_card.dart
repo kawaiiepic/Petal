@@ -106,8 +106,8 @@ class _DiscordLinkCardState extends State<DiscordLinkCard>
     setState(() {
       _loaded = true;
       _linked = linked != null;
-      _status = linked == null ? pending?['status'] as String? : null;
-      _requestId = linked == null ? pending?['request_id'] as String? : null;
+      _status = linked == null ? (pending?['status'] as String?) : null;
+      _requestId = linked == null ? (pending?['request_id'] as String?) : null;
       _username = (linked ?? pending)?['discord_username'] as String?;
       if (_linked || _status == 'approved') _message = null;
     });
