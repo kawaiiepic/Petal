@@ -1,6 +1,7 @@
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:petal/widgets/settings/offline_sync_card.dart';
+import 'package:petal/widgets/settings/discord_link_card.dart';
 import 'package:petal/widgets/settings/playback_preferences_card.dart';
 
 import 'dart:convert';
@@ -318,6 +319,8 @@ class _SettingsPageState extends State<SettingsPage> {
         icon: category.icon,
         path: category.path,
       ),
+    if (BackendApi.authState.loggedIn)
+      DiscordLinkCard(key: ValueKey('discord-link:${BackendApi.authState.id}')),
     if (BackendApi.authState.isAdmin)
       _categoryLink(
         title: 'Administration',
