@@ -141,6 +141,12 @@ jobs:
         run: |
           flutter build ios --release --no-codesign --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
 
+          LINK_ENTITLEMENTS=Runner/Runner.entitlements
+          if ! /usr/libexec/PlistBuddy -c "Print :Entitlements:com.apple.developer.associated-domains" "$RUNNER_TEMP/profile.plist" >/dev/null 2>&1; then
+            echo "::warning::Provisioning profile lacks Associated Domains; building with custom-scheme links only."
+            LINK_ENTITLEMENTS=""
+          fi
+
           xcodebuild -workspace ios/Runner.xcworkspace \
             -scheme Runner \
             -configuration Release \
@@ -148,6 +154,7 @@ jobs:
             -archivePath build/ios/archive/Runner.xcarchive \
             archive \
             DEVELOPMENT_TEAM=7H8MNYGZ49 \
+            CODE_SIGN_ENTITLEMENTS="$LINK_ENTITLEMENTS" \
             MARKETING_VERSION="$BUILD_NAME" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             FLUTTER_BUILD_NAME="$BUILD_NAME" \

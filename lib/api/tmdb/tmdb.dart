@@ -1,4 +1,4 @@
-import 'package:dio/src/response.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
@@ -26,10 +26,17 @@ class TMDB {
 
   static Future<Response> tmdbApi(String path) => _requests.get(
     path,
-    () => BackendApi.dio.get(
-      '${Api.ServerUrl}/tmdb/proxy',
-      queryParameters: {'url': path},
-    ),
+    () async {
+      final response = await BackendApi.dio.get(
+        '${Api.ServerUrl}/tmdb/proxy',
+        queryParameters: {'url': path},
+        options: Options(receiveTimeout: const Duration(seconds: 35)),
+      );
+      if (response.headers.value('X-Petal-Partial-Metadata') == '1') {
+        _requests.invalidate(path);
+      }
+      return response;
+    },
   );
 
   static void clearCache() {
@@ -150,6 +157,7 @@ class TMDB {
   }
 
   static Future<TmdbShow> tvShow(int tmdbId) async {
+    if (tmdbId <= 0) throw ArgumentError.value(tmdbId, 'tmdbId');
     final response = await tmdbApi(
       '/tv/$tmdbId?append_to_response=images,external_ids,videos,credits,recommendations&include_image_language=en,null',
     );

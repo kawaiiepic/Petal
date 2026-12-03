@@ -1,3 +1,4 @@
+import 'package:petal/router/petal_links.dart';
 import 'package:petal/models/library/collection_section.dart';
 import 'package:petal/api/retained_player.dart';
 import 'package:petal/router/popup_page.dart';
@@ -76,9 +77,18 @@ GoRoute _searchRoute() => GoRoute(
 class AppRouter {
   static final appRouter = GoRouter(
     navigatorKey: PetalApp.rootNavigatorKey,
-    initialLocation: '/',
+    initialLocation: PetalLinks.initialLocation ?? '/',
     refreshListenable: BackendApi.authState,
     redirect: (context, state) {
+      if (state.uri.hasScheme || state.uri.path.startsWith('/open/')) {
+        final destination = PetalLinks.destination(state.uri);
+        if (destination == null) return '/';
+        if (BackendApi.authState.initializing || !BackendApi.authState.loggedIn) {
+          PetalLinks.remember(destination);
+          return BackendApi.authState.initializing ? '/offline' : '/login';
+        }
+        return destination;
+      }
       final loggingIn = state.matchedLocation == '/login';
       final onOffline = state.matchedLocation == '/offline';
       if (state.matchedLocation == '/player' &&
@@ -90,13 +100,21 @@ class AppRouter {
 
       if (!BackendApi.authState.loggedIn && !loggingIn) return '/login';
 
-      if (BackendApi.authState.loggedIn && onOffline) return '/';
+      if (BackendApi.authState.loggedIn && onOffline) {
+        return PetalLinks.takePending() ?? '/';
+      }
       if (state.uri.path.startsWith('/settings/admin') &&
           !BackendApi.authState.isAdmin) return '/settings';
 
       return null;
     },
     routes: [
+      for (final path in const [
+        '/open/discord', '/open/movie/:id', '/open/show/:id',
+        '/open/episode/:id/:season/:episode',
+      ])
+        GoRoute(path: path, redirect: (context, state) =>
+          PetalLinks.destination(state.uri) ?? '/'),
       ShellRoute(
         navigatorKey: PetalApp.shellNavigatorKey,
         builder: (context, state, child) =>

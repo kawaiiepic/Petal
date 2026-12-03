@@ -1,3 +1,4 @@
+import 'package:petal/router/petal_links.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:petal/api/offline_progress_sync.dart';
 import 'package:petal/api/retired_credentials_cleanup.dart';
@@ -13,7 +14,8 @@ import 'package:petal/theme/app_theme.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'package:window_manager/window_manager.dart';
 
-void main() async {
+void main(List<String> args) async {
+  PetalLinks.captureArguments(args);
   WidgetsFlutterBinding.ensureInitialized();
   await LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
   await clearRetiredCredentials();

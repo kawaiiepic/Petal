@@ -25,6 +25,7 @@ class _DiscordLinkCardState extends State<DiscordLinkCard>
   String? _status;
   String? _requestId;
   String? _message;
+  String? _configurationError;
   Timer? _timer;
   String get _url => '${Api.ServerUrl}/discord/account';
   bool get _allowed => mounted && BackendApi.authState.loggedIn &&
@@ -87,9 +88,12 @@ class _DiscordLinkCardState extends State<DiscordLinkCard>
       await action();
     } catch (error) {
       if (_allowed && !quiet) setState(() {
-        _message = error is DioException && error.response?.statusCode == 503
-            ? 'Discord authorization is not configured or is temporarily unavailable.'
-            : 'Discord connection request failed. Please try again.';
+        final data = error is DioException ? error.response?.data : null;
+        _message = data is Map && data['code'] == 'DISCORD_OAUTH_NOT_CONFIGURED'
+            ? 'Discord OAuth is missing: ${(data['missing'] as List? ?? []).join(', ')}. Contact the server administrator.'
+            : error is DioException && error.response?.statusCode == 503
+                ? 'Petal is temporarily unavailable. Try again after maintenance.'
+                : 'Discord connection request failed. Please try again.';
       });
     } finally {
       _inFlight = false;
@@ -103,8 +107,12 @@ class _DiscordLinkCardState extends State<DiscordLinkCard>
     final data = response.data as Map;
     final linked = data['link'] as Map?;
     final pending = data['oauth'] as Map?;
+    final configuration = data['oauth_configuration'] as Map?;
     setState(() {
       _loaded = true;
+      _configurationError = configuration?['configured'] == false
+          ? 'Discord OAuth is missing: ${(configuration?['missing'] as List? ?? []).join(', ')}.'
+          : null;
       _linked = linked != null;
       _status = linked == null ? (pending?['status'] as String?) : null;
       _requestId = linked == null ? (pending?['request_id'] as String?) : null;
@@ -192,6 +200,7 @@ class _DiscordLinkCardState extends State<DiscordLinkCard>
               const Text('Your watchlist and stats remain private.'),
             if (_status == 'failed')
               const Text('Authorization was cancelled or could not be completed. Try again.'),
+            if (_configurationError != null && !_linked) Text(_configurationError!),
             if (_message != null) Text(_message!),
             if (!_loaded)
               PetalButton.secondary(
@@ -220,7 +229,7 @@ class _DiscordLinkCardState extends State<DiscordLinkCard>
             else
               PetalButton.primary(
                 leading: const Icon(BootstrapIcons.discord, size: 16),
-                onPressed: _busy ? null : _connect,
+                onPressed: _busy || _configurationError != null ? null : _connect,
                 child: Text(_busy ? 'Connecting…' : 'Connect Discord'),
               ),
           ],

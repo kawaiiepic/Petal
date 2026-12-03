@@ -4,6 +4,17 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>FlutterDeepLinkingEnabled</key>
+	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>dev.blossomvale.petal</string>
+			<key>CFBundleURLSchemes</key>
+			<array><string>petal</string></array>
+		</dict>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Petal</string>
 	<key>CFBundleExecutable</key>

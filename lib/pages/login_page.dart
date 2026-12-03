@@ -1,3 +1,4 @@
+import 'package:petal/router/petal_links.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:dio/dio.dart';
 import 'package:go_router/go_router.dart';
@@ -44,7 +45,7 @@ class _LoginPageState extends State<LoginPage> {
       final verified = await BackendApi.verifySession();
       if (!mounted) return;
       if (verified) {
-        context.go('/');
+        context.go(PetalLinks.takePending() ?? '/');
       } else {
         setState(() => error =
             'Session verification failed. See [Petal auth] debug messages.');
@@ -94,7 +95,7 @@ class _LoginPageState extends State<LoginPage> {
       final verified = await BackendApi.verifySession();
       if (!mounted) return;
       if (verified) {
-        context.go('/');
+        context.go(PetalLinks.takePending() ?? '/');
       } else {
         setState(() => error =
             'Session verification failed. See [Petal auth] debug messages.');
