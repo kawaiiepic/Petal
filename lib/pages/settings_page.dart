@@ -21,7 +21,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 enum SettingsCategory {
-  appearance('General', 'Theme and Home layout', '/settings/appearance', LucideIcons.lightbulb),
+  appearance('General', 'Theme, Home layout and Discord', '/settings/appearance', LucideIcons.lightbulb),
   playback('Playback', 'Player, audio and subtitles', '/settings/playback', LucideIcons.play),
   library('Library & Downloads', 'History, imports and offline storage', '/settings/library', LucideIcons.library),
   storage('Downloads & Storage', 'Offline sync and image cache', '/settings/storage', LucideIcons.refreshCcwDot),
@@ -319,8 +319,6 @@ class _SettingsPageState extends State<SettingsPage> {
         icon: category.icon,
         path: category.path,
       ),
-    if (BackendApi.authState.loggedIn)
-      DiscordLinkCard(key: ValueKey('discord-link:${BackendApi.authState.id}')),
     if (BackendApi.authState.isAdmin)
       _categoryLink(
         title: 'Administration',
@@ -486,6 +484,8 @@ class _SettingsPageState extends State<SettingsPage> {
         icon: LucideIcons.library,
         path: '/home-layout',
       ),
+    if (BackendApi.authState.loggedIn)
+      DiscordLinkCard(key: ValueKey('discord-link:${BackendApi.authState.id}')),
     ],
     SettingsCategory.playback => [
             Card(
