@@ -291,6 +291,7 @@ jobs:
         if: contains(github.event.head_commit.message, '[release]')
         uses: softprops/action-gh-release@v3
         with:
+          token: ${{ secrets.RELEASE_TOKEN }}
           tag_name: v${{ env.PETAL_VERSION }}
           name: Petal v${{ env.PETAL_VERSION }}
           target_commitish: ${{ github.sha }}
@@ -309,6 +310,7 @@ jobs:
         if: "!contains(github.event.head_commit.message, '[release]')"
         uses: softprops/action-gh-release@v3
         with:
+          token: ${{ secrets.RELEASE_TOKEN }}
           tag_name: build-${{ github.run_number }}
           name: "Build #${{ github.run_number }}"
           target_commitish: ${{ github.sha }}
@@ -364,6 +366,7 @@ jobs:
       - name: Publish recovered stable release
         uses: softprops/action-gh-release@v3
         with:
+          token: ${{ secrets.RELEASE_TOKEN }}
           tag_name: v0.3.3
           name: Petal v0.3.3
           target_commitish: 29c591e27ca4cb4113035fb9aa1a72ad797d25fe
