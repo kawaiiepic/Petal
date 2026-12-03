@@ -51,7 +51,7 @@ class _DiscordLinkCardState extends State<DiscordLinkCard> {
     }
   }
   Future<void> _refresh() => _run(() async {
-    final response = await BackendApi.dio.get('$_url/');
+    final response = await BackendApi.dio.get(_url);
     if (!_allowed) return;
     setState(() {
       _loaded = true;
@@ -73,7 +73,7 @@ class _DiscordLinkCardState extends State<DiscordLinkCard> {
     });
   });
   Future<void> _unlink() => _run(() async {
-    await BackendApi.dio.delete('$_url/');
+    await BackendApi.dio.delete(_url);
     if (!_allowed) return;
     setState(() {
       _linked = false;
