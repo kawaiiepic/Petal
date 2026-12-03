@@ -41,10 +41,10 @@ Install Apple's [TestFlight app](https://apps.apple.com/app/testflight/id8992476
 |----------|----------|
 | 🤖 Android | `app-release.apk` |
 | 🍎 iOS | [Join the TestFlight beta](https://testflight.apple.com/join/fPpArZG7) |
-| 🐧 Linux | `release-linux.zip` |
-| 🪟 Windows | `release-windows.zip` |
+| 🐧 Linux | `petal-linux-x64.tar.gz` |
+| 🪟 Windows | `petal-windows-x64.zip` |
 
-> **Linux / Windows:** Extract the zip and run the executable from within the extracted folder — do not move the executable out on its own.
+> **Linux / Windows:** Extract the archive and run the executable from within the extracted folder — do not move the executable out on its own.
 
 ---
 

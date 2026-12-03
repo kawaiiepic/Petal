@@ -12,6 +12,9 @@ on:
         type: boolean
         default: true
 
+env:
+  PETAL_VERSION: '0.3.3'
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -43,7 +46,7 @@ jobs:
 
       - run: flutter pub get
       - run: flutter pub run git_stamp --build-type full
-      - run: flutter build apk --build-name=0.3.2 --build-number=${{ github.run_number }}
+      - run: flutter build apk --build-name=${{ env.PETAL_VERSION }} --build-number=${{ github.run_number }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
@@ -136,16 +139,20 @@ jobs:
 
       - name: Archive and export signed IPA
         env:
-          BUILD_NAME: 0.3.2
+          BUILD_NAME: ${{ env.PETAL_VERSION }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
-          flutter build ios --release --no-codesign --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
-
-          LINK_ENTITLEMENTS=Runner/Runner.entitlements
+          # Xcode still checks capabilities in the project when a command-line
+          # entitlement override is empty. Remove the unsupported entitlement
+          # from the runner's local checkout before Flutter and Xcode build.
           if ! /usr/libexec/PlistBuddy -c "Print :Entitlements:com.apple.developer.associated-domains" "$RUNNER_TEMP/profile.plist" >/dev/null 2>&1; then
             echo "::warning::Provisioning profile lacks Associated Domains; building with custom-scheme links only."
-            LINK_ENTITLEMENTS=""
+            /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.associated-domains" ios/Runner/Runner.entitlements
+            python3 -c 'from pathlib import Path; p=Path("ios/Runner.xcodeproj/project.pbxproj"); p.write_text("".join(line for line in p.read_text().splitlines(keepends=True) if "CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;" not in line))'
+            plutil -lint ios/Runner/Runner.entitlements ios/Runner.xcodeproj/project.pbxproj
           fi
+
+          flutter build ios --release --no-codesign --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
 
           xcodebuild -workspace ios/Runner.xcworkspace \
             -scheme Runner \
@@ -154,7 +161,6 @@ jobs:
             -archivePath build/ios/archive/Runner.xcarchive \
             archive \
             DEVELOPMENT_TEAM=7H8MNYGZ49 \
-            CODE_SIGN_ENTITLEMENTS="$LINK_ENTITLEMENTS" \
             MARKETING_VERSION="$BUILD_NAME" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             FLUTTER_BUILD_NAME="$BUILD_NAME" \
@@ -243,11 +249,15 @@ jobs:
       - run: flutter pub run git_stamp --build-type full
       - run: flutter build windows
 
-      - name: Upload EXE
+      - name: Package Windows application with runtime files
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath petal-windows-x64.zip -Force
+
+      - name: Upload Windows package
         uses: actions/upload-artifact@v7
         with:
-          name: release-exe
-          path: build/windows/x64/runner/Release/blssmpetal.exe
+          name: release-windows
+          path: petal-windows-x64.zip
           archive: false
 
   release:
@@ -265,15 +275,36 @@ jobs:
           path: artifacts/
           skip-decompress: true
 
-      - name: Create release
+      - name: Publish stable release
+        if: contains(github.event.head_commit.message, '[release]')
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: build-${{ github.run_number }}
-          name: "Build #${{ github.run_number }}"
+          tag_name: v${{ env.PETAL_VERSION }}
+          name: Petal v${{ env.PETAL_VERSION }}
+          target_commitish: ${{ github.sha }}
           draft: false
-          prerelease: true
+          prerelease: false
+          make_latest: true
+          fail_on_unmatched_files: true
+          body_path: docs/releases/v0.3.3.md
           files: |
             artifacts/release-apk/app-release.apk
             artifacts/release-ios_ipa/*.ipa
             artifacts/release-linux/petal-linux-x64.tar.gz
-            artifacts/release-exe/blssmpetal.exe
+            artifacts/release-windows/petal-windows-x64.zip
+
+      - name: Publish automatic preview build
+        if: "!contains(github.event.head_commit.message, '[release]')"
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: "Build #${{ github.run_number }}"
+          target_commitish: ${{ github.sha }}
+          draft: false
+          prerelease: true
+          fail_on_unmatched_files: true
+          files: |
+            artifacts/release-apk/app-release.apk
+            artifacts/release-ios_ipa/*.ipa
+            artifacts/release-linux/petal-linux-x64.tar.gz
+            artifacts/release-windows/petal-windows-x64.zip
