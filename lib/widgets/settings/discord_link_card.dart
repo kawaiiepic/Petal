@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
+import 'package:petal/api/tmdb/metadata_request_queue.dart';
 import 'package:flutter/widgets.dart' as flutter;
 import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
@@ -27,6 +28,7 @@ class _DiscordLinkCardState extends State<DiscordLinkCard>
   String? _message;
   String? _configurationError;
   Timer? _timer;
+  DateTime? _rateLimitUntil;
   String get _url => '${Api.ServerUrl}/discord/account';
   bool get _allowed => mounted && BackendApi.authState.loggedIn &&
       BackendApi.authState.id == _account;
@@ -82,12 +84,16 @@ class _DiscordLinkCardState extends State<DiscordLinkCard>
 
   Future<void> _run(Future<void> Function() action, {bool quiet = false}) async {
     if (_inFlight || !_allowed) return;
+    if (_rateLimitUntil?.isAfter(DateTime.now()) == true) return;
     _inFlight = true;
     if (!quiet) setState(() { _busy = true; _message = null; });
     try {
       await action();
     } catch (error) {
-      if (_allowed && !quiet) setState(() {
+      if (error is DioException && error.response?.statusCode == 429) {
+        _rateLimitUntil = DateTime.now().add(MetadataRequestQueue.retryDelay(error.response?.headers.value('retry-after')));
+        if (_allowed) setState(() { _message = 'Too many requests. Please wait before trying again.'; });
+      } else if (_allowed && !quiet) setState(() {
         final data = error is DioException ? error.response?.data : null;
         _message = data is Map && data['code'] == 'DISCORD_OAUTH_NOT_CONFIGURED'
             ? 'Discord OAuth is missing: ${(data['missing'] as List? ?? []).join(', ')}. Contact the server administrator.'

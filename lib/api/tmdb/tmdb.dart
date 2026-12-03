@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/cache/async_cache.dart';
+import 'package:petal/api/tmdb/metadata_request_queue.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/tmdb/images.dart';
 import 'package:petal/models/tmdb/media_platform.dart';
@@ -24,19 +25,20 @@ class TMDB {
     ttl: const Duration(hours: 6),
   );
 
+  static final _queue = MetadataRequestQueue();
+
   static Future<Response> tmdbApi(String path) => _requests.get(
     path,
     () async {
-      final response = await BackendApi.dio.get(
+      final response = await _queue.read(() => BackendApi.dio.get(
         '${Api.ServerUrl}/tmdb/proxy',
         queryParameters: {'url': path},
         options: Options(receiveTimeout: const Duration(seconds: 35)),
-      );
-      if (response.headers.value('X-Petal-Partial-Metadata') == '1') {
-        _requests.invalidate(path);
-      }
+      ));
       return response;
     },
+    ttlFor: (response) => response.headers.value('X-Petal-Partial-Metadata') == '1'
+        ? const Duration(minutes: 2) : const Duration(hours: 6),
   );
 
   static void clearCache() {

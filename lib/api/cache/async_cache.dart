@@ -14,7 +14,7 @@ class AsyncCache<K, V> {
   }) : assert(maxEntries > 0),
        _now = now ?? DateTime.now;
 
-  Future<V> get(K key, Future<V> Function() load, {bool force = false}) {
+  Future<V> get(K key, Future<V> Function() load, {bool force = false, Duration Function(V)? ttlFor}) {
     final existing = _entries[key];
     if (existing != null &&
         (existing.pending || (!force && _now().isBefore(existing.expiresAt)))) {
@@ -27,7 +27,7 @@ class AsyncCache<K, V> {
     entry.future = Future<V>.sync(load).then(
       (value) {
         entry.pending = false;
-        entry.expiresAt = _now().add(ttl);
+        entry.expiresAt = _now().add(ttlFor?.call(value) ?? ttl);
         return value;
       },
       onError: (Object error, StackTrace stack) {
