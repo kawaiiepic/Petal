@@ -1,9 +1,12 @@
-import 'package:flutter/services.dart';
+import 'dart:async';
+import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart' as flutter;
 import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
+import 'package:url_launcher/url_launcher.dart';
 
 class DiscordLinkCard extends StatefulWidget {
   const DiscordLinkCard({super.key});
@@ -11,79 +14,160 @@ class DiscordLinkCard extends StatefulWidget {
   State<DiscordLinkCard> createState() => _DiscordLinkCardState();
 }
 
-class _DiscordLinkCardState extends State<DiscordLinkCard> {
+class _DiscordLinkCardState extends State<DiscordLinkCard>
+    with flutter.WidgetsBindingObserver {
   final _account = BackendApi.authState.id;
   bool _busy = false;
+  bool _inFlight = false;
   bool _loaded = false;
   bool _linked = false;
-  String? _code;
+  String? _username;
+  String? _status;
+  String? _requestId;
   String? _message;
+  Timer? _timer;
   String get _url => '${Api.ServerUrl}/discord/account';
   bool get _allowed => mounted && BackendApi.authState.loggedIn &&
       BackendApi.authState.id == _account;
+  bool get _waiting => _status == 'pending' || _status == 'exchanging';
+
   @override
   void initState() {
     super.initState();
+    flutter.WidgetsBinding.instance.addObserver(this);
     BackendApi.authState.addListener(_authChanged);
     _refresh();
   }
+
   void _authChanged() {
-    if (mounted && !_allowed) setState(() {
-      _code = null;
-      _linked = false;
-      _loaded = false;
-      _message = null;
-    });
+    if (mounted && !_allowed) {
+      _timer?.cancel();
+      setState(() {
+        _username = null;
+        _status = null;
+        _requestId = null;
+        _linked = false;
+        _loaded = false;
+        _message = null;
+      });
+    }
   }
+
+  @override
+  void didChangeAppLifecycleState(flutter.AppLifecycleState state) {
+    if (state == flutter.AppLifecycleState.resumed && _allowed) {
+      _refresh(quiet: true);
+    }
+  }
+
   @override
   void dispose() {
+    _timer?.cancel();
+    flutter.WidgetsBinding.instance.removeObserver(this);
     BackendApi.authState.removeListener(_authChanged);
     super.dispose();
   }
-  Future<void> _run(Future<void> Function() action) async {
-    if (_busy || !_allowed) return;
-    setState(() { _busy = true; _message = null; });
-    try { await action(); }
-    catch (_) {
-      if (_allowed) setState(() { _message = 'Discord connection request failed. Try again.'; });
+
+  void _syncTimer() {
+    if (!_allowed || !_waiting) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    _timer ??= Timer.periodic(const Duration(seconds: 3), (_) {
+      if (_allowed && _waiting) _refresh(quiet: true);
+    });
+  }
+
+  Future<void> _run(Future<void> Function() action, {bool quiet = false}) async {
+    if (_inFlight || !_allowed) return;
+    _inFlight = true;
+    if (!quiet) setState(() { _busy = true; _message = null; });
+    try {
+      await action();
+    } catch (error) {
+      if (_allowed && !quiet) setState(() {
+        _message = error is DioException && error.response?.statusCode == 503
+            ? 'Discord authorization is not configured or is temporarily unavailable.'
+            : 'Discord connection request failed. Please try again.';
+      });
     } finally {
-      if (mounted) setState(() { _busy = false; });
+      _inFlight = false;
+      if (mounted && !quiet) setState(() { _busy = false; });
     }
   }
-  Future<void> _refresh() => _run(() async {
+
+  Future<void> _loadState() async {
     final response = await BackendApi.dio.get(_url);
     if (!_allowed) return;
+    final data = response.data as Map;
+    final linked = data['link'] as Map?;
+    final pending = data['oauth'] as Map?;
     setState(() {
       _loaded = true;
-      _linked = response.data['link'] != null;
-      if (_linked) _code = null;
+      _linked = linked != null;
+      _status = linked == null ? pending?['status'] as String? : null;
+      _requestId = linked == null ? pending?['request_id'] as String? : null;
+      _username = (linked ?? pending)?['discord_username'] as String?;
+      if (_linked || _status == 'approved') _message = null;
     });
-  });
-  Future<void> _pair() => _run(() async {
+    _syncTimer();
+  }
+
+  Future<void> _refresh({bool quiet = false}) =>
+      _run(_loadState, quiet: quiet);
+
+  Future<void> _connect() => _run(() async {
     final profile = BackendApi.authState.selectedProfile;
     if (profile == null) {
       if (_allowed) setState(() { _message = 'Choose a Petal profile first.'; });
       return;
     }
-    final response = await BackendApi.dio.post('$_url/pair', data: {'profile_id': profile.id});
+    final response = await BackendApi.dio.post('$_url/oauth/start',
+        data: {'profile_id': profile.id});
     if (!_allowed) return;
+    final url = Uri.tryParse(response.data['url'] as String? ?? '');
+    if (url == null || url.scheme != 'https' || url.host != 'discord.com' ||
+        url.path != '/oauth2/authorize' || url.userInfo.isNotEmpty) {
+      throw StateError('Invalid Discord authorization URL');
+    }
     setState(() {
-      _code = response.data['code'] as String?;
-      _message = 'Use /link in the Petal Discord server within 10 minutes. Keep this pairing code private.';
+      _status = 'pending';
+      _username = null;
+      _requestId = null;
     });
+    _syncTimer();
+    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+      if (_allowed) setState(() {
+        _message = 'Could not open Discord. Cancel and try again.';
+      });
+    }
   });
+
+  Future<void> _confirm() => _run(() async {
+    final id = _requestId;
+    if (_status != 'approved' || id == null) return;
+    await BackendApi.dio.post('$_url/oauth/confirm', data: {'request_id': id});
+    if (!_allowed) return;
+    await _loadState();
+  });
+
+  Future<void> _cancel() => _run(() async {
+    await BackendApi.dio.delete('$_url/oauth');
+    if (!_allowed) return;
+    await _loadState();
+  });
+
   Future<void> _unlink() => _run(() async {
     await BackendApi.dio.delete(_url);
     if (!_allowed) return;
-    setState(() {
-      _linked = false;
-      _code = null;
-      _message = 'Discord account disconnected.';
-    });
+    await _loadState();
   });
+
   @override
   Widget build(BuildContext context) {
     if (!_allowed) return const SizedBox.shrink();
+    final username = _username;
     return glass.GlassContainer(
       useOwnLayer: true,
       shape: const glass.LiquidRoundedSuperellipse(borderRadius: 16),
@@ -97,28 +181,48 @@ class _DiscordLinkCardState extends State<DiscordLinkCard> {
               Icon(BootstrapIcons.discord, size: 18),
               Expanded(child: Text('Discord account', style: TextStyle(fontWeight: FontWeight.w600))),
             ]),
-            Text(_linked ? 'Connected to Petal Discord. Your watchlist and stats are private.'
-                : 'Optional. Link the selected profile to use personalized Discord commands.'),
-            if (_code != null) ...[
-              SelectableText(_code!),
-              PetalButton.secondary(
-                onPressed: () async {
-                  final code = _code;
-                  if (code != null && _allowed) await Clipboard.setData(ClipboardData(text: code));
-                },
-                child: const Text('Copy pairing code'),
-              ),
-            ],
+            Text(_linked
+                ? (username == null ? 'Connected to Discord' : 'Connected as @$username')
+                : _status == 'approved'
+                    ? 'Discord authorized. Confirm the account below.'
+                    : _waiting
+                        ? 'Authorize Petal in your browser, then return here.'
+                        : 'Optional. Connect the selected profile to use personalized Discord commands.'),
+            if (_linked)
+              const Text('Your watchlist and stats remain private.'),
+            if (_status == 'failed')
+              const Text('Authorization was cancelled or could not be completed. Try again.'),
             if (_message != null) Text(_message!),
-            if (_loaded)
+            if (!_loaded)
               PetalButton.secondary(
-                onPressed: _busy ? null : (_linked ? _unlink : _pair),
-                child: Text(_linked ? 'Disconnect Discord' : 'Generate pairing code'),
+                onPressed: _busy ? null : () => _refresh(),
+                child: Text(_busy ? 'Checking connection…' : 'Retry connection'),
+              )
+            else if (_linked)
+              PetalButton.secondary(
+                onPressed: _busy ? null : _unlink,
+                child: const Text('Disconnect Discord'),
+              )
+            else if (_status == 'approved') ...[
+              PetalButton.primary(
+                onPressed: _busy ? null : _confirm,
+                child: Text(username == null ? 'Confirm Discord account' : 'Confirm @$username'),
               ),
-            PetalButton.secondary(
-              onPressed: _busy ? null : _refresh,
-              child: Text(_busy ? 'Working…' : 'Refresh connection'),
-            ),
+              PetalButton.secondary(
+                onPressed: _busy ? null : _cancel,
+                child: const Text('Cancel'),
+              ),
+            ] else if (_waiting)
+              PetalButton.secondary(
+                onPressed: _busy ? null : _cancel,
+                child: const Text('Cancel connection'),
+              )
+            else
+              PetalButton.primary(
+                leading: const Icon(BootstrapIcons.discord, size: 16),
+                onPressed: _busy ? null : _connect,
+                child: Text(_busy ? 'Connecting…' : 'Connect Discord'),
+              ),
           ],
         ),
       ),
