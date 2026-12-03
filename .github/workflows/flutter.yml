@@ -13,7 +13,7 @@ on:
         default: true
 
 env:
-  PETAL_VERSION: '0.3.3'
+  PETAL_VERSION: '0.3.4'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -21,7 +21,6 @@ concurrency:
 
 jobs:
   android-build:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[recover-v0.3.3]')
     runs-on: ubuntu-latest
     steps:
       - name: Clone repository
@@ -57,7 +56,6 @@ jobs:
           archive: false
 
   ios-build:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[recover-v0.3.3]')
     runs-on: macos-latest
     timeout-minutes: 120
     env:
@@ -152,6 +150,8 @@ jobs:
             /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.associated-domains" ios/Runner/Runner.entitlements
             python3 -c 'from pathlib import Path; p=Path("ios/Runner.xcodeproj/project.pbxproj"); p.write_text("".join(line for line in p.read_text().splitlines(keepends=True) if "CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;" not in line))'
             plutil -lint ios/Runner/Runner.entitlements ios/Runner.xcodeproj/project.pbxproj
+          else
+            echo "Provisioning profile supports Associated Domains; retaining Universal Links entitlement."
           fi
 
           flutter build ios --release --no-codesign --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
@@ -178,6 +178,22 @@ jobs:
           IPA_PATH=$(ls -1 build/ios/ipa/*.ipa | head -n 1)
           echo "IPA_PATH=$IPA_PATH" >> "$GITHUB_ENV"
           echo "Found IPA: $IPA_PATH"
+          
+          # Inspect the exported application's actual signed entitlements.
+          VERIFY_DIR=$(mktemp -d)
+          unzip -q "$IPA_PATH" -d "$VERIFY_DIR"
+          APP_PATH=$(find "$VERIFY_DIR/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)
+          test -n "$APP_PATH"
+          codesign -d --entitlements :- "$APP_PATH" > "$VERIFY_DIR/entitlements.plist"
+          if /usr/libexec/PlistBuddy -c "Print :com.apple.developer.associated-domains" "$VERIFY_DIR/entitlements.plist" 2>/dev/null | grep -Fq 'applinks:petal-backend.blossomvale.dev'; then
+            echo "Universal Links verified in signed IPA: petal-backend.blossomvale.dev"
+          elif /usr/libexec/PlistBuddy -c "Print :Entitlements:com.apple.developer.associated-domains" "$RUNNER_TEMP/profile.plist" >/dev/null 2>&1; then
+            echo "::error::Associated Domains-enabled profile used but signed IPA lacks the Petal link entitlement."
+            exit 1
+          else
+            echo "::warning::Signed IPA uses custom-scheme links only."
+          fi
+          rm -rf "$VERIFY_DIR"
           echo "Using CFBundleShortVersionString=$BUILD_NAME CFBundleVersion=$BUILD_NUMBER"
 
       - name: Upload IPA
@@ -200,7 +216,6 @@ jobs:
           wait-for-processing: true
 
   linux-build:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[recover-v0.3.3]')
     runs-on: ubuntu-latest
     steps:
       - name: Clone repository
@@ -235,7 +250,6 @@ jobs:
           archive: false
 
   windows-build:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[recover-v0.3.3]')
     runs-on: windows-latest
     steps:
       - name: Clone repository
@@ -299,7 +313,7 @@ jobs:
           prerelease: false
           make_latest: true
           fail_on_unmatched_files: true
-          body_path: docs/releases/v0.3.3.md
+          body_path: docs/releases/v${{ env.PETAL_VERSION }}.md
           files: |
             artifacts/app-release.apk
             artifacts/petal.ipa
@@ -323,60 +337,3 @@ jobs:
             artifacts/petal-linux-x64.tar.gz
             artifacts/petal-windows-x64.zip
 
-  recover-v033-release:
-    # Recover only the already-built, successfully uploaded v0.3.3 assets.
-    # Ordinary pushes remain prerelease builds; no rebuild is needed for this recovery.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[recover-v0.3.3]')
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: 29c591e27ca4cb4113035fb9aa1a72ad797d25fe
-
-      - name: Verify source build identity and successful platform jobs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api repos/kawaiiepic/Petal/actions/runs/47017674207 --jq '.head_sha' | grep -Fx '29c591e27ca4cb4113035fb9aa1a72ad797d25fe'
-          gh api repos/kawaiiepic/Petal/actions/runs/47017674207/jobs > /tmp/petal-release-jobs.json
-          python3 -c 'import json; jobs=json.load(open("/tmp/petal-release-jobs.json"))["jobs"]; assert all(any(j["name"]==name and j["conclusion"]=="success" for j in jobs) for name in ("android-build","ios-build","linux-build","windows-build")); assert any(j["name"]=="ios-build" and any(s["name"]=="Upload to TestFlight" and s["conclusion"]=="success" for s in j["steps"]) for j in jobs)'
-
-      - name: Download successful build 440 artifacts
-        uses: actions/download-artifact@v8
-        with:
-          github-token: ${{ github.token }}
-          repository: kawaiiepic/Petal
-          run-id: 47017674207
-          path: artifacts/
-          merge-multiple: true
-          skip-decompress: true
-
-      - name: Verify all four release assets
-        run: |
-          set -euo pipefail
-          find artifacts -type f -print
-          for file in app-release.apk petal.ipa petal-linux-x64.tar.gz petal-windows-x64.zip; do
-            test -s "artifacts/$file" || { echo "::error::Missing release artifact: $file"; exit 1; }
-          done
-
-      - name: Publish recovered stable release
-        uses: softprops/action-gh-release@v3
-        with:
-          token: ${{ secrets.RELEASE_TOKEN }}
-          tag_name: v0.3.3
-          name: Petal v0.3.3
-          target_commitish: 29c591e27ca4cb4113035fb9aa1a72ad797d25fe
-          draft: false
-          prerelease: false
-          make_latest: true
-          fail_on_unmatched_files: true
-          body_path: docs/releases/v0.3.3.md
-          files: |
-            artifacts/app-release.apk
-            artifacts/petal.ipa
-            artifacts/petal-linux-x64.tar.gz
-            artifacts/petal-windows-x64.zip

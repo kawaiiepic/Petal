@@ -2,7 +2,7 @@ name: petal
 description: "A clean, cross-platform media client built with Flutter — watch your favorite shows on Linux, Windows, Android, and iOS."
 publish_to: 'none'
 
-version: 0.3.3+31
+version: 0.3.4+31
 
 environment:
   sdk: ^3.13.0
