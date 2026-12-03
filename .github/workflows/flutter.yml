@@ -45,7 +45,7 @@ jobs:
             gradle-${{ runner.os }}-
 
       - run: flutter pub get
-      - run: flutter pub run git_stamp --build-type full
+      - run: dart run git_stamp --build-type lite --limit 20 --adding-packages disabled
       - run: flutter build apk --build-name=${{ env.PETAL_VERSION }} --build-number=${{ github.run_number }}
 
       - name: Upload APK
@@ -92,7 +92,7 @@ jobs:
           pub-cache: true
 
       - run: flutter pub get
-      - run: flutter pub run git_stamp --build-type full
+      - run: dart run git_stamp --build-type lite --limit 20 --adding-packages disabled
 
       - name: Cache CocoaPods
         uses: actions/cache@v4
@@ -230,7 +230,7 @@ jobs:
           pub-cache: true
 
       - run: flutter pub get
-      - run: flutter pub run git_stamp --build-type full
+      - run: dart run git_stamp --build-type lite --limit 20 --adding-packages disabled
 
       - run: |
           sudo apt-get update -y
@@ -264,7 +264,7 @@ jobs:
           pub-cache: true
 
       - run: flutter pub get
-      - run: flutter pub run git_stamp --build-type full
+      - run: dart run git_stamp --build-type lite --limit 20 --adding-packages disabled
       - run: flutter build windows
 
       - name: Package Windows application with runtime files

@@ -103,7 +103,10 @@ Install Apple's [TestFlight app](https://apps.apple.com/app/testflight/id8992476
 git clone https://github.com/kawaiiepic/Petal.git
 cd Petal
 flutter pub get
+dart run git_stamp --build-type lite --limit 20 --adding-packages disabled
 ```
+
+Use Git Stamp's `lite` mode: embedding full commit diffs can make the Android debug bundle too large for Dart to load.
 
 ```bash
 # Android

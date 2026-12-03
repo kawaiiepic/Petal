@@ -38,5 +38,5 @@ void main(List<String> args) async {
     theme: const GlassThemeData.ios27(),
   ));
 
-  WindowManager.instance.getCurrent()!.titleBarStyle = TitleBarStyle.hidden;
+  WindowManager.instance.getCurrent()?.titleBarStyle = TitleBarStyle.hidden;
 }
