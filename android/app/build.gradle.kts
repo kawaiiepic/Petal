@@ -4,6 +4,17 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val releaseSigning = listOf(
+    "PETAL_ANDROID_KEYSTORE_PATH",
+    "PETAL_ANDROID_KEYSTORE_PASSWORD",
+    "PETAL_ANDROID_KEY_ALIAS",
+).associateWith { providers.environmentVariable(it).orNull?.takeIf { value -> value.isNotBlank() } }
+val hasReleaseSigning = releaseSigning.values.any { it != null }
+if (hasReleaseSigning) {
+    val missing = releaseSigning.filterValues { it == null }.keys
+    require(missing.isEmpty()) { "Incomplete Android release signing configuration: missing ${missing.joinToString()}" }
+}
+
 android {
     namespace = "com.example.petal"
     compileSdk = flutter.compileSdkVersion
@@ -29,11 +40,20 @@ android {
         versionName = flutter.versionName
     }
 
+    if (hasReleaseSigning) {
+        signingConfigs.create("release") {
+            storeFile = file(releaseSigning.getValue("PETAL_ANDROID_KEYSTORE_PATH")!!)
+            storeType = "PKCS12"
+            storePassword = releaseSigning.getValue("PETAL_ANDROID_KEYSTORE_PASSWORD")!!
+            keyAlias = releaseSigning.getValue("PETAL_ANDROID_KEY_ALIAS")!!
+            keyPassword = storePassword
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Keep local and PR release-mode testing available without production credentials.
+            signingConfig = signingConfigs.getByName(if (hasReleaseSigning) "release" else "debug")
         }
     }
 }

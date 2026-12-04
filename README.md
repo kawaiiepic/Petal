@@ -122,6 +122,8 @@ flutter build linux
 flutter build windows
 ```
 
+> **Android maintainers:** See [release signing](docs/android-release-signing.md) for publishing APKs that can update in place.
+
 > **Linux users:** After building, run the app from inside `build/linux/x64/release/bundle/` or set `LD_LIBRARY_PATH` to point at its `lib/` folder.
 
 ---
