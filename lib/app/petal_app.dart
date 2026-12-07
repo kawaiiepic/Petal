@@ -44,6 +44,7 @@ class _PetalAppState extends State<PetalApp> {
           return TvLayout(
             screenType: screenType,
             child: ShadcnApp.router(
+              localizationsDelegates: const [ios.DefaultCupertinoLocalizations.delegate],
               routerConfig: AppRouter.appRouter,
               builder: (context, child) {
                 final scheme = Theme.of(context).colorScheme;

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
@@ -59,9 +60,8 @@ class _HistoryPlayCardState extends State<HistoryPlayCard> {
         final route = episode == null
             ? '/movie?tmdb=${item.tmdbId}'
             : '/episode?tmdb=${item.tmdbId}&s=${episode.season}&e=${episode.episode}';
-        void manage() => showOverlay(
-          context,
-          DialogConfiguration(),
+        void manage() => ios.showCupertinoDialog<void>(
+          context: context, barrierDismissible: true,
           builder: (_) => HistoryTitleDialog(
             tmdbId: item.tmdbId, type: item.mediaType, title: title,
           ),

@@ -196,7 +196,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
     final heading = Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
       Flexible(child: Text(title, style: TextStyle(fontSize: 20,
         color: colors.foreground, fontWeight: FontWeight.w700))),
-      if (count != null) SecondaryBadge(child: Text('$count')),
+      if (count != null) PetalCountBadge(child: Text('$count')),
       if (more != null) Icon(LucideIcons.chevronRight, size: 16,
         color: colors.mutedForeground),
     ]);

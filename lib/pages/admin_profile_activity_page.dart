@@ -162,7 +162,7 @@ class _AdminProfileActivityPageState extends State<AdminProfileActivityPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    headers: [AppBar(title: Text(_profileName ?? 'Profile activity'), leading: [BackButton()])],
+    headers: [PetalNavigationBar(title: Text(_profileName ?? 'Profile activity'), leading: const BackButton())],
     child: !_allowed
         ? const Center(child: Text('Administrator access required.'))
         : SingleChildScrollView(
@@ -259,7 +259,7 @@ class _ActivityCardState extends State<_ActivityCard> {
     final completion = (row['completion'] as num?)?.toDouble();
     final watches = (row['watches'] as List?) ?? const [];
     final count = (row['recorded_watch_count'] as num?)?.toInt() ?? watches.length;
-    return Card(
+    return PetalCard(
       child: Column(
         spacing: 6,
         crossAxisAlignment: CrossAxisAlignment.start,

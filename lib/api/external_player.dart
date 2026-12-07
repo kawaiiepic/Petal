@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:flutter/foundation.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/external_playback_session.dart';
@@ -15,10 +16,9 @@ class ExternalPlayer {
     confirm: (request) async {
       final context = PetalApp.rootNavigatorKey.currentContext;
       if (context == null || !context.mounted) return null;
-      return showOverlay<bool>(
-        context,
-        DialogConfiguration(),
-        builder: (context) => AlertDialog(
+      return ios.showCupertinoDialog<bool>(
+          context: context, barrierDismissible: true,
+        builder: (context) => ios.CupertinoAlertDialog(
           title: Text(
             request.episode == null
                 ? 'Finished watching?'
@@ -28,17 +28,17 @@ class ExternalPlayer {
             '${request.label}\n\nMark it watched only if you saw at least 90%.',
           ),
           actions: [
-            SecondaryButton(
-              onPressed: () => closeOverlay(context, false),
+            ios.CupertinoDialogAction(
+              onPressed: () => Navigator.pop(context, false),
               child: const Text('Not yet'),
             ),
-            PrimaryButton(
-              onPressed: () => closeOverlay(context, true),
+            ios.CupertinoDialogAction(isDefaultAction: true,
+              onPressed: () => Navigator.pop(context, true),
               child: const Text('Yes, mark watched'),
             ),
           ],
         ),
-      ).future;
+      );
     },
     markWatched: (request) => BackendApi.setProgress(
       request.mediaId,

@@ -317,17 +317,10 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                             ),
                           ],
                           child: Skeleton.keep(
-                            child: Button(
+                            child: PetalButton.primary(
                               onPressed: show != null && _playbackReady && _hasAiredEpisode && !_startingPlayback
                                   ? () => _playShow(show)
                                   : null,
-                              style: const ButtonStyle.primary()
-                                  .withBorderRadius(
-                                    borderRadius: BorderRadius.circular(16),
-                                    hoverBorderRadius: BorderRadius.circular(
-                                      16,
-                                    ),
-                                  ),
                               child: Row(
                                 spacing: 8,
                                 children: [

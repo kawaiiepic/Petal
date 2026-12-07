@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/backend/backend_cache.dart';
 import 'package:petal/api/history_actions.dart';
@@ -51,7 +52,7 @@ class _HistoryTitleDialogState extends State<HistoryTitleDialog> {
   @override
   Widget build(BuildContext context) {
     final isShow = widget.type == MediaType.show;
-    return AlertDialog(
+    return ios.CupertinoAlertDialog(
       title: Text(widget.title),
       content: SizedBox(
         width: 540,
@@ -148,12 +149,12 @@ class _HistoryTitleDialogState extends State<HistoryTitleDialog> {
         ),
       ),
       actions: [
-        PetalButton.secondary(
+        ios.CupertinoDialogAction(
           onPressed: () =>
               _open('/${isShow ? 'series' : 'movie'}?tmdb=${widget.tmdbId}'),
           child: Text(isShow ? 'View show' : 'View movie'),
         ),
-        PetalButton.outline(
+        ios.CupertinoDialogAction(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Close'),
         ),

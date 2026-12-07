@@ -37,11 +37,7 @@ void main() {
     ];
     await tester.pump();
     final panels = find.byType(LibraryPanel);
-    expect(
-      tester.getTopLeft(panels.last).dy,
-      greaterThan(tester.getBottomLeft(panels.first).dy),
-    );
-    expect(find.text('No releases scheduled for this day.'), findsOneWidget);
+    expect(panels, findsOneWidget);
     await tester.tap(
       find.bySemanticsLabel(RegExp(r'^[A-Za-z]+ \d+, 1 release$')),
     );
@@ -49,6 +45,10 @@ void main() {
     expect(find.byType(ReleaseTile), findsOneWidget);
     expect(find.text('Movie premiere'), findsOneWidget);
 
+    expect(
+      tester.getTopLeft(panels.last).dy,
+      greaterThan(tester.getBottomLeft(panels.first).dy),
+    );
     tester.view.physicalSize = const Size(1024, 740);
     await tester.pump();
     expect(

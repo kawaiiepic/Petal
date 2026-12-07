@@ -242,7 +242,7 @@ class _AdminPageState extends State<AdminPage> {
     final id = row['id'] as String;
     final suspended = row['suspended_at'] != null;
     final protected = row['is_admin'] == 1 || id == _account;
-    return Card(
+    return PetalCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 6,
@@ -291,7 +291,7 @@ class _AdminPageState extends State<AdminPage> {
   );
   }
 
-  Widget _auditCard(Map<String, dynamic> row) => Card(
+  Widget _auditCard(Map<String, dynamic> row) => PetalCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 6,
@@ -310,7 +310,7 @@ class _AdminPageState extends State<AdminPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      headers: [AppBar(title: const Text('Administration'), leading: [BackButton()])],
+      headers: [PetalNavigationBar(title: const Text('Administration'), leading: const BackButton())],
       child: !_allowed || _forbidden
           ? const Center(child: Text('Administrator access required.'))
           : SingleChildScrollView(

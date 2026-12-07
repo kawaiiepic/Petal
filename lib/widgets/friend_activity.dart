@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/home/home_shelf_skeleton.dart';
 import 'package:petal/api/social_api.dart';
 import 'package:petal/models/social/activity_item.dart';
@@ -58,7 +59,7 @@ class _FriendActivityState extends State<FriendActivity> {
                           ),
                         ),
                         if (snapshot.hasError)
-                          Button.ghost(
+                          PetalButton.ghost(
                             onPressed: () =>
                                 setState(() => _future = SocialApi.activity()),
                             child: const Text('Retry'),

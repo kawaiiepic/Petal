@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -19,7 +20,7 @@ class AddonLogo extends StatelessWidget {
           backgroundColor: Colors.transparent,
         ),
         progressIndicatorBuilder: (context, url, downloadProgress) =>
-            CircularProgressIndicator(value: downloadProgress.progress),
+            PetalActivityIndicator(value: downloadProgress.progress),
         errorWidget: (context, url, error) => Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:flutter/foundation.dart';
 import 'package:petal/models/package_license.dart';
@@ -44,9 +45,9 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       headers: [
-        AppBar(
+        PetalNavigationBar(
           title: const Text('Open Source Licenses'),
-          leading: [BackButton()],
+          leading: const BackButton(),
         ),
       ],
       child: FutureBuilder<List<PackageLicense>>(
@@ -71,18 +72,14 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
               const SizedBox(height: 4),
               Text('${packages.length} packages'),
               const SizedBox(height: 16),
-              Accordion(
-                items: [
-                  for (final package in packages)
-                    AccordionItem(
-                      trigger: AccordionTrigger(child: Text(package.name)),
-                      content: Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: SelectableText(package.texts.join('\n\n')),
-                      ),
-                    ),
-                ],
-              ),
+              for (final package in packages)
+                ios.CupertinoExpansionTile(
+                  title: Text(package.name),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: SelectableText(package.texts.join('\n\n')),
+                  ),
+                ),
             ],
           );
         },
