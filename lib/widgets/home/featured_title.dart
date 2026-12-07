@@ -1,4 +1,6 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:typed_data';
+
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
@@ -29,11 +31,25 @@ class FeaturedTitle extends StatefulWidget {
 }
 
 class _FeaturedTitleState extends State<FeaturedTitle> {
-  late Future<String?>? _lookup = _resolve();
-  Future<String?>? _resolve() {
-    if (widget.logo.isNotEmpty || widget.tmdbId == null || widget.type == null)
-      return null;
-    return TMDB.titleLogo(widget.tmdbId!, widget.type!);
+  late Future<({Uint8List bytes, bool svg})?> _lookup = _resolve();
+
+  Future<({Uint8List bytes, bool svg})?> _resolve() {
+    final logo = widget.logo, id = widget.tmdbId, type = widget.type;
+    return (() async {
+      final path = logo.isNotEmpty
+          ? logo
+          : id != null && type != null
+          ? await TMDB.titleLogo(id, type)
+          : null;
+      if (path == null || path.isEmpty) return null;
+      final file = await DefaultCacheManager().getSingleFile(
+        Api.proxyImage(path),
+      );
+      return (
+        bytes: await file.readAsBytes(),
+        svg: Uri.parse(path).path.toLowerCase().endsWith('.svg'),
+      );
+    })().timeout(const Duration(milliseconds: 800), onTimeout: () => null);
   }
 
   @override
@@ -48,54 +64,48 @@ class _FeaturedTitleState extends State<FeaturedTitle> {
 
   @override
   Widget build(BuildContext context) {
-    if (_lookup == null) return _title(widget.logo);
-    return FutureBuilder<String?>(
-      future: _lookup,
-      builder: (context, snapshot) =>
-          snapshot.connectionState == ConnectionState.done
-          ? _title(snapshot.data ?? '')
-          : const SizedBox.shrink(),
-    );
-  }
-
-  Widget _title(String logo) {
-    final title = widget.title,
-        centered = widget.centered,
-        style = widget.style;
+    final alignment = widget.centered ? Alignment.center : Alignment.centerLeft;
     final fallback = Text(
-      title,
-      style: style,
+      widget.title,
+      style: widget.style,
       maxLines: 2,
-      textAlign: centered ? TextAlign.center : TextAlign.start,
+      textAlign: widget.centered ? TextAlign.center : TextAlign.start,
       overflow: TextOverflow.ellipsis,
     );
-    if (logo.trim().isEmpty) return fallback;
-    final url = Api.proxyImage(logo);
-    final alignment = centered ? Alignment.center : Alignment.centerLeft;
     return Semantics(
-      label: title,
+      label: widget.title,
       excludeSemantics: true,
       child: SizedBox(
-        width: centered ? 320 : 480,
-        height: centered ? 92 : 108,
-        child: Uri.tryParse(logo)?.path.toLowerCase().endsWith('.svg') == true
-            ? SvgPicture.network(
-                url,
-                fit: BoxFit.contain,
-                alignment: alignment,
-                placeholderBuilder: (_) => const SizedBox.shrink(),
-                errorBuilder: (_, _, _) =>
-                    Align(alignment: alignment, child: fallback),
-              )
-            : CachedNetworkImage(
-                key: ValueKey(url),
-                imageUrl: url,
-                fit: BoxFit.contain,
-                alignment: alignment,
-                placeholder: (_, _) => const SizedBox.shrink(),
-                errorWidget: (_, _, _) =>
-                    Align(alignment: alignment, child: fallback),
-              ),
+        width: widget.centered ? 320 : 480,
+        height: widget.centered ? 92 : 108,
+        child: FutureBuilder<({Uint8List bytes, bool svg})?>(
+          future: _lookup,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done)
+              return const SizedBox.shrink();
+            final art = snapshot.data;
+            if (art == null)
+              return Align(alignment: alignment, child: fallback);
+            Widget error(
+              BuildContext context,
+              Object error,
+              StackTrace? trace,
+            ) => Align(alignment: alignment, child: fallback);
+            return art.svg
+                ? SvgPicture.memory(
+                    art.bytes,
+                    fit: BoxFit.contain,
+                    alignment: alignment,
+                    errorBuilder: error,
+                  )
+                : Image.memory(
+                    art.bytes,
+                    fit: BoxFit.contain,
+                    alignment: alignment,
+                    errorBuilder: error,
+                  );
+          },
+        ),
       ),
     );
   }

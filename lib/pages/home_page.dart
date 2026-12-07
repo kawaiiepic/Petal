@@ -1,3 +1,4 @@
+import 'package:petal/navigation/home_feed_scroll.dart';
 import 'package:petal/api/petal_catalog.dart';
 import 'package:petal/widgets/catalog/petal_catalog_shelf.dart';
 import 'dart:async';
@@ -267,7 +268,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
         ];
         final sections = <String, Widget>{
-          for (final feed in CatalogFeed.values) feed.id: PetalCatalogShelf(feed: feed),
+          for (final catalog in ApiCache.getCatalogs(PetalCatalog.addon))
+            catalog.id: CatalogSection(catalog: catalog, title: catalog.name),
+          CatalogFeed.providers.id: const ProviderShelf(),
           'stats': const DashboardStats(),
           'upcoming': const UpcomingEpisodes(),
           'start': const StartNowShelf(),
@@ -290,7 +293,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             return ListenableBuilder(
               listenable: HomeLayout.instance,
               builder: (context, _) => CustomScrollView(
-                primary: PrimaryScrollController.maybeOf(context) != null,
+                controller: HomeFeedScroll.maybeOf(context),
+                primary: false,
                 scrollCacheExtent: ScrollCacheExtent.pixels(200),
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [

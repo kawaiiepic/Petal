@@ -28,6 +28,7 @@ class ShelfPosterCard extends StatelessWidget {
                   : (snapshot.data as dynamic).title as String?)
             : null;
         return MediaCard(
+          showTitleOnArtworkError: true,
           isLoading: snapshot.connectionState != ConnectionState.done,
           onTap: () => context.push(
             isShow

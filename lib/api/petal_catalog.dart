@@ -1,7 +1,7 @@
-import 'dart:math';
-
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/models/catalog_item.dart';
+import 'package:petal/models/addon.dart';
+import 'package:petal/models/catalog.dart';
 
 enum CatalogFeed {
   trendingTv('catalogTrendingTv', 'Trending TV', 'tv'),
@@ -15,6 +15,98 @@ enum CatalogFeed {
 }
 
 class PetalCatalog {
+  static final addon = Addon(
+    id: 'petal.catalog',
+    userId: '',
+    forced: 1,
+    baseUrl: 'petal://builtin',
+    manifestUrl: 'petal://builtin/manifest.json',
+    enabledResources: {'catalog'},
+    manifest: {
+      'name': 'Petal Catalog',
+      'resources': ['catalog'],
+      'catalogs': [
+        for (final feed in CatalogFeed.values.where(
+          (f) => f != CatalogFeed.providers,
+        ))
+          {
+            'id': feed.id,
+            'name': feed.label,
+            'type': feed.type == 'tv' ? 'series' : 'movie',
+            if (feed == CatalogFeed.trendingTv ||
+                feed == CatalogFeed.trendingMovies)
+              'extra': [
+                {'name': 'search'},
+              ],
+          },
+      ],
+    },
+  );
+
+  static CatalogItem item(
+    Map row,
+    String type, {
+    Map<int, String> genres = const {},
+  }) {
+    String art(dynamic path, String size) => path is String && path.isNotEmpty
+        ? 'https://image.tmdb.org/t/p/$size$path'
+        : '';
+    return CatalogItem.fromJson({
+      'id': row['id'].toString(),
+      'name': row['title'] ?? row['name'] ?? '',
+      'type': type == 'tv' ? 'series' : type,
+      'poster': art(row['poster_path'], 'w342'),
+      'background': art(row['backdrop_path'], 'w1280'),
+      'genres': [
+        for (final id in row['genre_ids'] as List? ?? [])
+          if (genres[id] != null) genres[id],
+      ],
+      'description': row['overview'],
+      'year': row['release_date'] ?? row['first_air_date'],
+    });
+  }
+
+  static Future<Map<int, String>> choices(
+    String type,
+    bool genre,
+    String region,
+  ) async {
+    final response = await TMDB.tmdbApi(
+      genre
+          ? '/genre/$type/list'
+          : '/watch/providers/$type?watch_region=$region',
+    );
+    return {
+      for (final row in response.data[genre ? 'genres' : 'results'] as List)
+        row[genre ? 'id' : 'provider_id'] as int:
+            row[genre ? 'name' : 'provider_name'] as String,
+    };
+  }
+
+  static Future<List<CatalogItem>> catalogItems(
+    Catalog catalog, {
+    String? query,
+  }) async {
+    final feed = CatalogFeed.values.firstWhere((f) => f.id == catalog.id);
+    if (query != null) {
+      final rows = await _results(
+        Uri(
+          path: '/search/${feed.type}',
+          queryParameters: {'query': query, 'include_adult': 'false'},
+        ).toString(),
+      );
+      return [for (final row in rows) item(row, feed.type)];
+    }
+    final genres = choices(
+      feed.type,
+      true,
+      '',
+    ).catchError((Object _) => <int, String>{});
+    final rows = await titles(feed);
+    final labels = await genres;
+    return [for (final row in rows) item(row, feed.type, genres: labels)];
+  }
+
   static Future<List<Map>> _results(String path) async {
     final response = await TMDB.tmdbApi(path);
     return (response.data['results'] as List).whereType<Map>().toList();
@@ -42,52 +134,8 @@ class PetalCatalog {
     );
   }
 
-  static Future<List<Map>> providers(String region) async {
-    final providers = await _results(
-      '/watch/providers/movie?watch_region=$region',
-    );
-    final random = Random();
-    Object? lastError;
-    final cards = await Future.wait(
-      providers.take(12).map((provider) async {
-        final first = random.nextBool() ? 'movie' : 'tv';
-        for (final type in [first, first == 'movie' ? 'tv' : 'movie']) {
-          final path = Uri(
-            path: '/discover/$type',
-            queryParameters: {
-              'watch_region': region,
-              'with_watch_providers': '${provider['provider_id']}',
-              'include_adult': 'false',
-            },
-          );
-          List<Map> results;
-          try {
-            results = await _results(path.toString());
-          } catch (error) {
-            lastError = error;
-            continue;
-          }
-          final titles = results
-              .where(
-                (item) => (item['poster_path'] as String?)?.isNotEmpty == true,
-              )
-              .toList();
-          if (titles.isNotEmpty) {
-            return {
-              ...provider,
-              'poster_path':
-                  titles[random.nextInt(titles.length)]['poster_path'],
-              'type': type,
-            };
-          }
-        }
-        return null;
-      }),
-    );
-    final available = cards.whereType<Map>().toList();
-    if (available.isEmpty && lastError != null) throw lastError!;
-    return available;
-  }
+  static Future<List<Map>> providers(String region) =>
+      _results('/watch/providers/movie?watch_region=$region');
 
   static Future<List<CatalogItem>> featured() async {
     final rows = await _results('/trending/all/week');

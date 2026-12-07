@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:petal/api/petal_catalog.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/cache/async_cache.dart';
@@ -12,7 +13,9 @@ import 'package:petal/models/tmdb/tmdb_search_result.dart';
 class ApiCache {
   static final addonRevision = ValueNotifier<int>(0);
   static Future<List<Addon>>? _addonsFuture;
-  static final Map<String, Future<List<CatalogItem>>> _catalogItemsFuture = {};
+  static final _catalogItemsFuture = AsyncCache<String, List<CatalogItem>>(
+    ttl: const Duration(hours: 6),
+  );
   static final _tmdbSearchResult = AsyncCache<String, TmdbSearchResult>(
     ttl: const Duration(hours: 6),
   );
@@ -22,6 +25,16 @@ class ApiCache {
   static Future<List<Addon>> getAddons() {
     _addonsFuture ??= BackendApi.fetchUserAddons();
     return _addonsFuture!;
+  }
+
+  static Future<List<Addon>> getCatalogAddons() async {
+    final installed = await getAddons()
+        .timeout(const Duration(seconds: 8))
+        .catchError((Object _) => <Addon>[]);
+    return [
+      PetalCatalog.addon,
+      ...installed.where((a) => a.enabledResources.contains('catalog')),
+    ];
   }
 
   static void refreshAddons() {
@@ -37,7 +50,7 @@ class ApiCache {
   }
 
   static Future<List<CatalogItem>> getCatalogItems(Catalog catalog) {
-    return _catalogItemsFuture.putIfAbsent(
+    return _catalogItemsFuture.get(
       catalog.url,
       () => CatalogApi.fetchCatalogItems(catalog),
     );

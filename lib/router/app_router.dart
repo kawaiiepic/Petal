@@ -1,3 +1,4 @@
+import 'package:petal/navigation/navbar_slide.dart';
 import 'package:petal/navigation/navigation_background.dart';
 import 'package:flutter/cupertino.dart' show CupertinoPage;
 import 'package:petal/pages/petal_catalog_page.dart';
@@ -38,8 +39,15 @@ import 'package:petal/pages/stats_page.dart';
 import 'package:petal/pages/streams_page.dart';
 import 'package:petal/pages/trakt_import_page.dart';
 
+NavbarSlide? _slide(GoRouterState state) =>
+    NavbarSlide.values.where((slide) => slide.name == state.extra).firstOrNull;
+
 Page<void> _navigationPage(GoRouterState state, Widget child) =>
+    _slide(state)?.page(state, child) ??
     CupertinoPage<void>(key: state.pageKey, child: NavigationBackground(child: child));
+
+Page<void> _tabPage(GoRouterState state, Widget child) =>
+    (_slide(state) ?? NavbarSlide.none).page(state, child);
 
 List<GoRoute> _libraryRoutes() => [
   GoRoute(
@@ -49,13 +57,8 @@ List<GoRoute> _libraryRoutes() => [
   for (final section in CollectionSection.values)
     GoRoute(
       path: section.route,
-      pageBuilder: (context, state) => NoTransitionPage<void>(
-        key: state.pageKey,
-        child: NavigationBackground(child: CollectionPage(
-          key: ValueKey(section),
-          section: section,
-        )),
-      ),
+      pageBuilder: (context, state) => _tabPage(state,
+          CollectionPage(key: ValueKey(section), section: section)),
     ),
   GoRoute(
     path: '/history',
@@ -71,10 +74,11 @@ List<GoRoute> _libraryRoutes() => [
 
 GoRoute _searchRoute() => GoRoute(
   path: '/search',
-  pageBuilder: (context, state) => NoTransitionPage<void>(
-    key: state.pageKey,
-    child: NavigationBackground(child: SearchResultsPage(query: state.uri.queryParameters['q'] ?? '')),
-  ),
+  pageBuilder: (context, state) => _tabPage(state,
+      SearchResultsPage(query: state.uri.queryParameters['q'] ?? '', filters: (
+        genre: int.tryParse(state.uri.queryParameters['genre'] ?? ''),
+        provider: int.tryParse(state.uri.queryParameters['provider'] ?? ''),
+      ))),
 );
 
 class AppRouter {
@@ -123,7 +127,7 @@ class AppRouter {
         builder: (context, state, child) =>
             AppNavigation(state: state, child: child),
         routes: [
-          GoRoute(path: '/', builder: (context, state) => const HomePage()),
+          GoRoute(path: '/', pageBuilder: (context, state) => _tabPage(state, const HomePage())),
           ..._libraryRoutes(),
           _searchRoute(),
           GoRoute(
@@ -138,8 +142,7 @@ class AppRouter {
             path: '/petal-catalog',
             pageBuilder: (context, state) => _navigationPage(state, PetalCatalogPage(
               providerId: int.tryParse(state.uri.queryParameters['provider'] ?? ''),
-              providerName: state.uri.queryParameters['name'],
-              initialType: state.uri.queryParameters['type'] ?? 'movie',
+              initialType: state.uri.queryParameters['type'],
             )),
           ),
           GoRoute(

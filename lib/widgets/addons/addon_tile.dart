@@ -15,13 +15,11 @@ class AddonTile extends StatefulWidget {
     this.features = const [],
     this.actionLabel,
     this.onAction,
-    this.onBrowse,
   });
   final String name;
   final String? logo, actionLabel;
   final List<AddonFeature> features;
   final Future<void> Function()? onAction;
-  final VoidCallback? onBrowse;
 
   @override
   State<AddonTile> createState() => _AddonTileState();
@@ -46,6 +44,16 @@ class _AddonTileState extends State<AddonTile> {
     }
   }
 
+  Widget _iconAction(IconData icon, String label, VoidCallback? onPressed) =>
+      Tooltip(
+        tooltip: (_) => Text(label, style: const TextStyle(fontSize: 11)),
+        child: IconButton(
+          variance: ButtonVariance.text,
+          onPressed: onPressed,
+          icon: Icon(icon, size: 17, semanticLabel: label),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => Card(
     child: Column(
@@ -61,25 +69,32 @@ class _AddonTileState extends State<AddonTile> {
             Expanded(
               child: Text(
                 widget.name,
+                style: const TextStyle(fontSize: 12),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (widget.onBrowse != null)
-              Button.ghost(
-                onPressed: widget.onBrowse,
-                child: const Text('Browse'),
-              ),
             if (widget.features.isNotEmpty)
-              Button.ghost(
-                onPressed: () => setState(() => _expanded = !_expanded),
-                child: const Text('Features'),
+              _iconAction(
+                LucideIcons.slidersHorizontal,
+                'Features for ${widget.name}',
+                () => setState(() => _expanded = !_expanded),
               ),
             if (widget.onAction != null)
-              Button.ghost(
-                onPressed: _saving ? null : () => _save(widget.onAction!),
-                child: Text(widget.actionLabel!),
-              ),
+              if (widget.actionLabel == 'Remove')
+                _iconAction(
+                  LucideIcons.trash2,
+                  'Remove ${widget.name}',
+                  _saving ? null : () => _save(widget.onAction!),
+                )
+              else
+                Button.ghost(
+                  onPressed: _saving ? null : () => _save(widget.onAction!),
+                  child: Text(
+                    widget.actionLabel!,
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ),
           ],
         ),
         if (_expanded)
@@ -94,11 +109,14 @@ class _AddonTileState extends State<AddonTile> {
                   onChanged: _saving
                       ? null
                       : (v) => _save(() => feature.change(v)),
-                  child: Text(feature.label),
+                  child: Text(
+                    feature.label,
+                    style: const TextStyle(fontSize: 11),
+                  ),
                 ),
             ],
           ),
-        if (_error != null) Text(_error!),
+        if (_error != null) Text(_error!, style: const TextStyle(fontSize: 11)),
       ],
     ),
   );

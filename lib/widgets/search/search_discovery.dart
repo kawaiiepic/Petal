@@ -1,5 +1,4 @@
 import 'package:petal/widgets/media/poster_card_shelf.dart';
-import 'package:petal/widgets/search/provider_categories.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/api_cache.dart';
@@ -16,7 +15,8 @@ import 'package:sizer/sizer.dart';
 
 /// Browse the titles available from the user's addons before entering a query.
 class SearchDiscovery extends StatefulWidget {
-  const SearchDiscovery({super.key, this.onSearch});
+  const SearchDiscovery({super.key, this.onSearch, required this.filterButton});
+  final Widget filterButton;
 
   final ValueChanged<String>? onSearch;
 
@@ -43,7 +43,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
   Future<Map<String, List<CatalogItem>>> _loadGroups() async {
     final items = <String, CatalogItem>{};
     try {
-      final addons = await ApiCache.getAddons();
+      final addons = await ApiCache.getCatalogAddons();
       final catalogs = addons
           .where(
             (addon) =>
@@ -51,11 +51,11 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
                 addon.manifest != null,
           )
           .expand(ApiCache.getCatalogs)
-          .take(6);
+          .take(10);
       final results = await Future.wait(
         catalogs.map((catalog) async {
           try {
-            return await ApiCache.getCatalogItems(catalog);
+            return await ApiCache.getCatalogItems(catalog).timeout(const Duration(seconds: 8));
           } catch (_) {
             return const <CatalogItem>[];
           }
@@ -117,18 +117,10 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 14,
                     children: [
-                      const Text(
-                        'Search',
-                        style: TextStyle(
-                          fontSize: 34,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      PetalButton.outline(
-                        onPressed: () => context.push('/petal-catalog'),
-                        child: const Text('Browse by genre or provider'),
-                      ),
-                      if (selected == null) const ProviderCategories(),
+                      Row(children: [
+                        const Expanded(child: Text('Search', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800))),
+                        widget.filterButton,
+                      ]),
                       SearchField(placeholder: 'Shows, Movies, Actors, and More',
                         onSubmitted: widget.onSearch),
                     ],
@@ -168,7 +160,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20),
                   child: Text(
-                    'Browse categories appear when your addons provide catalog titles.',
+                    'No categories available right now.',
                   ),
                 ),
               )

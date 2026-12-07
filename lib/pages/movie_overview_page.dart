@@ -1,3 +1,4 @@
+import 'package:petal/widgets/home/featured_title.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
@@ -141,12 +142,11 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                             maxWidth: 200,
                             maxHeight: 80,
                           ),
-                          child: movie?.images?.preferredLogo?.url == null
-                              ? Text(movie?.title ?? 'Loading title')
-                              : MediaArtwork(
-                                  imageUrl: movie!.images!.preferredLogo!.url,
-                                  fit: BoxFit.contain,
-                                ),
+                          child: movie == null ? const SizedBox.shrink() : FeaturedTitle(
+                            title: movie.title, logo: movie.images?.preferredLogo?.url ?? '',
+                            style: DefaultTextStyle.of(context).style,
+                          ),
+
                         ),
                       ),
                       if (movie != null)

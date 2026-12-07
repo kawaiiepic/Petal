@@ -4,6 +4,7 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class MediaArtwork extends StatelessWidget {
   final String? imageUrl;
+  final String? fallbackTitle;
   final bool isLoading;
   final BoxFit fit;
   final Alignment alignment;
@@ -11,6 +12,7 @@ class MediaArtwork extends StatelessWidget {
   const MediaArtwork({
     super.key,
     this.imageUrl,
+    this.fallbackTitle,
     this.isLoading = false,
     this.fit = BoxFit.cover,
     this.alignment = Alignment.center,
@@ -20,8 +22,9 @@ class MediaArtwork extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isLoading) return const MediaArtworkPlaceholder(loading: true);
-    final url = imageUrl;
-    if (url == null || url.isEmpty) return const MediaArtworkPlaceholder();
+    final url = imageUrl?.trim();
+    final unavailable = MediaArtworkPlaceholder(title: fallbackTitle);
+    if (url == null || url.isEmpty) return unavailable;
     return CachedNetworkImage(
       imageUrl: url,
       fit: fit,
@@ -29,7 +32,7 @@ class MediaArtwork extends StatelessWidget {
       memCacheWidth: cacheWidth,
       fadeInDuration: Duration.zero,
       placeholder: (_, _) => const MediaArtworkPlaceholder(loading: true),
-      errorWidget: (_, _, _) => const MediaArtworkPlaceholder(),
+      errorWidget: (_, _, _) => unavailable,
     );
   }
 }

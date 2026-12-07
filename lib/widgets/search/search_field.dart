@@ -1,8 +1,9 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey, KeyDownEvent;
+
 import 'dart:async';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
+
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:go_router/go_router.dart';
-import 'package:flutter/widgets.dart' show KeyEventResult;
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class SearchField extends StatefulWidget {
@@ -37,7 +38,9 @@ class _SearchFieldState extends State<SearchField> {
   }
 
   void _changed() {
-    if (widget.onQueryChanged == null || !_textController.value.composing.isCollapsed) return;
+    if (widget.onQueryChanged == null ||
+        !_textController.value.composing.isCollapsed)
+      return;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 350), () {
       if (mounted) widget.onQueryChanged?.call(_textController.text.trim());
@@ -75,21 +78,21 @@ class _SearchFieldState extends State<SearchField> {
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent &&
             (event.logicalKey == LogicalKeyboardKey.enter ||
-             event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
+                event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
             _textController.value.composing.isCollapsed) {
           _openResults();
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
       },
-      child: glass.GlassSearchBar(
-      useOwnLayer: true,
-      controller: _textController,
-      placeholder: widget.placeholder,
-      searchIconColor: scheme.mutedForeground,
-      clearIconColor: scheme.mutedForeground,
-      textStyle: TextStyle(color: scheme.foreground),
-      onSubmitted: (_) => _openResults(),
+      child: ios.CupertinoSearchTextField(
+        controller: _textController,
+        placeholder: widget.placeholder,
+        backgroundColor: scheme.muted,
+        itemColor: scheme.mutedForeground,
+        style: TextStyle(color: scheme.foreground),
+        placeholderStyle: TextStyle(color: scheme.mutedForeground),
+        onSubmitted: (_) => _openResults(),
       ),
     );
   }

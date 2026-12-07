@@ -1,3 +1,4 @@
+import 'package:petal/widgets/home/featured_title.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
@@ -286,12 +287,11 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                             maxWidth: 200,
                             maxHeight: 80,
                           ),
-                          child: show?.images?.preferredLogo?.url == null
-                              ? Text(show?.name ?? 'Loading title')
-                              : MediaArtwork(
-                                  imageUrl: show!.images!.preferredLogo!.url,
-                                  fit: BoxFit.contain,
-                                ),
+                          child: show == null ? const SizedBox.shrink() : FeaturedTitle(
+                            title: show.name, logo: show.images?.preferredLogo?.url ?? '',
+                            style: DefaultTextStyle.of(context).style,
+                          ),
+
                         ),
                       ),
                       OverviewHeroActions(

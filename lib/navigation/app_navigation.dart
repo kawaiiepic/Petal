@@ -1,3 +1,5 @@
+import 'package:petal/navigation/home_feed_scroll.dart';
+import 'package:petal/navigation/navbar_slide.dart';
 import 'package:petal/navigation/navigation_background.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -108,18 +110,36 @@ class _AppNavigationState extends State<AppNavigation> {
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
     void navigate(String path) {
-      if (path != currentUri.toString() || (search && hasQuery)) {
-        router.go(path);
-      } else if (home) {
+      if (home && path == '/') {
         setState(() {
           _miniCollapsed = false;
           _scrollTravel = 0;
           _scrollDirection = ScrollDirection.idle;
         });
         for (final position in _homeScroll.positions.toList()) {
+          if (MediaQuery.disableAnimationsOf(context)) {
+            position.jumpTo(position.minScrollExtent);
+            continue;
+          }
           position.animateTo(position.minScrollExtent,
             duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
         }
+        return;
+      }
+      if (path != currentUri.toString() || (search && hasQuery)) {
+        int indexOf(String path) {
+          if (path.startsWith('/collection/')) path = '/collection';
+          final paths = TvLayout.isCompact(context)
+              ? DockDestination.values.map((tab) => tab.path).toList()
+              : ['/search', '/', '/collection', '/history', '/downloads'];
+          return paths.indexOf(path);
+        }
+        final from = indexOf(selectedDestination.path);
+        final to = indexOf(Uri.parse(path).path);
+        final slide = to < 0 || from == to || MediaQuery.disableAnimationsOf(context)
+            ? NavbarSlide.none : to > from ? NavbarSlide.fromRight : NavbarSlide.fromLeft;
+        router.go(path, extra: slide.name);
+
       }
     }
 
@@ -145,7 +165,7 @@ class _AppNavigationState extends State<AppNavigation> {
                 child: DesktopTvShell(
                   location: currentUri.toString(),
                   onNavigate: navigate,
-                  child: home ? PrimaryScrollController(controller: _homeScroll, child: widget.child) : widget.child,
+                  child: home ? HomeFeedScroll(controller: _homeScroll, child: widget.child) : widget.child,
                 ),
               )
             : NavigationBackground(
@@ -157,7 +177,7 @@ class _AppNavigationState extends State<AppNavigation> {
                       child: DockClearance(
                         bottom: clearance,
                         child: home
-                        ? PrimaryScrollController(
+                        ? HomeFeedScroll(
                             controller: _homeScroll,
                             child: widget.child,
                           )
@@ -197,10 +217,10 @@ class _AppNavigationState extends State<AppNavigation> {
                                 ),
                                 child: collapsed
                                   ? Row(key: const ValueKey('compact-dock'), children: [
-                                      _compactDockAction(selectedDestination.icon),
+                                      _compactDockAction(selectedDestination.icon, onTap: home ? () => navigate('/') : null),
                                       const SizedBox(width: 8),
                                       Expanded(child: RetainedPlayerButton(
-                                        media: retained!, mobile: true, collapsed: true)),
+                                        media: retained, mobile: true, collapsed: true)),
                                       const SizedBox(width: 8),
                                       _compactDockAction(DockDestination.search.icon, onTap: () {
                                         setState(() => _miniCollapsed = false);
@@ -211,7 +231,7 @@ class _AppNavigationState extends State<AppNavigation> {
                                       mainAxisSize: MainAxisSize.min, children: [
                                         if (miniVisible) ...[
                                           Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
-                                            child: RetainedPlayerButton(media: retained!, mobile: true)),
+                                            child: RetainedPlayerButton(media: retained, mobile: true)),
                                           const SizedBox(height: 6),
                                         ],
                                         IosNavigationDock(

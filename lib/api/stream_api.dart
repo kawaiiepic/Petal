@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:petal/api/catalog_api.dart';
 
 import 'package:petal/api/api_cache.dart';
 import 'package:petal/api/backend/backend_api.dart';
@@ -135,7 +136,6 @@ class StreamApi {
     List<Addon> addons,
   ) async {
     final List<CatalogItem> allItems = [];
-    final encodedQuery = Uri.encodeComponent(query);
     var attempted = 0;
     var failed = 0;
 
@@ -152,20 +152,11 @@ class StreamApi {
         final supportsSearch = catalog.extra.any((e) => e.name == 'search');
         if (!supportsSearch) continue;
 
-        final url =
-            '${addon.baseUrl}/catalog/${catalog.type}/${catalog.id}/search=$encodedQuery.json';
         attempted++;
-
         try {
-          final res = await BackendApi.dio.get(QueryProxy.wrap(url));
-          if (res.statusCode != 200) {
-            failed++;
-            continue;
-          }
-
-          final data = _asMap(res.data);
-          final metas = data['metas'] as List? ?? [];
-          allItems.addAll(metas.map((m) => CatalogItem.fromJson(m)));
+          final source = Catalog(id: catalog.id, name: catalog.name, type: catalog.type,
+            url: '${addon.baseUrl}/catalog/${catalog.type}/${catalog.id}.json');
+          allItems.addAll(await CatalogApi.fetchCatalogItems(source, search: query));
         } catch (e) {
           failed++;
           print('Search request failed: $e');

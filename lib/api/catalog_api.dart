@@ -1,5 +1,9 @@
 import 'dart:convert';
 
+import 'package:petal/api/petal_catalog.dart';
+
+import 'package:flutter/foundation.dart';
+
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/exceptions/connection_exception.dart';
 import 'package:petal/api/query_proxy.dart';
@@ -20,11 +24,23 @@ class CatalogApi {
     throw const ConnectionException('Unexpected catalog response.');
   }
 
+  static List<CatalogItem> _parseItems(dynamic payload) => [
+    for (final row in (_asMap(payload)['metas'] as List? ?? const []))
+      CatalogItem.fromJson(row),
+  ];
+
   static Future<List<CatalogItem>> fetchCatalogItems(
     Catalog catalog, {
     Map<String, String>? filters,
+    String? search,
   }) async {
-    final uri = Uri.parse(catalog.url).replace(queryParameters: filters);
+    final url = search == null
+        ? catalog.url
+        : '${catalog.url.substring(0, catalog.url.length - '.json'.length)}/search=${Uri.encodeComponent(search)}.json';
+    final uri = Uri.parse(url).replace(queryParameters: filters);
+    if (uri.scheme == 'petal' && uri.host == 'builtin') {
+      return PetalCatalog.catalogItems(catalog, query: search);
+    }
     if (_cache.containsKey(uri)) {
       return _cache[uri]!;
     }
@@ -40,12 +56,20 @@ class CatalogApi {
         );
       }
 
-      final data = _asMap(response.data);
-      final items = (data['metas'] as List)
-          .map((e) => CatalogItem.fromJson(e))
-          .toList();
+      final payload = response.data;
+      final metas = payload is Map ? payload['metas'] : null;
+      final large =
+          metas is List && metas.length >= 100 ||
+          payload is String && payload.length >= 65536;
+      final items = large
+          ? await compute(
+              _parseItems,
+              payload,
+              debugLabel: 'Parse addon catalog',
+            )
+          : _parseItems(payload);
 
-      _cache[uri] = items;
+      if (search == null) _cache[uri] = items;
       return items;
     } on ConnectionException {
       rethrow;

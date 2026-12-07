@@ -20,7 +20,11 @@ void main() {
           return jsonBody({
             'results': [
               if (path.path.startsWith('/watch/providers'))
-                {'provider_id': 8, 'provider_name': 'Netflix'}
+                {
+                  'provider_id': 8,
+                  'provider_name': 'Netflix',
+                  'logo_path': '/netflix.jpg',
+                }
               else
                 {
                   'id': 123,
@@ -51,13 +55,12 @@ void main() {
           '/discover/movie',
         ]),
       );
+      final before = paths.length;
       final provider = (await PetalCatalog.providers('CA')).single;
       expect(provider['provider_name'], 'Netflix');
-      expect(provider['poster_path'], '/poster.jpg');
-      expect(
-        paths.last.queryParameters,
-        containsPair('with_watch_providers', '8'),
-      );
+      expect(provider['logo_path'], '/netflix.jpg');
+      expect(paths.length, before + 1);
+      expect(paths.last.path, '/watch/providers/movie');
       expect(paths.last.queryParameters, containsPair('watch_region', 'CA'));
     },
   );

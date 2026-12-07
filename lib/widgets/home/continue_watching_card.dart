@@ -94,6 +94,7 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard>
     return FutureBuilder<TmdbEpisode>(
       future: _futureEpisode,
       builder: (context, snapshot) => MediaCard(
+        showTitleOnArtworkError: true,
         isLoading: snapshot.connectionState != ConnectionState.done,
         orientation: Orientation.landscape,
         primaryActionLabel: widget.openOverview ? 'View episode' : 'Resume',
@@ -170,6 +171,7 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard>
   Widget movieWidget(MovieItem state) => FutureBuilder<TmdbMovie>(
     future: _futureMovie,
     builder: (context, snapshot) => MediaCard(
+      showTitleOnArtworkError: true,
       isLoading: snapshot.connectionState != ConnectionState.done,
       orientation: Orientation.landscape,
       primaryActionLabel: widget.openOverview ? 'View movie' : 'Resume',
