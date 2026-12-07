@@ -268,7 +268,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
         ];
         final sections = <String, Widget>{
-          for (final feed in CatalogFeed.values) feed.id: PetalCatalogShelf(feed: feed),
+          for (final catalog in ApiCache.getCatalogs(PetalCatalog.addon))
+            catalog.id: CatalogSection(catalog: catalog, title: catalog.name),
+          CatalogFeed.providers.id: const ProviderShelf(),
           'stats': const DashboardStats(),
           'upcoming': const UpcomingEpisodes(),
           'start': const StartNowShelf(),

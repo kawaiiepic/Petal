@@ -7,8 +7,10 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 class CatalogRow extends StatelessWidget {
   final Catalog? catalog;
   final List<CatalogItem>? catalogItems;
+  final String? title;
   const CatalogRow({
     super.key,
+    this.title,
     required this.catalog,
     required this.catalogItems,
   });
@@ -20,13 +22,13 @@ class CatalogRow extends StatelessWidget {
         ? ''
         : '${type[0].toUpperCase()}${type.substring(1)}';
     final ranked = catalog?.id == 'top';
-    final title = ranked
+    final labelText = ranked
         ? 'Popular ${type == 'movie' ? 'Movies' : 'TV Shows'}'
         : catalog == null
         ? 'Popular ― Movie'
         : '${catalog!.name} ― $label';
     return HomeSection.posters(
-      title: title,
+      title: title ?? labelText,
       itemCount: catalogItems?.length ?? 10,
       itemBuilder: (context, index) {
         final item = catalogItems?[index];

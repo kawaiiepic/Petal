@@ -75,7 +75,10 @@ List<GoRoute> _libraryRoutes() => [
 GoRoute _searchRoute() => GoRoute(
   path: '/search',
   pageBuilder: (context, state) => _tabPage(state,
-      SearchResultsPage(query: state.uri.queryParameters['q'] ?? '')),
+      SearchResultsPage(query: state.uri.queryParameters['q'] ?? '', filters: (
+        genre: int.tryParse(state.uri.queryParameters['genre'] ?? ''),
+        provider: int.tryParse(state.uri.queryParameters['provider'] ?? ''),
+      ))),
 );
 
 class AppRouter {

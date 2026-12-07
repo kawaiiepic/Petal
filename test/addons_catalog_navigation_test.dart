@@ -40,7 +40,7 @@ void main() {
     expect(find.text('Install'), findsNWidgets(2));
     expect(await BuiltinAddon.transcript.enabled(), isFalse);
     expect(await BuiltinAddon.openSubtitles.enabled(), isFalse);
-    await tester.tap(find.byIcon(LucideIcons.slidersHorizontal).first);
+    await tester.tap(find.descendant(of: find.byType(AddonsPage), matching: find.byIcon(LucideIcons.slidersHorizontal)).first);
     await transition();
     await tester.ensureVisible(find.text('Trending TV'));
     await tester.tap(find.text('Trending TV'));
