@@ -92,7 +92,6 @@ class _PetalCatalogShelfState extends State<PetalCatalogShelf> {
                   path: '/petal-catalog',
                   queryParameters: {
                     'provider': '${row['provider_id']}',
-                    'name': name,
                   },
                 ).toString(),
               ),

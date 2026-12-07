@@ -1,3 +1,4 @@
+import 'package:petal/navigation/home_feed_scroll.dart';
 import 'package:petal/navigation/navbar_slide.dart';
 import 'package:petal/navigation/navigation_background.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
@@ -109,6 +110,22 @@ class _AppNavigationState extends State<AppNavigation> {
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
     void navigate(String path) {
+      if (home && path == '/') {
+        setState(() {
+          _miniCollapsed = false;
+          _scrollTravel = 0;
+          _scrollDirection = ScrollDirection.idle;
+        });
+        for (final position in _homeScroll.positions.toList()) {
+          if (MediaQuery.disableAnimationsOf(context)) {
+            position.jumpTo(position.minScrollExtent);
+            continue;
+          }
+          position.animateTo(position.minScrollExtent,
+            duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+        }
+        return;
+      }
       if (path != currentUri.toString() || (search && hasQuery)) {
         int indexOf(String path) {
           if (path.startsWith('/collection/')) path = '/collection';
@@ -122,16 +139,7 @@ class _AppNavigationState extends State<AppNavigation> {
         final slide = to < 0 || from == to || MediaQuery.disableAnimationsOf(context)
             ? NavbarSlide.none : to > from ? NavbarSlide.fromRight : NavbarSlide.fromLeft;
         router.go(path, extra: slide.name);
-      } else if (home) {
-        setState(() {
-          _miniCollapsed = false;
-          _scrollTravel = 0;
-          _scrollDirection = ScrollDirection.idle;
-        });
-        for (final position in _homeScroll.positions.toList()) {
-          position.animateTo(position.minScrollExtent,
-            duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
-        }
+
       }
     }
 
@@ -157,7 +165,7 @@ class _AppNavigationState extends State<AppNavigation> {
                 child: DesktopTvShell(
                   location: currentUri.toString(),
                   onNavigate: navigate,
-                  child: home ? PrimaryScrollController(controller: _homeScroll, child: widget.child) : widget.child,
+                  child: home ? HomeFeedScroll(controller: _homeScroll, child: widget.child) : widget.child,
                 ),
               )
             : NavigationBackground(
@@ -169,7 +177,7 @@ class _AppNavigationState extends State<AppNavigation> {
                       child: DockClearance(
                         bottom: clearance,
                         child: home
-                        ? PrimaryScrollController(
+                        ? HomeFeedScroll(
                             controller: _homeScroll,
                             child: widget.child,
                           )
@@ -209,7 +217,7 @@ class _AppNavigationState extends State<AppNavigation> {
                                 ),
                                 child: collapsed
                                   ? Row(key: const ValueKey('compact-dock'), children: [
-                                      _compactDockAction(selectedDestination.icon),
+                                      _compactDockAction(selectedDestination.icon, onTap: home ? () => navigate('/') : null),
                                       const SizedBox(width: 8),
                                       Expanded(child: RetainedPlayerButton(
                                         media: retained, mobile: true, collapsed: true)),
