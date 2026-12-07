@@ -165,31 +165,32 @@ class _UserProfileState extends State<UserProfile> {
                                                 dialogContext.pop();
                                               },
                                             ),
-                                          ProfileCard(
-                                            id: "",
-                                            name: "New Profile",
-                                            avatar: "",
-                                            add: true,
-                                            onCreate: (username) async {
-                                              try {
-                                                await BackendApi.addProfile(
-                                                  username,
-                                                );
-                                                _refreshProfiles();
-                                                if (dialogContext.mounted)
-                                                  dialogContext.pop();
-                                              } catch (e) {
-                                                if (dialogContext.mounted) {
-                                                  showToast(
-                                                    context: dialogContext,
-                                                    builder: (_, _) => Text(
-                                                      'Could not create profile: $e',
-                                                    ),
+                                          if (profiles.length < 3)
+                                            ProfileCard(
+                                              id: "",
+                                              name: "New Profile",
+                                              avatar: "",
+                                              add: true,
+                                              onCreate: (username) async {
+                                                try {
+                                                  await BackendApi.addProfile(
+                                                    username,
                                                   );
+                                                  _refreshProfiles();
+                                                  if (dialogContext.mounted)
+                                                    dialogContext.pop();
+                                                } catch (e) {
+                                                  if (dialogContext.mounted) {
+                                                    showToast(
+                                                      context: dialogContext,
+                                                      builder: (_, _) => Text(
+                                                        'Could not create profile: $e',
+                                                      ),
+                                                    );
+                                                  }
                                                 }
-                                              }
-                                            },
-                                          ),
+                                              },
+                                            ),
                                         ],
                                       ),
                                     ],
