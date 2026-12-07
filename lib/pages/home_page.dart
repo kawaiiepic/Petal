@@ -72,6 +72,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       BackendCache.fetchContinueWatching().catchError((Object _) {}),
       UserLibrary.load(),
     ]);
+    UpcomingReleases.fetch().ignore();
   }
 
   Future<void> _revalidate() async {

@@ -1,3 +1,5 @@
+import 'package:petal/api/release_notifications.dart';
+import 'package:petal/api/upcoming_releases.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:petal/widgets/settings/offline_sync_card.dart';
@@ -483,6 +485,22 @@ class _SettingsPageState extends State<SettingsPage> {
         description: 'Sections and layout',
         icon: LucideIcons.library,
         path: '/home-layout',
+      ),
+    if (BackendApi.profileCacheKey case final String profile)
+      FutureBuilder<bool>(
+        key: ValueKey('release-alerts:$profile'),
+        future: ReleaseNotifications.enabled(profile),
+        builder: (context, snapshot) => Card(child: Basic(
+          title: const Text('New release notifications'),
+          subtitle: const Text('Show an alert in Petal on release day for watchlist movies and new episodes of shows you watch or save.'),
+          trailing: PetalSwitch(value: snapshot.data ?? false,
+            onChanged: !snapshot.hasData ? null : (value) async {
+              await ReleaseNotifications.setEnabled(profile, value);
+              if (!mounted) return;
+              setState(() {});
+              if (value) UpcomingReleases.fetch().ignore();
+            }),
+        )),
       ),
     if (BackendApi.authState.loggedIn)
       DiscordLinkCard(key: ValueKey('discord-link:${BackendApi.authState.id}')),

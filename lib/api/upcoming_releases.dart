@@ -1,3 +1,4 @@
+import 'package:petal/api/release_notifications.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/backend/backend_cache.dart';
@@ -137,6 +138,8 @@ class UpcomingReleases {
     );
 
     found.sort((a, b) => a.airDate.compareTo(b.airDate));
-    if (profileKey == BackendApi.profileCacheKey) items.value = found;
+    if (profileKey != BackendApi.profileCacheKey) return;
+    items.value = found;
+    await ReleaseNotifications.notify(profileKey, found);
   }
 }
