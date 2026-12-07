@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/models/media_type.dart';
@@ -23,7 +24,7 @@ class DayWatchTile extends StatelessWidget {
         final detail = isShow && item.season != null && item.episode != null
             ? 'S${item.season}E${item.episode}'
             : 'Movie';
-        return Button.ghost(
+        return PetalButton.card(
           alignment: Alignment.centerLeft,
           onPressed: () => context.push(
             isShow
@@ -44,7 +45,7 @@ class DayWatchTile extends StatelessWidget {
                   detail,
                   style: TextStyle(
                     fontSize: 12,
-                    color: Colors.white.withValues(alpha: 0.55),
+                    color: Theme.of(context).colorScheme.mutedForeground,
                   ),
                 ),
               ],

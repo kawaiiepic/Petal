@@ -127,6 +127,10 @@ class AppRouter {
           ..._libraryRoutes(),
           _searchRoute(),
           GoRoute(
+            path: '/stats',
+            pageBuilder: (context, state) => _navigationPage(state, const StatsPage()),
+          ),
+          GoRoute(
             path: '/addons',
             pageBuilder: (context, state) => _navigationPage(state, const AddonsPage()),
           ),
@@ -248,7 +252,6 @@ class AppRouter {
           );
         },
       ),
-      GoRoute(path: '/stats', pageBuilder: (context, state) => _navigationPage(state, const StatsPage())),
       GoRoute(
         path: '/comments',
         builder: (context, state) {
