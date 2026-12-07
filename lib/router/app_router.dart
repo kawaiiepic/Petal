@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPage;
 import 'package:petal/pages/petal_catalog_page.dart';
 import 'package:petal/router/petal_links.dart';
 import 'package:petal/models/library/collection_section.dart';
@@ -5,7 +6,7 @@ import 'package:petal/api/retained_player.dart';
 import 'package:petal/router/popup_page.dart';
 import 'package:petal/router/episode_sheet_page.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart'
-    show Page, ShadcnPage, Widget, ValueKey;
+    show Page, Widget, ValueKey;
 import 'package:petal/pages/watch_history_page.dart';
 import 'package:petal/pages/home_customization_page.dart';
 import 'package:go_router/go_router.dart';
@@ -37,7 +38,7 @@ import 'package:petal/pages/streams_page.dart';
 import 'package:petal/pages/trakt_import_page.dart';
 
 Page<void> _navigationPage(GoRouterState state, Widget child) =>
-    ShadcnPage<void>(key: state.pageKey, child: child);
+    CupertinoPage<void>(key: state.pageKey, child: child);
 
 List<GoRoute> _libraryRoutes() => [
   GoRoute(
@@ -124,6 +125,13 @@ class AppRouter {
           GoRoute(path: '/', builder: (context, state) => const HomePage()),
           ..._libraryRoutes(),
           _searchRoute(),
+          GoRoute(
+            path: '/petal-catalog',
+            pageBuilder: (context, state) => _navigationPage(state, PetalCatalogPage(
+              providerId: int.tryParse(state.uri.queryParameters['provider'] ?? ''),
+              providerName: state.uri.queryParameters['name'],
+            )),
+          ),
           GoRoute(
             path: '/settings',
             pageBuilder: (context, state) =>
@@ -235,7 +243,7 @@ class AppRouter {
           );
         },
       ),
-      GoRoute(path: '/stats', builder: (context, state) => const StatsPage()),
+      GoRoute(path: '/stats', pageBuilder: (context, state) => _navigationPage(state, const StatsPage())),
       GoRoute(
         path: '/comments',
         builder: (context, state) {
@@ -248,7 +256,7 @@ class AppRouter {
       ),
       GoRoute(
         path: '/trakt-import',
-        builder: (context, state) => const TraktImportPage(),
+        pageBuilder: (context, state) => _navigationPage(state, const TraktImportPage()),
       ),
       GoRoute(
         path: '/licenses',
@@ -266,8 +274,7 @@ class AppRouter {
           child: const HomeCustomizationPage(popup: true),
         ),
       ),
-      GoRoute(path: '/petal-catalog', builder: (context, state) => const PetalCatalogPage()),
-      GoRoute(path: '/addons', builder: (context, state) => AddonsPage()),
+      GoRoute(path: '/addons', pageBuilder: (context, state) => _navigationPage(state, const AddonsPage())),
       GoRoute(path: '/offline', builder: (context, state) => OfflinePage()),
       GoRoute(path: '/login', builder: (context, state) => LoginPage()),
       GoRoute(

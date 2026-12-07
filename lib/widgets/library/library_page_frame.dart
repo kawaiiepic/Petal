@@ -11,15 +11,10 @@ class LibraryPageFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (TvLayout.isCompact(context)) {
-      return SafeArea(
-        bottom: false,
-        child: Scaffold(headers: [header], child: child),
-      );
-    }
-    return Column(
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [header, Expanded(child: child)],
     );
+    return TvLayout.isCompact(context) ? SafeArea(bottom: false, child: content) : content;
   }
 }

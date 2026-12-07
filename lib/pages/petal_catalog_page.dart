@@ -7,7 +7,9 @@ import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class PetalCatalogPage extends StatefulWidget {
-  const PetalCatalogPage({super.key});
+  const PetalCatalogPage({super.key, this.providerId, this.providerName});
+  final int? providerId;
+  final String? providerName;
 
   @override
   State<PetalCatalogPage> createState() => _PetalCatalogPageState();
@@ -30,8 +32,9 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
     final region = Localizations.maybeLocaleOf(context)?.countryCode ??
         View.of(context).platformDispatcher.locale.countryCode ?? 'US';
     if (_region != region) {
+      _provider = _region.isEmpty && widget.providerId != null
+          ? MapEntry(widget.providerId!, widget.providerName ?? 'Provider') : null;
       _region = region;
-      _provider = null;
       _refresh();
     }
   }
@@ -90,7 +93,6 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
               onPressed: () => setState(() {
                 _type = type;
                 _genre = null;
-                _provider = null;
                 _refresh();
               }),
             ),

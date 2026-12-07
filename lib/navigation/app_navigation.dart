@@ -68,9 +68,9 @@ class _AppNavigationState extends State<AppNavigation> {
     }
   }
 
-  Widget _compactDockAction(IconData icon) => glass.GlassButton(
+  Widget _compactDockAction(IconData icon, {VoidCallback? onTap}) => glass.GlassButton(
     icon: Icon(icon, size: 24, color: Theme.of(context).colorScheme.foreground),
-    onTap: () => setState(() {
+    onTap: onTap ?? () => setState(() {
       _miniCollapsed = false;
       _scrollTravel = 0;
       _scrollDirection = ScrollDirection.idle;
@@ -108,7 +108,7 @@ class _AppNavigationState extends State<AppNavigation> {
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
     void navigate(String path) {
-      if (path != router.state.uri.toString() || (search && hasQuery)) {
+      if (path != currentUri.toString() || (search && hasQuery)) {
         router.go(path);
       } else if (home) {
         setState(() {
@@ -214,7 +214,10 @@ class _AppNavigationState extends State<AppNavigation> {
                                       Expanded(child: RetainedPlayerButton(
                                         media: retained!, mobile: true, collapsed: true)),
                                       const SizedBox(width: 8),
-                                      _compactDockAction(DockDestination.search.icon),
+                                      _compactDockAction(DockDestination.search.icon, onTap: () {
+                                        setState(() => _miniCollapsed = false);
+                                        navigate('/search');
+                                      }),
                                     ])
                                   : Column(key: const ValueKey('expanded-dock'),
                                       mainAxisSize: MainAxisSize.min, children: [

@@ -75,11 +75,17 @@ jobs:
           archive: false
 
   ios-build:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 120
     env:
       UPLOAD_TESTFLIGHT: ${{ (github.event_name == 'workflow_dispatch' && inputs.upload_testflight) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[testflight]')) }}
     steps:
+      - name: Verify iOS 27 SDK
+        run: |
+          xcodebuild -version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $sdk"
+          [[ "$sdk" == 27.* ]]
       - name: Check TestFlight credentials
         if: ${{ env.UPLOAD_TESTFLIGHT == 'true' }}
         env:

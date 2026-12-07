@@ -1,3 +1,4 @@
+import 'package:petal/widgets/search/provider_categories.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/api_cache.dart';
@@ -25,7 +26,7 @@ class SearchDiscovery extends StatefulWidget {
 class _SearchDiscoveryState extends State<SearchDiscovery> {
   late final _groups = _loadGroups();
   final _scroll = ScrollController();
-  String? _selected;
+  String? get _selected => GoRouterState.of(context).uri.queryParameters['category'];
 
   @override
   void dispose() {
@@ -35,7 +36,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
 
   void _select(String? name) {
     _scroll.jumpTo(0);
-    setState(() => _selected = name);
+    context.go(Uri(path: '/search', queryParameters: name == null ? null : {'category': name}).toString());
   }
 
   Future<Map<String, List<CatalogItem>>> _loadGroups() async {
@@ -126,6 +127,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
                         onPressed: () => context.push('/petal-catalog'),
                         child: const Text('Browse by genre or provider'),
                       ),
+                      if (selected == null) const ProviderCategories(),
                       SearchField(placeholder: 'Shows, Movies, Actors, and More',
                         onSubmitted: widget.onSearch),
                     ],
