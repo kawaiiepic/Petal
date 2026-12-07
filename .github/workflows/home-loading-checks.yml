@@ -58,6 +58,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
+      - run: dart run git_stamp --build-type lite --limit 20 --adding-packages disabled
       - run: flutter test test/addons_catalog_navigation_test.dart
       - run: dart --enable-asserts --packages=.dart_tool/package_config.json test/versioned_dataset_checks.dart
       - run: dart --enable-asserts --packages=.dart_tool/package_config.json test/show_watch_plan_checks.dart
