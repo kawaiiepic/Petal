@@ -111,7 +111,7 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
   }
 
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) => PetalCard(
     child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(

@@ -37,7 +37,10 @@ class _AddonsPageState extends State<AddonsPage> {
   Widget _sectionTitle(String title) {
     return Align(
       alignment: Alignment.centerLeft,
-      child: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+      child: Text(
+        title,
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      ),
     );
   }
 
@@ -56,7 +59,10 @@ class _AddonsPageState extends State<AddonsPage> {
             ApiCache.refreshAddons();
             _reloadAddons();
           },
-          child: const Text('Retry installed widgets', style: TextStyle(fontSize: 11)),
+          child: const Text(
+            'Retry installed widgets',
+            style: TextStyle(fontSize: 11),
+          ),
         );
       }
       if (!snapshot.hasData)
@@ -137,7 +143,9 @@ class _AddonsPageState extends State<AddonsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       headers: [
-        AppBar(title: const Text('Addons', style: TextStyle(fontSize: 16))),
+        PetalNavigationBar(
+          title: const Text('Addons', style: TextStyle(fontSize: 16)),
+        ),
       ],
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -150,47 +158,32 @@ class _AddonsPageState extends State<AddonsPage> {
               spacing: 8,
               children: [
                 _sectionTitle('Addon URL'),
-                TextField(
-                  controller: _textController,
-                  style: const TextStyle(fontSize: 12),
-                  hintText: 'https://example.com (full manifest url)',
-                  features: [
-                    InputFeature.leading(
-                      StatedWidget.builder(
-                        builder: (context, states) {
-                          if (states.hovered) {
-                            return const Icon(LucideIcons.shapes);
-                          } else {
-                            return const Icon(LucideIcons.shapes)
-                                .iconMutedForeground();
-                          }
-                        },
-                      ),
-                      visibility: InputFeatureVisibility.textEmpty,
-                    ),
-                    InputFeature.trailing(
-                      IconButton(
-                        variance: ButtonVariance.text,
-                        density: ButtonDensity.iconDense,
-                        icon: const Icon(LucideIcons.plus),
-                        onPressed: () async {
-                          final url = _textController.text.trim();
-                          if (url.isEmpty) return;
-
-                          await BackendApi.addUserAddon(url, false);
-
-                          if (!mounted) return;
-                          _textController.clear();
-                          _reloadAddons();
-                        },
+                Row(
+                  children: [
+                    Expanded(
+                      child: PetalTextField(
+                        controller: _textController,
+                        style: const TextStyle(fontSize: 12),
+                        placeholder: const Text(
+                          'https://example.com (full manifest url)',
+                        ),
                       ),
                     ),
-                    InputFeature.clear(
-                      visibility:
-                          (InputFeatureVisibility.textNotEmpty &
-                              InputFeatureVisibility.focused) |
-                          (InputFeatureVisibility.textNotEmpty &
-                              InputFeatureVisibility.hovered),
+                    PetalIconButton(
+                      icon: const Icon(
+                        LucideIcons.plus,
+                        semanticLabel: 'Install addon URL',
+                      ),
+                      onPressed: () async {
+                        final url = _textController.text.trim();
+                        if (url.isEmpty) return;
+
+                        await BackendApi.addUserAddon(url, false);
+
+                        if (!mounted) return;
+                        _textController.clear();
+                        _reloadAddons();
+                      },
                     ),
                   ],
                 ),

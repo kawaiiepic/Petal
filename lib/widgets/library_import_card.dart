@@ -55,7 +55,7 @@ class _LibraryImportCardState extends State<LibraryImportCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return PetalCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -70,37 +70,19 @@ class _LibraryImportCardState extends State<LibraryImportCard> {
                 'Trakt, Letterboxd, Simkl, or a generic JSON/CSV. Existing titles are left alone.',
               ),
             ),
-            Select<ImportSource>(
+            PetalPicker<ImportSource>(
+              title: 'Import source',
               value: _source,
-              itemBuilder: (context, item) => Text(switch (item) {
-                ImportSource.auto => 'Auto detect',
-                ImportSource.trakt => 'Trakt',
-                ImportSource.letterboxd => 'Letterboxd',
-                ImportSource.simkl => 'Simkl',
-                ImportSource.generic => 'Generic JSON',
-              }),
-              popup: SelectPopup(
-                items: SelectItemList(
-                  children: [
-                    for (final source in ImportSource.values)
-                      SelectItemButton(
-                        value: source,
-                        child: Text(switch (source) {
-                          ImportSource.auto => 'Auto detect',
-                          ImportSource.trakt => 'Trakt',
-                          ImportSource.letterboxd => 'Letterboxd',
-                          ImportSource.simkl => 'Simkl',
-                          ImportSource.generic => 'Generic JSON',
-                        }),
-                      ),
-                  ],
-                ),
-              ),
+              options: const {
+                ImportSource.auto: 'Auto detect',
+                ImportSource.trakt: 'Trakt',
+                ImportSource.letterboxd: 'Letterboxd',
+                ImportSource.simkl: 'Simkl',
+                ImportSource.generic: 'Generic JSON',
+              },
               onChanged: _busy
                   ? null
-                  : (value) {
-                      if (value != null) setState(() => _source = value);
-                    },
+                  : (source) => setState(() => _source = source),
             ),
             PetalButton.primary(
               onPressed: _busy ? null : _pick,

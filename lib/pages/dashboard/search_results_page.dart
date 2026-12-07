@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:petal/widgets/search/catalog_filter_dialog.dart';
 import 'package:petal/widgets/search/filtered_catalog_results.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
@@ -98,8 +99,9 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
     return Uri(path: '/search', queryParameters: params.isEmpty ? null : params);
   }
 
-  Widget _filtersButton() => IconButton(variance: ButtonVariance.text,
-    icon: Icon(LucideIcons.slidersHorizontal, semanticLabel: 'Search filters',
+  Widget _filtersButton() => ios.CupertinoButton(
+    padding: const EdgeInsets.all(8),
+    child: Icon(ios.CupertinoIcons.slider_horizontal_3, semanticLabel: 'Search filters',
         color: _filtered ? Theme.of(context).colorScheme.primary : null),
     onPressed: () async {
       final next = await editCatalogFilters(context, widget.filters, _region);
@@ -194,7 +196,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
     final heading = Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
       Flexible(child: Text(title, style: TextStyle(fontSize: 20,
         color: colors.foreground, fontWeight: FontWeight.w700))),
-      if (count != null) SecondaryBadge(child: Text('$count')),
+      if (count != null) PetalCountBadge(child: Text('$count')),
       if (more != null) Icon(LucideIcons.chevronRight, size: 16,
         color: colors.mutedForeground),
     ]);

@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/retained_player.dart';
 import 'package:petal/pages/player/player_theme.dart';
 import 'package:petal/api/playback_volume_store.dart';
@@ -389,12 +390,11 @@ class StreamPlayerState extends State<StreamPlayer> {
   }
 
   Widget buildToast(BuildContext context, ToastOverlay overlay) {
-    return SurfaceCard(
+    return PetalCard(
       child: Basic(
         title: const Text('Stream failed to load'),
         subtitle: Text(selectedStream?.title ?? _item.stream?.title ?? 'Video'),
-        trailing: PrimaryButton(
-          size: ButtonSize.small,
+        trailing: PetalButton.primary(
           onPressed: () {
             overlay.close();
           },
@@ -860,7 +860,7 @@ class StreamPlayerState extends State<StreamPlayer> {
                     child: AbsorbPointer(
                       child: ColoredBox(
                         color: Color(0x80101018),
-                        child: Center(child: CircularProgressIndicator()),
+                        child: Center(child: PetalActivityIndicator()),
                       ),
                     ),
                   ),

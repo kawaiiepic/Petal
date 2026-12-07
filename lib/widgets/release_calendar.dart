@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart' as ios;
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/upcoming_releases.dart';
 import 'package:petal/models/upcoming_item.dart';
 import 'package:petal/widgets/home/release_tile.dart';
@@ -47,7 +49,7 @@ class _ReleaseCalendarState extends State<ReleaseCalendar> {
       return HomeSection(
         title: 'Release calendar',
         editorial: true,
-        trailing: Button.ghost(
+        trailing: PetalButton.ghost(
           onPressed: _selected == today ? null : _goToToday,
           child: const Text('Today'),
         ),
@@ -95,7 +97,7 @@ class _ReleaseCalendarState extends State<ReleaseCalendar> {
         children: [
           Row(
             children: [
-              IconButton.ghost(
+              PetalIconButton(
                 icon: const Icon(
                   LucideIcons.chevronLeft,
                   semanticLabel: 'Previous month',
@@ -112,7 +114,7 @@ class _ReleaseCalendarState extends State<ReleaseCalendar> {
                   ),
                 ),
               ),
-              IconButton.ghost(
+              PetalIconButton(
                 icon: const Icon(
                   LucideIcons.chevronRight,
                   semanticLabel: 'Next month',
@@ -177,17 +179,13 @@ class _ReleaseCalendarState extends State<ReleaseCalendar> {
     final count = byDay[day]?.length ?? 0;
     final selected = day == _selected;
     final colors = Theme.of(context).colorScheme;
-    final style = selected
-        ? ButtonVariance.primary
-        : day == today
-        ? ButtonVariance.outline
-        : ButtonVariance.ghost;
     return Semantics(
       label:
           '${_months[day.month - 1]} $number, $count ${count == 1 ? 'release' : 'releases'}',
       selected: selected,
-      child: Button(
-        style: style.withPadding(padding: EdgeInsets.zero),
+      child: ios.CupertinoButton(
+        padding: EdgeInsets.zero,
+        color: selected ? colors.primary : day == today ? colors.muted : null,
         onPressed: () => setState(() => _selected = day),
         child: SizedBox(
           height: 38,
@@ -200,6 +198,7 @@ class _ReleaseCalendarState extends State<ReleaseCalendar> {
                   '$number',
                   style: TextStyle(
                     fontSize: 12,
+                    color: selected ? colors.primaryForeground : colors.foreground,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
@@ -242,7 +241,7 @@ class _ReleaseCalendarState extends State<ReleaseCalendar> {
                 ),
               ),
             ),
-            SecondaryBadge(
+            PetalCountBadge(
               child: Text(
                 '${items.length} ${items.length == 1 ? 'release' : 'releases'}',
               ),

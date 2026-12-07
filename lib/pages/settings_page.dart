@@ -76,7 +76,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _deviceAlerts(String profile) => FutureBuilder<bool>(
     key: ValueKey('device-alerts:$profile'), future: DeviceReleaseAlerts.enabled(profile),
-    builder: (context, snapshot) => Card(child: Basic(
+    builder: (context, snapshot) => PetalCard(child: Basic(
       title: const Text('Device release notifications'),
       subtitle: const Text('Notify me at 9 AM on scheduled release days, even when Petal is closed.'),
       trailing: PetalSwitch(value: snapshot.data ?? false,
@@ -454,7 +454,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   List<Widget> _settingsFor(SettingsCategory category) => switch (category) {
     SettingsCategory.appearance => [
-            Card(
+            PetalCard(
               child: ValueListenableBuilder<ThemeMode>(
                 valueListenable: AppTheme.mode,
                 builder: (context, mode, _) => Basic(
@@ -462,41 +462,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   leadingAlignment: Alignment.center,
                   title: const Text("Theme"),
                   subtitle: const Text("Choose light, dark, or system"),
-                  trailing: Select<ThemeMode>(
-                    itemBuilder: (context, item) {
-                      return Text(item.name.toUpperCase());
-                    },
-                    popupConstraints: const BoxConstraints(
-                      maxHeight: 300,
-                      maxWidth: 200,
-                    ),
-                    onChanged: (value) {
-                      setState(() {
-                        if (value == null) return;
-                        AppTheme.set(value);
-                      });
-                    },
-                    value: mode,
-                    placeholder: const Text('Change theme'),
-                    popup: const SelectPopup(
-                      items: SelectItemList(
-                        children: [
-                          SelectItemButton(
-                            value: ThemeMode.system,
-                            child: Text('System'),
-                          ),
-                          SelectItemButton(
-                            value: ThemeMode.light,
-                            child: Text('Light'),
-                          ),
-                          SelectItemButton(
-                            value: ThemeMode.dark,
-                            child: Text('Dark'),
-                          ),
-                        ],
-                      ),
-                    ).call,
-                  ),
+                  trailing: PetalPicker<ThemeMode>(title: 'Theme', value: mode,
+                    options: const {ThemeMode.system: 'System', ThemeMode.light: 'Light', ThemeMode.dark: 'Dark'}, onChanged: AppTheme.set),
                 ),
               ),
             ),
@@ -510,7 +477,7 @@ class _SettingsPageState extends State<SettingsPage> {
       FutureBuilder<bool>(
         key: ValueKey('release-alerts:$profile'),
         future: ReleaseNotifications.enabled(profile),
-        builder: (context, snapshot) => Card(child: Basic(
+        builder: (context, snapshot) => PetalCard(child: Basic(
           title: const Text('New release notifications'),
           subtitle: const Text('Show an alert in Petal on release day for watchlist movies and new episodes of shows you watch or save.'),
           trailing: PetalSwitch(value: snapshot.data ?? false,
@@ -528,47 +495,14 @@ class _SettingsPageState extends State<SettingsPage> {
       DiscordLinkCard(key: ValueKey('discord-link:${BackendApi.authState.id}')),
     ],
     SettingsCategory.playback => [
-            Card(
+            PetalCard(
               child: Basic(
                 leading: const Icon(LucideIcons.play),
                 leadingAlignment: Alignment.center,
                 title: const Text("External Player"),
                 subtitle: const Text("Choose your preferred player"),
-                trailing: Select<String>(
-                  itemBuilder: (context, item) {
-                    return Text(item);
-                  },
-                  popupConstraints: const BoxConstraints(
-                    maxHeight: 300,
-                    maxWidth: 200,
-                  ),
-                  onChanged: (value) {
-                    setState(() {
-                      if (value == null) return;
-                      _setSelectedPlayer(value);
-                    });
-                  },
-                  value: selectedPlayer,
-                  placeholder: const Text('Select a player'),
-                  popup: const SelectPopup(
-                    items: SelectItemList(
-                      children: [
-                        SelectItemButton(
-                          value: 'Disabled',
-                          child: Text('Disabled'),
-                        ),
-                        SelectItemButton(
-                          value: 'Outplayer',
-                          child: Text('Outplayer'),
-                        ),
-                        SelectItemButton(
-                          value: 'MX Player',
-                          child: Text('MX Player'),
-                        ),
-                      ],
-                    ),
-                  ).call,
-                ),
+                trailing: PetalPicker<String>(title: 'External player', value: selectedPlayer,
+                    options: const {'Disabled':'Disabled', 'Outplayer':'Outplayer', 'MX Player':'MX Player'}, onChanged: _setSelectedPlayer),
               ),
             ),
       const PlaybackPreferencesCard(),
@@ -602,7 +536,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
     ],
     SettingsCategory.network => [
-            Card(
+            PetalCard(
               child: ValueListenableBuilder<bool>(
                 valueListenable: QueryProxy.enabled,
                 builder: (context, proxyOn, _) => Column(
@@ -624,17 +558,12 @@ class _SettingsPageState extends State<SettingsPage> {
                       const SizedBox(height: 8),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                        child: TextField(
+                        child: PetalTextField(
                           controller: _proxyUrlController,
                           placeholder: Text(QueryProxy.defaultUrl),
                           onSubmitted: QueryProxy.setUrl,
                           onEditingComplete: () =>
                               QueryProxy.setUrl(_proxyUrlController.text),
-                          features: const [
-                            InputFeature.clear(
-                              visibility: InputFeatureVisibility.textNotEmpty,
-                            ),
-                          ],
                         ),
                       ),
                     ],
@@ -648,9 +577,9 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     headers: [
-      AppBar(
+      PetalNavigationBar(
         title: Text(widget.category?.title ?? 'Settings & About'),
-        leading: [BackButton()],
+        leading: const BackButton(),
       ),
     ],
     child: SingleChildScrollView(

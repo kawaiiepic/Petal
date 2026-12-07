@@ -1,5 +1,5 @@
 import 'package:petal/api/petal_catalog.dart';
-import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
+import 'package:flutter/cupertino.dart';
 
 typedef CatalogFilters = ({int? genre, int? provider});
 const noCatalogFilters = (genre: null, provider: null);
@@ -8,11 +8,10 @@ Future<CatalogFilters?> editCatalogFilters(
   BuildContext context,
   CatalogFilters initial,
   String region,
-) => showGeneralDialog<CatalogFilters>(
+) => showCupertinoModalPopup<CatalogFilters>(
   context: context,
-  barrierDismissible: true,
-  barrierLabel: 'Dismiss filters',
-  pageBuilder: (_, _, _) => _FilterDialog(initial: initial, region: region),
+  semanticsDismissible: true,
+  builder: (_) => _FilterDialog(initial: initial, region: region),
 );
 
 class _FilterDialog extends StatefulWidget {
@@ -40,125 +39,98 @@ class _FilterDialogState extends State<_FilterDialog> {
     ];
   }
 
+  void _edit(bool genre) => setState(() {
+    _editingGenre = _editingGenre == genre ? null : genre;
+    _query = '';
+  });
+
+  void _select(bool genre, int? id) => setState(() {
+    if (genre) {
+      _genre = id;
+    } else {
+      _provider = id;
+    }
+    _editingGenre = null;
+  });
+
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Card(
-            child: FutureBuilder<List<Map<int, String>>>(
-              future: _options,
-              builder: (context, snapshot) {
-                final editing = _editingGenre,
-                    genres = snapshot.data?.first,
-                    providers = snapshot.data?.last;
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Search filters',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (snapshot.hasError)
-                      Button.ghost(
-                        onPressed: () => setState(() => _options = _load()),
-                        child: const Text('Retry filters'),
-                      )
-                    else if (!snapshot.hasData)
-                      const Center(child: CircularProgressIndicator())
-                    else ...[
-                      for (final genre in [true, false])
-                        Button.outline(
-                          onPressed: () => setState(() {
-                            _editingGenre = editing == genre ? null : genre;
-                            _query = '';
-                          }),
+  Widget build(BuildContext context) {
+    final editing = _editingGenre;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: CupertinoActionSheet(
+        title: const Text('Search filters'),
+        message: FutureBuilder<List<Map<int, String>>>(
+          future: _options,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return CupertinoButton(
+                onPressed: () => setState(() => _options = _load()),
+                child: const Text('Retry filters'),
+              );
+            }
+            if (!snapshot.hasData) return const CupertinoActivityIndicator();
+            final genres = snapshot.requireData.first;
+            final providers = snapshot.requireData.last;
+            final entries = (editing == true ? genres : providers).entries
+                .where((e) => e.value.toLowerCase().contains(_query))
+                .toList();
+            return Column(
+              children: [
+                CupertinoButton(
+                  onPressed: () => _edit(true),
+                  child: Text(genres[_genre] ?? 'All genres'),
+                ),
+                CupertinoButton(
+                  onPressed: () => _edit(false),
+                  child: Text(providers[_provider] ?? 'All providers'),
+                ),
+                if (editing != null) ...[
+                  CupertinoSearchTextField(
+                    key: ValueKey(editing),
+                    placeholder: editing ? 'Find genre' : 'Find provider',
+                    onChanged: (v) =>
+                        setState(() => _query = v.trim().toLowerCase()),
+                  ),
+                  SizedBox(
+                    height: 176,
+                    child: ListView.builder(
+                      primary: false,
+                      itemCount: entries.length + 1,
+                      itemBuilder: (context, i) {
+                        final entry = i == 0 ? null : entries[i - 1];
+                        return CupertinoButton(
+                          onPressed: () => _select(editing, entry?.key),
                           child: Text(
-                            genre
-                                ? (genres![_genre] ?? 'All genres')
-                                : (providers![_provider] ?? 'All providers'),
+                            entry?.value ??
+                                (editing ? 'Any genre' : 'Any provider'),
                           ),
-                        ),
-                      if (editing != null) ...[
-                        TextField(
-                          key: ValueKey(editing),
-                          hintText: editing ? 'Find genre' : 'Find provider',
-                          onChanged: (v) =>
-                              setState(() => _query = v.trim().toLowerCase()),
-                        ),
-                        Flexible(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxHeight: 220),
-                            child: ListView(
-                              shrinkWrap: true,
-                              children: [
-                                for (final entry
-                                    in (editing ? genres! : providers!).entries
-                                        .where(
-                                          (e) => e.value.toLowerCase().contains(
-                                            _query,
-                                          ),
-                                        ))
-                                  Button.ghost(
-                                    onPressed: () => setState(() {
-                                      if (editing) {
-                                        _genre = entry.key;
-                                      } else {
-                                        _provider = entry.key;
-                                      }
-                                      _editingGenre = null;
-                                    }),
-                                    child: Text(entry.value),
-                                  ),
-                                Button.ghost(
-                                  onPressed: () => setState(() {
-                                    if (editing) {
-                                      _genre = null;
-                                    } else {
-                                      _provider = null;
-                                    }
-                                    _editingGenre = null;
-                                  }),
-                                  child: Text(
-                                    editing ? 'Any genre' : 'Any provider',
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Button.ghost(
-                          onPressed: () =>
-                              Navigator.pop(context, noCatalogFilters),
-                          child: const Text('Clear'),
-                        ),
-                        Button.primary(
-                          onPressed: () => Navigator.pop(context, (
-                            genre: _genre,
-                            provider: _provider,
-                          )),
-                          child: const Text('Apply'),
-                        ),
-                      ],
+                        );
+                      },
                     ),
-                  ],
-                );
-              },
-            ),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+        actions: [
+          CupertinoActionSheetAction(
+            isDefaultAction: true,
+            onPressed: () =>
+                Navigator.pop(context, (genre: _genre, provider: _provider)),
+            child: const Text('Apply'),
           ),
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(context, noCatalogFilters),
+            child: const Text('Clear'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

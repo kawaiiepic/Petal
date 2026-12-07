@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/addons/addon_logo.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -47,15 +48,14 @@ class _AddonTileState extends State<AddonTile> {
   Widget _iconAction(IconData icon, String label, VoidCallback? onPressed) =>
       Tooltip(
         tooltip: (_) => Text(label, style: const TextStyle(fontSize: 11)),
-        child: IconButton(
-          variance: ButtonVariance.text,
+        child: PetalIconButton(
           onPressed: onPressed,
           icon: Icon(icon, size: 17, semanticLabel: label),
         ),
       );
 
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) => PetalCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -88,7 +88,7 @@ class _AddonTileState extends State<AddonTile> {
                   _saving ? null : () => _save(widget.onAction!),
                 )
               else
-                Button.ghost(
+                PetalButton.ghost(
                   onPressed: _saving ? null : () => _save(widget.onAction!),
                   child: Text(
                     widget.actionLabel!,
@@ -103,15 +103,20 @@ class _AddonTileState extends State<AddonTile> {
             runSpacing: 6,
             children: [
               for (final feature in widget.features)
-                Toggle(
-                  value: feature.enabled,
-                  style: ButtonStyle.primary(density: ButtonDensity.dense),
-                  onChanged: _saving
-                      ? null
-                      : (v) => _save(() => feature.change(v)),
-                  child: Text(
-                    feature.label,
-                    style: const TextStyle(fontSize: 11),
+                Semantics(
+                  toggled: feature.enabled,
+                  child: PetalButton.secondary(
+                    leading: Icon(
+                      feature.enabled ? LucideIcons.check : LucideIcons.minus,
+                      size: 12,
+                    ),
+                    onPressed: _saving
+                        ? null
+                        : () => _save(() => feature.change(!feature.enabled)),
+                    child: Text(
+                      feature.label,
+                      style: const TextStyle(fontSize: 11),
+                    ),
                   ),
                 ),
             ],

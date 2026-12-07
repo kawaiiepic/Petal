@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'dart:async';
 
 import 'package:media_kit/media_kit.dart';
@@ -214,8 +215,7 @@ class _NextUpCardState extends State<NextUpCard> {
                         child: Semantics(
                           label: 'Cancel autoplay',
                           button: true,
-                          child: IconButton(
-                            variance: ButtonVariance.ghost,
+                          child: PetalIconButton(
                             onPressed: _dismiss,
                             icon: const Icon(
                               LucideIcons.x,

@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/upcoming_item.dart';
@@ -13,7 +14,7 @@ class ReleaseTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final movie = item.type == MediaType.movie;
     final colors = Theme.of(context).colorScheme;
-    return Button.secondary(
+    return PetalButton.secondary(
       onPressed: () => context.push(
         movie
             ? '/movie?tmdb=${item.tmdbId}'

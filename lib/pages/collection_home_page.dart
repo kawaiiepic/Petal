@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'dart:math' as math;
 import 'package:go_router/go_router.dart';
@@ -201,7 +202,7 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
                           ),
                         ),
                       ),
-                      if (count != null) SecondaryBadge(child: Text('$count')),
+                      if (count != null) PetalCountBadge(child: Text('$count')),
                       Icon(LucideIcons.chevronRight, size: 16,
                         color: Theme.of(context).colorScheme.mutedForeground),
                     ],

@@ -1,3 +1,4 @@
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:petal/pages/player/overlay/seek_buffer_track.dart';
 
 import 'dart:async';
@@ -11,8 +12,12 @@ class SeekSlider extends StatefulWidget {
   final Player player;
   final bool visible;
   final ValueNotifier<List<Duration>>? commentMarkers;
-  const SeekSlider({super.key, required this.player, required this.visible,
-    this.commentMarkers});
+  const SeekSlider({
+    super.key,
+    required this.player,
+    required this.visible,
+    this.commentMarkers,
+  });
 
   @override
   State<SeekSlider> createState() => _SeekSliderState();
@@ -204,8 +209,7 @@ class _SeekSliderState extends State<SeekSlider>
       children: [
         Listener(
           onPointerUp: (_) {
-            // shadcn suppresses onChangeEnd when its controlled value already
-            // equals the final drag value. Commit after gesture dispatch anyway.
+            // Commit the last pointer update after gesture dispatch.
             scheduleMicrotask(() {
               if (mounted && _isDragging) _finishDrag(_dragValue ?? live);
             });
@@ -215,51 +219,73 @@ class _SeekSliderState extends State<SeekSlider>
             alignment: Alignment.center,
             children: [
               Positioned.fill(child: SeekBufferTrack(fraction: buffered)),
-              ComponentTheme(
-                data: const SliderTheme(
-                  trackColor: Colors.transparent,
-                  disabledTrackColor: Colors.transparent,
-                ),
-                child: Slider(
-                  enabled: ready,
-                  value: SliderValue.single(
-                    _isDragging ? (_dragValue ?? live) : live,
-                  ),
-                  hintValue: SliderValue.single(buffered),
-                  valueIndicatorBuilder: (context, value) =>
-                      SliderValueIndicator(
-                        value: value,
-                        formatter: (value) =>
-                            MediaFormatting.fmt(duration * value),
-                      ),
-                  onChangeStart: (value) {
-                    setState(() {
-                      _isDragging = true;
-                      _dragValue = value.value;
-                    });
-                    _updateTicker();
-                  },
-                  onChanged: (value) {
-                    setState(() {
-                      _isDragging = true;
-                      _dragValue = value.value;
-                    });
-                    _updateTicker();
-                  },
-                  onChangeEnd: (value) => _finishDrag(value.value),
-                ),
+              LayoutBuilder(
+                builder: (context, bounds) {
+                  const thumbRadius = 10.0;
+                  return GestureDetector(
+                    onTapUp: !ready
+                        ? null
+                        : (tap) {
+                            final width = bounds.maxWidth - 2 * thumbRadius;
+                            if (width <= 0) return;
+                            final x =
+                                ((tap.localPosition.dx - thumbRadius) / width)
+                                    .clamp(0.0, 1.0);
+                            _isDragging = true;
+                            _finishDrag(
+                              Directionality.of(context) == TextDirection.rtl
+                                  ? 1 - x
+                                  : x,
+                            );
+                          },
+                    child: glass.GlassSlider(
+                      value: _dragValue ?? live,
+                      thumbRadius: thumbRadius,
+                      label: 'Playback position',
+                      useOwnLayer: true,
+                      inactiveColor: Colors.transparent,
+                      onChangeStart: !ready
+                          ? null
+                          : (value) {
+                              setState(() {
+                                _isDragging = true;
+                                _dragValue = value;
+                              });
+                              _updateTicker();
+                            },
+                      onChanged: !ready
+                          ? null
+                          : (value) {
+                              if (!_isDragging) {
+                                // Accessibility adjustments arrive without a drag gesture.
+                                _isDragging = true;
+                                _finishDrag(value);
+                                return;
+                              }
+                              setState(() => _dragValue = value);
+                            },
+                      onChangeEnd: !ready
+                          ? null
+                          : (value) => _finishDrag(_dragValue ?? value),
+                    ),
+                  );
+                },
               ),
               if (ready && widget.commentMarkers != null)
-                Positioned.fill(child: IgnorePointer(
-                  child: ValueListenableBuilder<List<Duration>>(
-                    valueListenable: widget.commentMarkers!,
-                    builder: (context, markers, _) => _CommentMarkers(
-                      duration: duration, markers: markers),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ValueListenableBuilder<List<Duration>>(
+                      valueListenable: widget.commentMarkers!,
+                      builder: (context, markers, _) =>
+                          _CommentMarkers(duration: duration, markers: markers),
+                    ),
                   ),
-                )),
+                ),
             ],
           ),
         ),
+        if (_isDragging && _dragValue != null)
+          Text(MediaFormatting.fmt(duration * _dragValue!)),
         if (_seekFailed)
           const Text(
             'Could not seek. Try again.',
@@ -270,7 +296,6 @@ class _SeekSliderState extends State<SeekSlider>
   }
 }
 
-
 /// Small dots on the seek track. They never intercept scrubbing gestures.
 class _CommentMarkers extends StatelessWidget {
   final Duration duration;
@@ -280,34 +305,52 @@ class _CommentMarkers extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (markers.isEmpty || duration <= Duration.zero) return const SizedBox.shrink();
+    if (markers.isEmpty || duration <= Duration.zero)
+      return const SizedBox.shrink();
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: theme.density.baseGap * theme.scaling * .5),
-      child: LayoutBuilder(builder: (context, constraints) {
-        final markerWidth = 3.0 * theme.scaling;
-        final markerHeight = 8.0 * theme.scaling;
-        final width = constraints.maxWidth;
-        if (width <= markerWidth) return const SizedBox.shrink();
-        final positions = <int>{};
-        for (final marker in markers) {
-          if (marker < Duration.zero || marker > duration) continue;
-          final x = marker.inMicroseconds / duration.inMicroseconds * (width - markerWidth);
-          positions.add((x / markerWidth).round());
-        }
-        return Stack(children: [
-          for (final position in positions)
-            Positioned(
-              left: (position * markerWidth).clamp(0.0, width - markerWidth).toDouble(),
-              top: (constraints.maxHeight - markerHeight) / 2,
-              child: Container(width: markerWidth, height: markerHeight,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFB86B),
-                  border: Border.all(color: Colors.black.withValues(alpha: .6), width: .5),
-                  borderRadius: BorderRadius.circular(.5),
-                )),
-            ),
-        ]);
-      }),
+      padding: EdgeInsets.symmetric(
+        horizontal: theme.density.baseGap * theme.scaling * .5,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final markerWidth = 3.0 * theme.scaling;
+          final markerHeight = 8.0 * theme.scaling;
+          final width = constraints.maxWidth;
+          if (width <= markerWidth) return const SizedBox.shrink();
+          final positions = <int>{};
+          for (final marker in markers) {
+            if (marker < Duration.zero || marker > duration) continue;
+            final x =
+                marker.inMicroseconds /
+                duration.inMicroseconds *
+                (width - markerWidth);
+            positions.add((x / markerWidth).round());
+          }
+          return Stack(
+            children: [
+              for (final position in positions)
+                Positioned(
+                  left: (position * markerWidth)
+                      .clamp(0.0, width - markerWidth)
+                      .toDouble(),
+                  top: (constraints.maxHeight - markerHeight) / 2,
+                  child: Container(
+                    width: markerWidth,
+                    height: markerHeight,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFB86B),
+                      border: Border.all(
+                        color: Colors.black.withValues(alpha: .6),
+                        width: .5,
+                      ),
+                      borderRadius: BorderRadius.circular(.5),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

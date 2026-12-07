@@ -149,9 +149,9 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
     final genre = _choosingGenre;
     return Scaffold(
       headers: [
-        AppBar(
+        PetalNavigationBar(
           title: const Text('Browse movies and TV'),
-          leading: [BackButton()],
+          leading: const BackButton(),
         ),
       ],
       child: ListView(

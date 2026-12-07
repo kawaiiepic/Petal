@@ -83,6 +83,11 @@ void main() {
     await tester.tap(find.text('Playback'));
     await draw();
     expect(router.state.uri.path, '/settings/playback');
+    await tester.tap(find.text('Disabled').first);
+    await draw();
+    await tester.tap(find.text('Outplayer').last);
+    await draw();
+    expect((await SharedPreferences.getInstance()).getString('external_player'), 'Outplayer');
     expect(search.hitTestable(), findsOneWidget);
     router.pop();
     await draw();

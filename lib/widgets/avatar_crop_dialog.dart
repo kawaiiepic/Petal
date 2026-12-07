@@ -1,8 +1,9 @@
+import 'package:flutter/cupertino.dart' as ios;
+
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crop_your_image/crop_your_image.dart';
-import 'package:go_router/go_router.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -22,7 +23,7 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return ios.CupertinoAlertDialog(
       title: const Text('Crop Profile Picture'),
       content: SizedBox(
         width: 500,
@@ -37,7 +38,7 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
               case CropSuccess(:final croppedImage):
                 BackendApi.uploadProfile(croppedImage);
                 BackendApi.fetchSelectedProfile();
-                context.pop();
+                Navigator.pop(context);
 
               // do something with cropped image data
               case CropFailure():
@@ -47,14 +48,15 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        ios.CupertinoDialogAction(
           onPressed: () {
             Navigator.pop(context);
           },
           child: const Text('Cancel'),
         ),
 
-        Button.primary(
+        ios.CupertinoDialogAction(
+          isDefaultAction: true,
           onPressed: () {
             controller.crop();
           },

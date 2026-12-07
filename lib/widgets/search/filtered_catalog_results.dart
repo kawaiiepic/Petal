@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/petal_catalog.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/widgets/catalog/catalog_item_widget.dart';
@@ -106,10 +107,10 @@ class _FilteredCatalogResultsState extends State<FilteredCatalogResults> {
     future: _result,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done)
-        return const Center(child: CircularProgressIndicator());
+        return const Center(child: PetalActivityIndicator());
       if (snapshot.hasError)
         return Center(
-          child: Button.ghost(
+          child: PetalButton.ghost(
             onPressed: () => _go(_page),
             child: const Text('Retry filtered titles'),
           ),
@@ -136,12 +137,12 @@ class _FilteredCatalogResultsState extends State<FilteredCatalogResults> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (_page > 1)
-                  Button.ghost(
+                  PetalButton.ghost(
                     onPressed: () => _go(_page - 1),
                     child: const Text('Previous'),
                   ),
                 if (result.more)
-                  Button.ghost(
+                  PetalButton.ghost(
                     onPressed: () => _go(_page + 1),
                     child: const Text('Next'),
                   ),

@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/builtin_addons.dart';
 import 'package:petal/pages/player/overlay/player_glass_panel.dart';
 import 'package:petal/api/playback_preferences.dart';
@@ -53,7 +54,7 @@ class SubtitleAudioMenuButton extends StatelessWidget {
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
               return const Center(child: Padding(padding: EdgeInsets.all(24),
-                child: CircularProgressIndicator()));
+                child: PetalActivityIndicator()));
             }
             return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

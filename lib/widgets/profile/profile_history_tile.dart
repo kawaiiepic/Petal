@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/widgets/media/title_metadata_builder.dart';
 import 'package:petal/models/media_type.dart';
@@ -21,7 +22,7 @@ class ProfileHistoryTile extends StatelessWidget {
                   ? (snapshot.data as dynamic).name as String?
                   : (snapshot.data as dynamic).title as String?)
             : null;
-        return Button.ghost(
+        return PetalButton.ghost(
           alignment: Alignment.centerLeft,
           onPressed: () => context.push(
             isShow

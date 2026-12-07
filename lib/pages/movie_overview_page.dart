@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/home/featured_title.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
@@ -185,19 +186,12 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                             ),
                           ],
                           child: Skeleton.keep(
-                            child: Button(
+                            child: PetalButton.primary(
                               onPressed: () => movie != null
                                   ? router.push(
                                       '/player?media=${movie.id}&p=$_resumeProgress',
                                     )
                                   : null,
-                              style: const ButtonStyle.primary()
-                                  .withBorderRadius(
-                                    borderRadius: BorderRadius.circular(16),
-                                    hoverBorderRadius: BorderRadius.circular(
-                                      16,
-                                    ),
-                                  ),
                               child: Row(
                                 spacing: 8,
                                 children: [

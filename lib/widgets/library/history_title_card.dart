@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:petal/api/collection_metadata.dart';
 import 'package:petal/models/library/collection_history_entry.dart';
 import 'package:petal/models/watch_history/watch_history_item.dart';
@@ -43,9 +44,8 @@ class _HistoryTitleCardState extends State<HistoryTitleCard> {
         );
         return CollectionCard(
           entry: entry,
-          onManageHistory: () => showOverlay(
-            context,
-            DialogConfiguration(),
+          onManageHistory: () => ios.showCupertinoDialog<void>(
+          context: context, barrierDismissible: true,
             builder: (_) => HistoryTitleDialog(
               tmdbId: item.tmdbId,
               type: item.mediaType,
