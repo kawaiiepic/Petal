@@ -1,5 +1,5 @@
 import 'package:petal/widgets/home/featured_position.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:petal/widgets/home/featured_title.dart';
 import 'package:flutter/services.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/models/catalog_item.dart';
@@ -184,22 +184,6 @@ class _IosFeaturedHeroState extends State<IosFeaturedHero> {
       ...item.genres.take(2),
       if (item.genres.isEmpty && item.year > 0) '${item.year}',
     ].join(' · ');
-    final title = Text(
-      item.name,
-      textAlign: TextAlign.center,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 38,
-        fontWeight: FontWeight.w900,
-        height: 1.02,
-        letterSpacing: -1,
-      ),
-    );
-    final hasLogo =
-        item.logo.isNotEmpty &&
-        Uri.tryParse(item.logo)?.path.toLowerCase().endsWith('.svg') == false;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -228,26 +212,11 @@ class _IosFeaturedHeroState extends State<IosFeaturedHero> {
           right: 22,
           child: Column(
             children: [
-              if (hasLogo)
-                Semantics(
-                  image: true,
-                  label: item.name,
-                  excludeSemantics: true,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxHeight: 92,
-                      maxWidth: 320,
-                    ),
-                    child: CachedNetworkImage(
-                      imageUrl: Api.proxyImage(item.logo),
-                      fit: BoxFit.contain,
-                      placeholder: (_, _) => title,
-                      errorWidget: (_, _, _) => title,
-                    ),
-                  ),
-                )
-              else
-                title,
+              FeaturedTitle(
+                title: item.name, logo: item.logo, centered: true,
+                style: const TextStyle(color: Colors.white, fontSize: 38,
+                    fontWeight: FontWeight.w900, height: 1.02, letterSpacing: -1),
+              ),
               const SizedBox(height: 12),
               Text(
                 metadata,

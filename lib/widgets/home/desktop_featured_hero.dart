@@ -1,3 +1,4 @@
+import 'package:petal/widgets/home/featured_title.dart';
 import 'package:petal/widgets/home/featured_position.dart';
 import 'dart:math' as math;
 
@@ -134,10 +135,8 @@ class _DesktopFeaturedHeroState extends State<DesktopFeaturedHero> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Text(
-                      item.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    FeaturedTitle(
+                      title: item.name, logo: item.logo,
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: (width * .061).clamp(38.0, 76.0),
