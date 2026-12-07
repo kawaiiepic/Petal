@@ -1,5 +1,5 @@
-import 'package:petal/widgets/catalog/new_releases_shelf.dart';
-import 'package:petal/widgets/search/provider_categories.dart';
+import 'package:petal/api/petal_catalog.dart';
+import 'package:petal/widgets/catalog/petal_catalog_shelf.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/widgets/media/media_card.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +9,8 @@ import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class PetalCatalogPage extends StatefulWidget {
-  const PetalCatalogPage({super.key, this.providerId, this.providerName});
+  const PetalCatalogPage({super.key, this.providerId, this.providerName, this.initialType = 'movie'});
+  final String initialType;
   final int? providerId;
   final String? providerName;
 
@@ -18,7 +19,7 @@ class PetalCatalogPage extends StatefulWidget {
 }
 
 class _PetalCatalogPageState extends State<PetalCatalogPage> {
-  String _type = 'movie';
+  late String _type = widget.initialType == 'tv' ? 'tv' : 'movie';
   String? _region;
   int _page = 1;
   MapEntry<int, String>? _genre;
@@ -88,8 +89,7 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
       headers: [AppBar(title: const Text('Petal Catalog'), leading: [BackButton()])],
       child: ListView(padding: const EdgeInsets.all(16), children: [
         if (_provider == null && _genre == null && genre == null && _page == 1) ...[
-          const NewReleasesShelf(),
-          const ProviderCategories(),
+          for (final feed in CatalogFeed.values) PetalCatalogShelf(feed: feed),
           const SizedBox(height: 16),
         ],
         Wrap(spacing: 8, runSpacing: 8, children: [

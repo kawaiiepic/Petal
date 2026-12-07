@@ -1,142 +1,105 @@
-import 'dart:convert';
-
-import 'package:petal/api/backend/backend_api.dart';
-import 'package:petal/models/addon.dart';
-import 'package:petal/widgets/addons/addon_header.dart';
+import 'package:petal/widgets/addons/addon_logo.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
-class AddonTile extends StatefulWidget {
-  final Addon addon;
-  final VoidCallback onRemove;
+typedef AddonFeature = ({
+  String label,
+  bool enabled,
+  Future<void> Function(bool) change,
+});
 
-  const AddonTile({super.key, required this.addon, required this.onRemove});
+class AddonTile extends StatefulWidget {
+  const AddonTile({
+    super.key,
+    required this.name,
+    this.logo,
+    this.features = const [],
+    this.actionLabel,
+    this.onAction,
+    this.onBrowse,
+  });
+  final String name;
+  final String? logo, actionLabel;
+  final List<AddonFeature> features;
+  final Future<void> Function()? onAction;
+  final VoidCallback? onBrowse;
 
   @override
   State<AddonTile> createState() => _AddonTileState();
 }
 
 class _AddonTileState extends State<AddonTile> {
-  String name = '';
-  String desc = '';
-  String? logo;
-  bool _open = false;
-  bool _saving = false;
-  String? _saveError;
+  bool _expanded = false, _saving = false;
+  String? _error;
 
-  @override
-  void initState() {
-    super.initState();
-    initManifest();
-  }
-
-  Future<void> initManifest() async {
+  Future<void> _save(Future<void> Function() change) async {
+    if (_saving) return;
     setState(() {
-      name = widget.addon.manifest?['name']?.toString() ?? '';
-      desc = widget.addon.manifest?['description']?.toString() ?? '';
-      logo = widget.addon.manifest?['logo']?.toString();
+      _saving = true;
+      _error = null;
     });
+    try {
+      await change();
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not save. Try again.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
+  Widget build(BuildContext context) => Card(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            GestureDetector(
-              onTap: () => setState(() => _open = !_open),
-              child: AddonHeader(
-                name: name,
-                desc: desc,
-                logo: logo,
-                actions: [
-                  IconButton(
-                    variance: ButtonVariance.text,
-                    density: ButtonDensity.iconDense,
-                    onPressed: () => setState(() => _open = !_open),
-                    icon: Icon(
-                      _open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                    ),
-                  ),
-                  widget.addon.forced == 1
-                      ? IconButton(
-                          variance: ButtonVariance.text,
-                          density: ButtonDensity.iconDense,
-                          onPressed: null,
-                          icon: const Icon(LucideIcons.lock),
-                        )
-                      : IconButton(
-                          variance: ButtonVariance.text,
-                          density: ButtonDensity.iconDense,
-                          onPressed: widget.onRemove,
-                          icon: const Icon(LucideIcons.circleX),
-                        ),
-                ],
+            if (widget.logo?.isNotEmpty == true)
+              AddonLogo(logo: widget.logo)
+            else
+              const Icon(LucideIcons.puzzle),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                widget.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: widget.addon.resources.map((resource) {
-                return Toggle(
-                  value: widget.addon.enabledResources.contains(resource.name),
-                  child: Text(
-                    resource.name[0].toUpperCase() + resource.name.substring(1),
-                  ),
-                  style: ButtonStyle.primary(density: ButtonDensity.dense),
-                  onChanged: _saving ? null : (selected) async {
-                    setState(() { _saving = true; _saveError = null; });
-                    try {
-                      final addon = widget.addon;
-                      if (selected) {
-                        await BackendApi.addAddonResource(addon.id, resource.name);
-                        addon.enabledResources.add(resource.name);
-                      } else {
-                        await BackendApi.delAddonResource(addon.id, resource.name);
-                        addon.enabledResources.remove(resource.name);
-                      }
-                    } catch (_) {
-                      if (mounted) setState(() => _saveError = 'Could not save addon settings. Try again.');
-                    } finally {
-                      if (mounted) setState(() => _saving = false);
-                    }
-                  },
-                );
-              }).toList(),
-            ),
-            if (_saveError != null) Text(_saveError!),
-            if (_open)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
-                children: [
-                  Text(
-                    widget.addon.manifestUrl,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      decoration: TextDecoration.underline,
-                      decorationStyle: TextDecorationStyle.dotted,
-                    ),
-                  ),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 240),
-                    child: SingleChildScrollView(
-                      child: SelectableText(
-                        const JsonEncoder.withIndent(' ')
-                            .convert(widget.addon.manifest),
-                        textScaler: const TextScaler.linear(1),
-                      ),
-                    ),
-                  ),
-                ],
+            if (widget.onBrowse != null)
+              Button.ghost(
+                onPressed: widget.onBrowse,
+                child: const Text('Browse'),
+              ),
+            if (widget.features.isNotEmpty)
+              Button.ghost(
+                onPressed: () => setState(() => _expanded = !_expanded),
+                child: const Text('Features'),
+              ),
+            if (widget.onAction != null)
+              Button.ghost(
+                onPressed: _saving ? null : () => _save(widget.onAction!),
+                child: Text(widget.actionLabel!),
               ),
           ],
         ),
-      ),
-    );
-  }
+        if (_expanded)
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final feature in widget.features)
+                Toggle(
+                  value: feature.enabled,
+                  style: ButtonStyle.primary(density: ButtonDensity.dense),
+                  onChanged: _saving
+                      ? null
+                      : (v) => _save(() => feature.change(v)),
+                  child: Text(feature.label),
+                ),
+            ],
+          ),
+        if (_error != null) Text(_error!),
+      ],
+    ),
+  );
 }

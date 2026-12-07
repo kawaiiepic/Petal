@@ -1,11 +1,12 @@
 import 'dart:convert';
+import 'package:petal/api/petal_catalog.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class HomeLayout extends ChangeNotifier {
   static final instance = HomeLayout();
-  static const labels = <String, String>{
+  static final labels = <String, String>{
     'surprise': 'Surprise me',
     'stats': 'Statistics',
     'upcoming': 'Upcoming',
@@ -17,8 +18,7 @@ class HomeLayout extends ChangeNotifier {
     'stalled': 'Stalled',
     'rewatched': 'Most rewatched',
     'because': 'Because you watched',
-    'catalogNew': 'New releases',
-    'catalogPlatforms': 'Streaming platforms',
+    for (final feed in CatalogFeed.values) feed.id: feed.label,
     'catalogs': 'Addon catalogs',
     'downloads': 'Downloads',
     'friends': 'Friends',
@@ -40,17 +40,18 @@ class HomeLayout extends ChangeNotifier {
         );
         if (raw != null && revision == _revision) {
           final map = jsonDecode(raw) as Map<String, dynamic>;
-          order = [
-            ...(map['order'] as List)
-                .whereType<String>()
-                .where(labels.containsKey)
-                .toSet(),
-            ...labels.keys.where((id) => !(map['order'] as List).contains(id)),
-          ];
-          hidden = (map['hidden'] as List)
-              .whereType<String>()
-              .where(labels.containsKey)
-              .toSet();
+          Iterable<String> migrate(List values) sync* {
+            for (final id in values.whereType<String>()) {
+              if (id == 'catalogNew') {
+                yield CatalogFeed.newTv.id;
+                yield CatalogFeed.newMovies.id;
+              } else if (labels.containsKey(id)) {
+                yield id;
+              }
+            }
+          }
+          order = {...migrate(map['order'] as List), ...labels.keys}.toList();
+          hidden = migrate(map['hidden'] as List).toSet();
         }
       } catch (_) {}
       _loaded = true;

@@ -139,6 +139,7 @@ class AppRouter {
             pageBuilder: (context, state) => _navigationPage(state, PetalCatalogPage(
               providerId: int.tryParse(state.uri.queryParameters['provider'] ?? ''),
               providerName: state.uri.queryParameters['name'],
+              initialType: state.uri.queryParameters['type'] ?? 'movie',
             )),
           ),
           GoRoute(

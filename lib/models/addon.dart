@@ -52,6 +52,9 @@ class Addon {
     }
   }
 
+  bool get isCinemeta => manifest?['id'] == 'com.linvo.cinemeta' ||
+      Uri.tryParse(manifestUrl)?.host == 'v3-cinemeta.strem.io';
+
   List<AddonResource> get resources {
     final raw = manifest?['resources'];
     if (raw is! List) return [];
