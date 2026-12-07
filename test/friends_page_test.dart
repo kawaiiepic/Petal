@@ -1,0 +1,68 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:petal/api/backend/backend_api.dart';
+import 'package:petal/models/profile.dart';
+import 'package:petal/pages/friends_page.dart';
+
+import 'support/recording_adapter.dart';
+
+void main() {
+  testWidgets(
+    'invite a followed friend and open an incoming party without entering a code',
+    (tester) async {
+      BackendApi.authState.setProfile(
+        Profile(id: 'me', userId: 'u', name: 'Me', createdAt: ''),
+      );
+      bool invited = false, dismissed = false;
+      BackendApi.dio = Dio()
+        ..httpClientAdapter = (RecordingAdapter()
+          ..respond = (request) {
+            final path = request.uri.path;
+            if (request.method == 'PUT' &&
+                path == '/watch-parties/friends/me/invite/AAAAAAAAAAAA/f') {
+              invited = true;
+              return jsonBody({});
+            }
+            if (request.method == 'DELETE' &&
+                path == '/watch-parties/friends/me/inbox/BBBBBBBBBBBB') {
+              dismissed = true;
+              return jsonBody({});
+            }
+            if (path == '/watch-parties/BBBBBBBBBBBB')
+              return jsonBody({'media': 42, 'season': null, 'episode': null});
+            expect(path, '/watch-parties/friends/me/list');
+            return jsonBody({
+              'friends': [
+                {'id': 'f', 'name': 'Alex', 'invited': invited ? 1 : 0},
+              ],
+              'invitations': [
+                if (!dismissed) {'code': 'BBBBBBBBBBBB', 'name': 'Sam'},
+              ],
+              'hosting': 'AAAAAAAAAAAA',
+            });
+          });
+      final router = GoRouter(
+        routes: [
+          GoRoute(path: '/', builder: (_, _) => const FriendsPage()),
+          GoRoute(
+            path: '/player',
+            builder: (_, state) => Text(state.uri.toString()),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(CupertinoApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Invite'));
+      await tester.pumpAndSettle();
+      expect(find.text('Invited'), findsOneWidget);
+      await tester.tap(find.text('Join'));
+      await tester.pumpAndSettle();
+      expect(find.text('/player?party=BBBBBBBBBBBB&media=42'), findsOneWidget);
+      expect(dismissed, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+}

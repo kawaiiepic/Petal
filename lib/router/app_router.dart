@@ -1,3 +1,4 @@
+import 'package:petal/pages/friends_page.dart';
 import 'package:petal/navigation/navbar_slide.dart';
 import 'package:petal/navigation/navigation_background.dart';
 import 'package:flutter/cupertino.dart' show CupertinoPage;
@@ -165,6 +166,10 @@ class AppRouter {
             path: '/settings/admin/profiles',
             pageBuilder: (context, state) => _navigationPage(state,
               AdminProfileActivityPage(userId: state.uri.queryParameters['user'] ?? '')),
+          ),
+          GoRoute(
+            path: '/friends',
+            pageBuilder: (_,state) => _navigationPage(state,const FriendsPage()),
           ),
           GoRoute(
             path: '/person/:id',

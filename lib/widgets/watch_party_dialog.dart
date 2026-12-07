@@ -1,3 +1,4 @@
+import 'package:petal/pages/friends_page.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -30,7 +31,7 @@ Future<void> showPartyControls(BuildContext context, WatchParty party) async {
   }
   final code = party.code;
   if (!context.mounted || code == null) return;
-  await showCupertinoModalPopup<void>(
+  final inviteFriends = await showCupertinoModalPopup<bool>(
     context: context,
     builder: (sheet) => CupertinoActionSheet(
       title: Text(
@@ -38,6 +39,11 @@ Future<void> showPartyControls(BuildContext context, WatchParty party) async {
       ),
       message: Text('Invite code: $code'),
       actions: [
+        if (party.hosting)
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(sheet, true),
+            child: const Text('Invite friends'),
+          ),
         CupertinoActionSheetAction(
           onPressed: () {
             Clipboard.setData(ClipboardData(text: code));
@@ -60,6 +66,11 @@ Future<void> showPartyControls(BuildContext context, WatchParty party) async {
       ),
     ),
   );
+  if (inviteFriends == true && context.mounted && party.code == code) {
+    await Navigator.of(context, rootNavigator: true).push(
+      CupertinoPageRoute<void>(builder: (_) => FriendsPage(partyCode: code)),
+    );
+  }
 }
 
 Future<void> joinWatchParty(BuildContext context) async {
@@ -99,24 +110,11 @@ Future<void> joinWatchParty(BuildContext context) async {
                 : () async {
                     update(() => busy = true);
                     try {
-                      final data = await WatchParty.read(code);
+                      final destination = await WatchParty.destination(code);
                       if (!sheet.mounted ||
                           ModalRoute.of(sheet)?.isCurrent != true)
                         return;
-                      Navigator.pop(
-                        sheet,
-                        Uri(
-                          path: '/player',
-                          queryParameters: {
-                            'party': code,
-                            'media': '${data['media']}',
-                            if (data['season'] != null)
-                              's': '${data['season']}',
-                            if (data['episode'] != null)
-                              'e': '${data['episode']}',
-                          },
-                        ),
-                      );
+                      Navigator.pop(sheet, destination);
                     } catch (_) {
                       if (sheet.mounted)
                         update(() {

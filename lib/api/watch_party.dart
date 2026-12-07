@@ -36,6 +36,19 @@ class WatchParty {
   static Future<Map<String, dynamic>> read(String code) async =>
       (await BackendApi.dio.get<Map<String, dynamic>>('$_url/$code')).data!;
 
+  static Future<Uri> destination(String code) async {
+    final data = await read(code);
+    return Uri(
+      path: '/player',
+      queryParameters: {
+        'party': code,
+        'media': '${data['media']}',
+        if (data['season'] != null) 's': '${data['season']}',
+        if (data['episode'] != null) 'e': '${data['episode']}',
+      },
+    );
+  }
+
   ({int position, double rate, bool playing}) get _playback => (
     position: player.state.position.inMilliseconds.clamp(0, 604800000),
     playing:
@@ -84,6 +97,8 @@ class WatchParty {
           'rate': playback.rate,
           'playing': playback.playing,
           'media': media,
+          if (BackendApi.authState.selectedProfile?.id case final profile?)
+            'profile': profile,
           'season': episode()?.seasonNumber,
           'episode': episode()?.episodeNumber,
         },
