@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/exceptions/connection_exception.dart';
 import 'package:petal/api/query_proxy.dart';
@@ -19,6 +21,11 @@ class CatalogApi {
     if (data is String) return jsonDecode(data) as Map<String, dynamic>;
     throw const ConnectionException('Unexpected catalog response.');
   }
+
+  static List<CatalogItem> _parseItems(dynamic payload) => [
+    for (final row in _asMap(payload)['metas'] as List)
+      CatalogItem.fromJson(row),
+  ];
 
   static Future<List<CatalogItem>> fetchCatalogItems(
     Catalog catalog, {
@@ -40,10 +47,18 @@ class CatalogApi {
         );
       }
 
-      final data = _asMap(response.data);
-      final items = (data['metas'] as List)
-          .map((e) => CatalogItem.fromJson(e))
-          .toList();
+      final payload = response.data;
+      final metas = payload is Map ? payload['metas'] : null;
+      final large =
+          metas is List && metas.length >= 100 ||
+          payload is String && payload.length >= 65536;
+      final items = large
+          ? await compute(
+              _parseItems,
+              payload,
+              debugLabel: 'Parse addon catalog',
+            )
+          : _parseItems(payload);
 
       _cache[uri] = items;
       return items;

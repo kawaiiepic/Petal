@@ -1,3 +1,4 @@
+import 'package:petal/navigation/navbar_slide.dart';
 import 'package:petal/navigation/navigation_background.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -109,7 +110,18 @@ class _AppNavigationState extends State<AppNavigation> {
 
     void navigate(String path) {
       if (path != currentUri.toString() || (search && hasQuery)) {
-        router.go(path);
+        int indexOf(String path) {
+          if (path.startsWith('/collection/')) path = '/collection';
+          final paths = TvLayout.isCompact(context)
+              ? DockDestination.values.map((tab) => tab.path).toList()
+              : ['/search', '/', '/collection', '/history', '/downloads'];
+          return paths.indexOf(path);
+        }
+        final from = indexOf(selectedDestination.path);
+        final to = indexOf(Uri.parse(path).path);
+        final slide = to < 0 || from == to || MediaQuery.disableAnimationsOf(context)
+            ? NavbarSlide.none : to > from ? NavbarSlide.fromRight : NavbarSlide.fromLeft;
+        router.go(path, extra: slide.name);
       } else if (home) {
         setState(() {
           _miniCollapsed = false;
@@ -200,7 +212,7 @@ class _AppNavigationState extends State<AppNavigation> {
                                       _compactDockAction(selectedDestination.icon),
                                       const SizedBox(width: 8),
                                       Expanded(child: RetainedPlayerButton(
-                                        media: retained!, mobile: true, collapsed: true)),
+                                        media: retained, mobile: true, collapsed: true)),
                                       const SizedBox(width: 8),
                                       _compactDockAction(DockDestination.search.icon, onTap: () {
                                         setState(() => _miniCollapsed = false);
@@ -211,7 +223,7 @@ class _AppNavigationState extends State<AppNavigation> {
                                       mainAxisSize: MainAxisSize.min, children: [
                                         if (miniVisible) ...[
                                           Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
-                                            child: RetainedPlayerButton(media: retained!, mobile: true)),
+                                            child: RetainedPlayerButton(media: retained, mobile: true)),
                                           const SizedBox(height: 6),
                                         ],
                                         IosNavigationDock(

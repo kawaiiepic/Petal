@@ -1,5 +1,6 @@
 import 'package:petal/widgets/media/poster_card_shelf.dart';
-import 'package:petal/widgets/search/provider_categories.dart';
+import 'package:petal/api/petal_catalog.dart';
+import 'package:petal/widgets/catalog/petal_catalog_shelf.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/api_cache.dart';
@@ -43,7 +44,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
   Future<Map<String, List<CatalogItem>>> _loadGroups() async {
     final items = <String, CatalogItem>{};
     try {
-      final addons = await ApiCache.getAddons();
+      final addons = await ApiCache.getAddons().timeout(const Duration(seconds: 8));
       final catalogs = addons
           .where(
             (addon) =>
@@ -55,7 +56,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
       final results = await Future.wait(
         catalogs.map((catalog) async {
           try {
-            return await ApiCache.getCatalogItems(catalog);
+            return await ApiCache.getCatalogItems(catalog).timeout(const Duration(seconds: 8));
           } catch (_) {
             return const <CatalogItem>[];
           }
@@ -128,7 +129,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
                         onPressed: () => context.push('/petal-catalog'),
                         child: const Text('Browse by genre or provider'),
                       ),
-                      if (selected == null) const ProviderCategories(),
+
                       SearchField(placeholder: 'Shows, Movies, Actors, and More',
                         onSubmitted: widget.onSearch),
                     ],
@@ -136,6 +137,8 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
                 ),
               ),
             ),
+            if (selected == null)
+              const SliverToBoxAdapter(child: PetalCatalogShelf(feed: CatalogFeed.providers)),
             if (selected != null)
               SliverToBoxAdapter(
                 child: Padding(

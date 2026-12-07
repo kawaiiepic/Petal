@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/models/catalog_item.dart';
 
@@ -42,52 +40,8 @@ class PetalCatalog {
     );
   }
 
-  static Future<List<Map>> providers(String region) async {
-    final providers = await _results(
-      '/watch/providers/movie?watch_region=$region',
-    );
-    final random = Random();
-    Object? lastError;
-    final cards = await Future.wait(
-      providers.take(12).map((provider) async {
-        final first = random.nextBool() ? 'movie' : 'tv';
-        for (final type in [first, first == 'movie' ? 'tv' : 'movie']) {
-          final path = Uri(
-            path: '/discover/$type',
-            queryParameters: {
-              'watch_region': region,
-              'with_watch_providers': '${provider['provider_id']}',
-              'include_adult': 'false',
-            },
-          );
-          List<Map> results;
-          try {
-            results = await _results(path.toString());
-          } catch (error) {
-            lastError = error;
-            continue;
-          }
-          final titles = results
-              .where(
-                (item) => (item['poster_path'] as String?)?.isNotEmpty == true,
-              )
-              .toList();
-          if (titles.isNotEmpty) {
-            return {
-              ...provider,
-              'poster_path':
-                  titles[random.nextInt(titles.length)]['poster_path'],
-              'type': type,
-            };
-          }
-        }
-        return null;
-      }),
-    );
-    final available = cards.whereType<Map>().toList();
-    if (available.isEmpty && lastError != null) throw lastError!;
-    return available;
-  }
+  static Future<List<Map>> providers(String region) =>
+      _results('/watch/providers/movie?watch_region=$region');
 
   static Future<List<CatalogItem>> featured() async {
     final rows = await _results('/trending/all/week');

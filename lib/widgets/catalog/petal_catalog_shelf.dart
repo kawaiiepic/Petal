@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:petal/api/petal_catalog.dart';
 import 'package:petal/models/media_card_target.dart';
 import 'package:petal/models/media_type.dart';
@@ -63,56 +64,52 @@ class _PetalCatalogShelfState extends State<PetalCatalogShelf> {
           if (rows == null) return const MediaCard(isLoading: true);
           final row = rows[index];
           final provider = widget.feed == CatalogFeed.providers;
-          final name =
-              (provider ? row['provider_name'] : row['title'] ?? row['name'])
-                  as String?;
+          if (provider) {
+            final name = row['provider_name'] as String;
+            final path = row['logo_path'];
+            final fallback = Center(
+              child: Text(name, textAlign: TextAlign.center),
+            );
+            return MediaCard(
+              label: name,
+              showDefaultContextMenu: false,
+              image: ColoredBox(
+                color: Theme.of(context).colorScheme.muted,
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: path is! String || path.isEmpty
+                      ? fallback
+                      : CachedNetworkImage(
+                          imageUrl: 'https://image.tmdb.org/t/p/w185$path',
+                          fit: BoxFit.contain,
+                          memCacheWidth: 185,
+                          errorWidget: (_, _, _) => fallback,
+                        ),
+                ),
+              ),
+              onTap: () => context.push(
+                Uri(
+                  path: '/petal-catalog',
+                  queryParameters: {
+                    'provider': '${row['provider_id']}',
+                    'name': name,
+                  },
+                ).toString(),
+              ),
+            );
+          }
           final path = row['poster_path'];
           return MediaCard(
-            label: name,
+            label: (row['title'] ?? row['name']) as String?,
             imageUrl: path == null
                 ? null
                 : 'https://image.tmdb.org/t/p/w342$path',
-            target: provider
-                ? null
-                : MediaCardTarget(
-                    tmdbId: row['id'] as int,
-                    type: widget.feed.type == 'tv'
-                        ? MediaType.show
-                        : MediaType.movie,
-                  ),
-            showDefaultContextMenu: !provider,
-            overlay: !provider
-                ? null
-                : Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: ColoredBox(
-                      color: const Color(0xC0000000),
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Text(
-                          name ?? '',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+            target: MediaCardTarget(
+              tmdbId: row['id'] as int,
+              type: widget.feed.type == 'tv' ? MediaType.show : MediaType.movie,
+            ),
             onTap: () => context.push(
-              provider
-                  ? Uri(
-                      path: '/petal-catalog',
-                      queryParameters: {
-                        'provider': '${row['provider_id']}',
-                        'name': name,
-                        'type': row['type'],
-                      },
-                    ).toString()
-                  : '/${widget.feed.type == 'tv' ? 'series' : 'movie'}?tmdb=${row['id']}',
+              '/${widget.feed.type == 'tv' ? 'series' : 'movie'}?tmdb=${row['id']}',
             ),
           );
         },
