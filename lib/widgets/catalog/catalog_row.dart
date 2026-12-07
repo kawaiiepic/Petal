@@ -15,6 +15,13 @@ class CatalogRow extends StatelessWidget {
     required this.catalogItems,
   });
 
+  static Size posterSize(BuildContext context) {
+    final width = TvLayout.isCompact(context)
+        ? (MediaQuery.sizeOf(context).width * .255).clamp(80.0, 138.0).toDouble()
+        : 126.0;
+    return Size(width, width * 1.5);
+  }
+
   @override
   Widget build(BuildContext context) {
     final type = catalog?.type ?? 'movie';
@@ -23,7 +30,7 @@ class CatalogRow extends StatelessWidget {
         : '${type[0].toUpperCase()}${type.substring(1)}';
     final compact = TvLayout.isCompact(context);
     final ranked = catalog?.id == 'top';
-    final width = (MediaQuery.sizeOf(context).width * .255).clamp(80.0, 138.0);
+    final size = posterSize(context);
     final title = ranked
         ? 'Popular ${type == 'movie' ? 'Movies' : 'TV Shows'}'
         : catalog == null
@@ -32,8 +39,8 @@ class CatalogRow extends StatelessWidget {
     return HomeSection(
       title: title,
       child: MediaShelf(
-        cardWidth: compact ? width : 126,
-        cardHeight: compact ? width * 1.5 : 189,
+        cardWidth: size.width,
+        cardHeight: size.height,
         spacing: compact ? 12 : 16,
         itemCount: catalogItems?.length ?? 10,
         itemBuilder: (context, index) {

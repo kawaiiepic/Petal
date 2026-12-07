@@ -1,3 +1,5 @@
+import 'package:petal/widgets/catalog/catalog_row.dart';
+import 'package:petal/widgets/media/media_card.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/widgets/back_button.dart';
@@ -124,16 +126,22 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
               if (snapshot.hasError) return PetalButton.outline(onPressed: () => setState(() => _refresh(page: _page)), child: const Text('Retry catalog'));
               final data = snapshot.requireData;
               final rows = data['results'] as List;
+              final size = CatalogRow.posterSize(context);
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (rows.isEmpty) const Text('No titles match these filters.'),
-                for (final row in rows)
-                  PetalButton.card(
-                    leading: row['poster_path'] == null ? null : Image.network(
-                      'https://image.tmdb.org/t/p/w92${row['poster_path']}', width: 46, height: 69,
-                      errorBuilder: (_, _, _) => const SizedBox(width: 46)),
-                    onPressed: () => context.push('/${_type == 'movie' ? 'movie' : 'series'}?tmdb=${row['id']}'),
-                    child: Text((row['title'] ?? row['name']) as String),
-                  ),
+                Wrap(spacing: 12, runSpacing: 12, children: [
+                  for (final row in rows)
+                    SizedBox.fromSize(
+                      size: size,
+                      child: MediaCard(
+                        key: ValueKey('$_type-${row['id']}'),
+                        imageUrl: row['poster_path'] == null ? null
+                            : 'https://image.tmdb.org/t/p/w342${row['poster_path']}',
+                        label: (row['title'] ?? row['name']) as String,
+                        onTap: () => context.push('/${_type == 'movie' ? 'movie' : 'series'}?tmdb=${row['id']}'),
+                      ),
+                    ),
+                ]),
                 Wrap(spacing: 8, children: [
                   if (_page > 1) PetalButton.outline(onPressed: () => setState(() => _refresh(page: _page - 1)), child: const Text('Previous')),
                   if (_page < (data['total_pages'] as int) && _page < 500)
