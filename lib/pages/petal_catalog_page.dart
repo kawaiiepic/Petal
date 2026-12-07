@@ -19,7 +19,7 @@ class PetalCatalogPage extends StatefulWidget {
 
 class _PetalCatalogPageState extends State<PetalCatalogPage> {
   String _type = 'movie';
-  String _region = '';
+  String? _region;
   int _page = 1;
   MapEntry<int, String>? _genre;
   MapEntry<int, String>? _provider;
@@ -34,7 +34,7 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
     final region = Localizations.maybeLocaleOf(context)?.countryCode ??
         View.of(context).platformDispatcher.locale.countryCode ?? 'US';
     if (_region != region) {
-      _provider = _region.isEmpty && widget.providerId != null
+      _provider = _region == null && widget.providerId != null
           ? MapEntry(widget.providerId!, widget.providerName ?? 'Provider') : null;
       _region = region;
       _refresh();
@@ -45,7 +45,7 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
     _choosingGenre = null;
     _page = page;
     final path = Uri(path: '/discover/$_type', queryParameters: {
-      'watch_region': _region,
+      'watch_region': _region!,
       'page': '$_page',
       if (_genre != null) 'with_genres': '${_genre!.key}',
       if (_provider != null) 'with_watch_providers': '${_provider!.key}',

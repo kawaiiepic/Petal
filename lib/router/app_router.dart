@@ -127,6 +127,10 @@ class AppRouter {
           ..._libraryRoutes(),
           _searchRoute(),
           GoRoute(
+            path: '/addons',
+            pageBuilder: (context, state) => _navigationPage(state, const AddonsPage()),
+          ),
+          GoRoute(
             path: '/petal-catalog',
             pageBuilder: (context, state) => _navigationPage(state, PetalCatalogPage(
               providerId: int.tryParse(state.uri.queryParameters['provider'] ?? ''),
@@ -275,7 +279,6 @@ class AppRouter {
           child: const HomeCustomizationPage(popup: true),
         ),
       ),
-      GoRoute(path: '/addons', pageBuilder: (context, state) => _navigationPage(state, const AddonsPage())),
       GoRoute(path: '/offline', builder: (context, state) => OfflinePage()),
       GoRoute(path: '/login', builder: (context, state) => LoginPage()),
       GoRoute(
