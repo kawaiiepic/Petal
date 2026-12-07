@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -84,7 +85,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Drama'), findsOneWidget);
-      await tester.tap(find.byIcon(LucideIcons.slidersHorizontal));
+      await tester.tap(find.byIcon(ios.CupertinoIcons.slider_horizontal_3));
       await tester.pumpAndSettle();
       await tester.tap(find.text('All genres'));
       await tester.pumpAndSettle();
@@ -106,7 +107,19 @@ void main() {
             .map((p) => p.path),
         containsAll(['/discover/movie', '/discover/tv']),
       );
-      await tester.tap(find.byIcon(LucideIcons.slidersHorizontal));
+      await tester.tap(find.byIcon(ios.CupertinoIcons.slider_horizontal_3));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Drama').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Any genre'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(
+        router.routeInformationProvider.value.uri.queryParameters['genre'],
+        '18',
+      );
+      await tester.tap(find.byIcon(ios.CupertinoIcons.slider_horizontal_3));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Clear'));
       await tester.pumpAndSettle();
