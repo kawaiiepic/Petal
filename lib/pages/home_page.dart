@@ -1,3 +1,5 @@
+import 'package:petal/widgets/catalog/new_releases_shelf.dart';
+import 'package:petal/widgets/search/provider_categories.dart';
 import 'dart:async';
 
 import 'package:petal/api/upcoming_releases.dart';
@@ -280,6 +282,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
         ];
         final sections = <String, Widget>{
+          'catalogNew': const NewReleasesShelf(),
+          'catalogPlatforms': const Padding(padding: EdgeInsets.all(20), child: ProviderCategories()),
           'stats': const DashboardStats(),
           'upcoming': const UpcomingEpisodes(),
           'start': const StartNowShelf(),
@@ -360,7 +364,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             key: ValueKey('home-$_profileKey-$id'),
                             child:
                                 loadingRows &&
-                                    !{'downloads', 'calendar'}.contains(id)
+                                    !{'downloads', 'calendar', 'catalogNew', 'catalogPlatforms'}.contains(id)
                                 ? _placeholder(id)
                                 : sections[id]!,
                           ),

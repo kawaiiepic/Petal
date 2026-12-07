@@ -1,7 +1,7 @@
 import 'package:petal/api/backend/backend_cache.dart';
 import 'package:petal/models/watch_history/day_watch.dart';
 import 'package:petal/models/watch_history/watch_stats_snapshot.dart';
-import 'package:petal/widgets/back_button.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:petal/widgets/stats/day_watch_tile.dart';
 import 'package:petal/widgets/watch_calendar.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -28,10 +28,8 @@ class _StatsPageState extends State<StatsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      headers: [
-        AppBar(leading: const [BackButton()], title: const Text('Stats')),
-      ],
+    return SafeArea(
+      bottom: false,
       child: ValueListenableBuilder(
         valueListenable: BackendCache.watchHistory,
         builder: (context, history, _) {
@@ -48,6 +46,9 @@ class _StatsPageState extends State<StatsPage> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
+              Semantics(header: true, child: const Text('Stats',
+                style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700))),
+              const SizedBox(height: 12),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final width = (constraints.maxWidth - 8) / 2;
@@ -109,7 +110,7 @@ class _StatsPageState extends State<StatsPage> {
               if (dayItems.isEmpty)
                 Text(
                   'Nothing logged this day',
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.55)),
+                  style: TextStyle(color: Theme.of(context).colorScheme.mutedForeground),
                 )
               else
                 for (final item in dayItems) DayWatchTile(item: item),
@@ -123,7 +124,9 @@ class _StatsPageState extends State<StatsPage> {
   Widget _stat(double width, String title, String value, String subtitle) {
     return SizedBox(
       width: width,
-      child: Card(
+      child: glass.GlassContainer(
+        useOwnLayer: true,
+        shape: const glass.LiquidRoundedSuperellipse(borderRadius: 16),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
@@ -133,7 +136,7 @@ class _StatsPageState extends State<StatsPage> {
                 title,
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.white.withValues(alpha: 0.6),
+                  color: Theme.of(context).colorScheme.mutedForeground,
                 ),
               ),
               const SizedBox(height: 4),
@@ -148,7 +151,7 @@ class _StatsPageState extends State<StatsPage> {
                 subtitle,
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.white.withValues(alpha: 0.55),
+                  color: Theme.of(context).colorScheme.mutedForeground,
                 ),
               ),
             ],

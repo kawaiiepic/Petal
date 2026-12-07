@@ -1,3 +1,4 @@
+import 'package:petal/navigation/navigation_background.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/rendering.dart' show SystemMouseCursors;
@@ -27,23 +28,11 @@ class DesktopTvShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final dark = colors.brightness == Brightness.dark;
     final home = Uri.parse(location).path == '/';
     return Stack(
       fit: StackFit.expand,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment.topLeft,
-              radius: 1.15,
-              colors: [
-                dark ? const Color(0xFF263342) : const Color(0xFFDCE8F6),
-                colors.background,
-              ],
-            ),
-          ),
-        ),
+        const NavigationBackground(child: SizedBox.expand()),
         Positioned.fill(left: home ? 0 : tvDesktopSidebarWidth, child: child),
         Positioned(
           top: 0,

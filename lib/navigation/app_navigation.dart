@@ -1,3 +1,4 @@
+import 'package:petal/navigation/navigation_background.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:petal/api/retained_player.dart';
@@ -90,7 +91,6 @@ class _AppNavigationState extends State<AppNavigation> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final router = GoRouter.of(context);
     final currentUri = widget.state.uri;
     final location = currentUri.path;
@@ -148,19 +148,7 @@ class _AppNavigationState extends State<AppNavigation> {
                   child: home ? PrimaryScrollController(controller: _homeScroll, child: widget.child) : widget.child,
                 ),
               )
-            : DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      colors.brightness == Brightness.dark
-                          ? const Color(0xFF15171B)
-                          : colors.secondary,
-                      colors.background,
-                    ],
-                  ),
-                ),
+            : NavigationBackground(
                 child: Stack(
                   fit: StackFit.expand,
                   children: [

@@ -1,3 +1,5 @@
+import 'package:petal/widgets/catalog/new_releases_shelf.dart';
+import 'package:petal/widgets/search/provider_categories.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/widgets/media/media_card.dart';
 import 'package:go_router/go_router.dart';
@@ -17,7 +19,7 @@ class PetalCatalogPage extends StatefulWidget {
 
 class _PetalCatalogPageState extends State<PetalCatalogPage> {
   String _type = 'movie';
-  String _region = '';
+  String? _region;
   int _page = 1;
   MapEntry<int, String>? _genre;
   MapEntry<int, String>? _provider;
@@ -32,7 +34,7 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
     final region = Localizations.maybeLocaleOf(context)?.countryCode ??
         View.of(context).platformDispatcher.locale.countryCode ?? 'US';
     if (_region != region) {
-      _provider = _region.isEmpty && widget.providerId != null
+      _provider = _region == null && widget.providerId != null
           ? MapEntry(widget.providerId!, widget.providerName ?? 'Provider') : null;
       _region = region;
       _refresh();
@@ -43,7 +45,7 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
     _choosingGenre = null;
     _page = page;
     final path = Uri(path: '/discover/$_type', queryParameters: {
-      'watch_region': _region,
+      'watch_region': _region!,
       'page': '$_page',
       if (_genre != null) 'with_genres': '${_genre!.key}',
       if (_provider != null) 'with_watch_providers': '${_provider!.key}',
@@ -85,6 +87,11 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
     return Scaffold(
       headers: [AppBar(title: const Text('Petal Catalog'), leading: [BackButton()])],
       child: ListView(padding: const EdgeInsets.all(16), children: [
+        if (_provider == null && _genre == null && genre == null && _page == 1) ...[
+          const NewReleasesShelf(),
+          const ProviderCategories(),
+          const SizedBox(height: 16),
+        ],
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final type in ['movie', 'tv'])
             PetalButton.outline(
