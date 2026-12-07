@@ -33,13 +33,14 @@ class RecentWatchCard extends StatelessWidget {
           ? TMDB.tvShow(item.tmdbId)
           : TMDB.movie(item.tmdbId),
       builder: (context, snapshot) {
-        String? image;
+        String? image, title;
         int? totalEpisodes;
 
         if (snapshot.hasData) {
           if (isShow) {
             final parts = snapshot.data as List<dynamic>;
             final show = parts[0] as TmdbShow;
+            title = show.name;
             totalEpisodes = show.numberOfEpisodes;
             final episode = parts[1] as TmdbEpisode;
             final still = episode.stillPath;
@@ -52,6 +53,7 @@ class RecentWatchCard extends StatelessWidget {
             }
           } else if (item.type == MediaType.show) {
             final show = snapshot.data as TmdbShow;
+            title = show.name;
             totalEpisodes = show.numberOfEpisodes;
             final path = show.backdropPath;
             if (path != null && path.isNotEmpty) {
@@ -61,6 +63,7 @@ class RecentWatchCard extends StatelessWidget {
             }
           } else {
             final movie = snapshot.data as TmdbMovie;
+            title = movie.title;
             final path = movie.backdropPath ?? movie.posterPath;
             if (path != null && path.isNotEmpty) {
               image = path.startsWith('http')
@@ -71,6 +74,7 @@ class RecentWatchCard extends StatelessWidget {
         }
 
         return MediaCard(
+          showTitleOnArtworkError: true,
           isLoading: snapshot.connectionState != ConnectionState.done,
           orientation: Orientation.landscape,
           onTap: () => context.push(
@@ -79,6 +83,7 @@ class RecentWatchCard extends StatelessWidget {
                 : '/movie?tmdb=${item.tmdbId}',
           ),
           imageUrl: image,
+          label: title,
           overlay: Positioned(
             left: 8,
             right: 8,

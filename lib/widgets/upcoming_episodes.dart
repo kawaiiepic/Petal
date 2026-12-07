@@ -84,6 +84,7 @@ class _UpcomingEpisodesState extends State<UpcomingEpisodes> {
           itemBuilder: (context, index) {
             final item = items[index];
             return MediaCard(
+              showTitleOnArtworkError: true,
               orientation: Orientation.landscape,
               onTap: () => context.push(
                 item.type == MediaType.movie

@@ -99,6 +99,7 @@ class _PetalCatalogShelfState extends State<PetalCatalogShelf> {
           }
           final path = row['poster_path'];
           return MediaCard(
+            showTitleOnArtworkError: true,
             label: (row['title'] ?? row['name']) as String?,
             imageUrl: path == null
                 ? null

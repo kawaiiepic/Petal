@@ -24,6 +24,7 @@ class MediaCard extends StatefulWidget {
   final String? imageUrl;
   final Widget? image;
   final String? label;
+  final bool showTitleOnArtworkError;
   final String? semanticLabel;
   final Widget? overlay;
   final VoidCallback? onTap;
@@ -44,6 +45,7 @@ class MediaCard extends StatefulWidget {
     this.imageUrl,
     this.image,
     this.label,
+    this.showTitleOnArtworkError = false,
     this.semanticLabel,
     this.overlay,
     this.onTap,
@@ -540,7 +542,11 @@ class _MediaCardState extends State<MediaCard> {
         image: widget.isLoading
             ? const MediaArtworkPlaceholder(loading: true)
             : widget.image ??
-                  MediaArtwork(imageUrl: widget.imageUrl, cacheWidth: 780),
+                  MediaArtwork(
+                    imageUrl: widget.imageUrl,
+                    fallbackTitle: widget.showTitleOnArtworkError ? widget.label : null,
+                    cacheWidth: 780,
+                  ),
       ),
     );
   }
