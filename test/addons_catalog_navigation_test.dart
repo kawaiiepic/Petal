@@ -1,4 +1,6 @@
 import 'package:dio/dio.dart';
+import 'package:petal/api/builtin_addons.dart';
+import 'package:petal/api/home_layout.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:petal/api/backend/backend_api.dart';
@@ -35,7 +37,22 @@ void main() {
 
     router.push('/addons');
     await transition();
-    final catalog = find.text('Petal Catalog · Browse movies and TV');
+    expect(find.text('Install'), findsNWidgets(2));
+    expect(await BuiltinAddon.transcript.enabled(), isFalse);
+    expect(await BuiltinAddon.openSubtitles.enabled(), isFalse);
+    await tester.tap(find.text('Features').first);
+    await transition();
+    await tester.ensureVisible(find.text('Trending TV'));
+    await tester.tap(find.text('Trending TV'));
+    await transition();
+    expect(HomeLayout.instance.hidden, contains('catalogTrendingTv'));
+    final install = find.text('Install').first;
+    await tester.ensureVisible(install);
+    await tester.tap(install);
+    await transition();
+    expect(await BuiltinAddon.openSubtitles.enabled(), isTrue);
+    expect(find.text('Install'), findsOneWidget);
+    final catalog = find.text('Browse');
     await tester.ensureVisible(catalog);
     await tester.tap(catalog);
     await transition();

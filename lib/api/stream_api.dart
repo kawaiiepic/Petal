@@ -183,7 +183,7 @@ class StreamApi {
   static Future<CatalogItem?> fetchCatalogItemById(
     String id,
     String type, {
-    String baseUrl = 'https://v3-cinemeta.strem.io/meta',
+    required String baseUrl,
   }) async {
     final url = '$baseUrl/$type/$id.json';
     try {
@@ -199,7 +199,7 @@ class StreamApi {
 
   static Future<CatalogItem?> fetchCatalogItem(
     CatalogItem item, {
-    String baseUrl = 'https://v3-cinemeta.strem.io/meta',
+    required String baseUrl,
   }) async {
     return fetchCatalogItemById(item.id, item.type, baseUrl: baseUrl);
   }

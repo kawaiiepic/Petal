@@ -1,3 +1,4 @@
+import 'package:petal/models/media_type.dart';
 import 'package:petal/widgets/home/featured_position.dart';
 import 'package:petal/widgets/home/featured_title.dart';
 import 'package:flutter/services.dart';
@@ -213,7 +214,8 @@ class _IosFeaturedHeroState extends State<IosFeaturedHero> {
           child: Column(
             children: [
               FeaturedTitle(
-                title: item.name, logo: item.logo, centered: true,
+                title: item.name, logo: item.logo, tmdbId: int.tryParse(item.id),
+                type: item.type == 'movie' ? MediaType.movie : MediaType.show, centered: true,
                 style: const TextStyle(color: Colors.white, fontSize: 38,
                     fontWeight: FontWeight.w900, height: 1.02, letterSpacing: -1),
               ),

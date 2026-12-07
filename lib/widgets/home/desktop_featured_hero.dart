@@ -1,3 +1,4 @@
+import 'package:petal/models/media_type.dart';
 import 'package:petal/widgets/home/featured_title.dart';
 import 'package:petal/widgets/home/featured_position.dart';
 import 'dart:math' as math;
@@ -136,7 +137,8 @@ class _DesktopFeaturedHeroState extends State<DesktopFeaturedHero> {
                     ),
                     const SizedBox(height: 6),
                     FeaturedTitle(
-                      title: item.name, logo: item.logo,
+                      title: item.name, logo: item.logo, tmdbId: int.tryParse(item.id),
+                type: item.type == 'movie' ? MediaType.movie : MediaType.show,
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: (width * .061).clamp(38.0, 76.0),

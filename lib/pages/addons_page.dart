@@ -4,9 +4,10 @@ import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/api_cache.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/models/addon.dart';
-import 'package:petal/theme/app_typography.dart';
+import 'package:petal/api/home_layout.dart';
+import 'package:petal/api/petal_catalog.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:petal/widgets/addons/addon_tile.dart';
-import 'package:petal/widgets/addons/recommend_addon_tile.dart';
 import 'package:petal/widgets/back_button.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -19,11 +20,13 @@ class AddonsPage extends StatefulWidget {
 
 class _AddonsPageState extends State<AddonsPage> {
   final _textController = TextEditingController();
+  late final _preferences = SharedPreferences.getInstance();
   Future<List<Addon>>? _addonsFuture;
 
   @override
   void initState() {
     super.initState();
+    HomeLayout.instance.load();
     _reloadAddons();
   }
 
@@ -40,54 +43,97 @@ class _AddonsPageState extends State<AddonsPage> {
     );
   }
 
-  Widget addonsWidget() => FutureBuilder(
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  Widget _remoteAddons() => FutureBuilder<List<Addon>>(
     future: _addonsFuture,
     builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const Center(child: PetalActivityIndicator());
-      } else if (snapshot.hasError) {
-        return Center(child: Text('Error: ${snapshot.error}'));
-      } else {
-        final addons = snapshot.data!;
-
-        Future<void> removeAddon(Addon addon) async {
-          await BackendApi.deleteUserAddon(addon.id);
-          _reloadAddons();
-        }
-
-        if (addons.isEmpty) {
-          return Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'No addons found',
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
-            ),
-          );
-        } else {
-          return SortableLayer(
-            child: SortableDropFallback(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 8,
-                children: [
-                  _sectionTitle('Installed widgets'),
-                  for (int i = 0; i < addons.length; i++)
-                    Sortable(
-                      data: SortableData(addons[i]),
-                      child: AddonTile(
-                        key: ValueKey(addons[i].id),
-                        addon: addons[i],
-                        onRemove: () => removeAddon(addons[i]),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          );
-        }
+      if (snapshot.hasError) {
+        return PetalButton.outline(
+          onPressed: () {
+            ApiCache.refreshAddons();
+            _reloadAddons();
+          },
+          child: const Text('Retry installed widgets'),
+        );
       }
+      if (!snapshot.hasData)
+        return const Center(child: PetalActivityIndicator());
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          for (final addon in snapshot.requireData)
+            AddonTile(
+              key: ValueKey(addon.id),
+              name:
+                  addon.manifest?['name']?.toString() ??
+                  Uri.tryParse(addon.manifestUrl)?.host ??
+                  addon.id,
+              logo: addon.manifest?['logo']?.toString(),
+              actionLabel: 'Remove',
+              onAction: addon.forced == 1 && !addon.isCinemeta
+                  ? null
+                  : () async {
+                      await BackendApi.deleteUserAddon(addon.id);
+                      if (mounted) _reloadAddons();
+                    },
+              features: [
+                for (final resource in addon.resources)
+                  (
+                    label: resource.name,
+                    enabled: addon.enabledResources.contains(resource.name),
+                    change: (bool enabled) async {
+                      if (enabled) {
+                        await BackendApi.addAddonResource(
+                          addon.id,
+                          resource.name,
+                        );
+                        addon.enabledResources.add(resource.name);
+                      } else {
+                        await BackendApi.delAddonResource(
+                          addon.id,
+                          resource.name,
+                        );
+                        addon.enabledResources.remove(resource.name);
+                      }
+                      if (mounted) setState(() {});
+                    },
+                  ),
+              ],
+            ),
+        ],
+      );
     },
   );
+
+  Widget _subtitleTile(BuiltinAddon addon, SharedPreferences prefs) {
+    final installed = addon.installed(prefs);
+    return AddonTile(
+      key: ValueKey(addon),
+      name: addon.label,
+      actionLabel: installed ? 'Remove' : 'Install',
+      onAction: () async {
+        await addon.setInstalled(prefs, !installed);
+        if (mounted) setState(() {});
+      },
+      features: [
+        if (installed)
+          (
+            label: addon.feature,
+            enabled: addon.active(prefs),
+            change: (bool value) async {
+              await addon.setEnabled(value);
+              if (mounted) setState(() {});
+            },
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +180,7 @@ class _AddonsPageState extends State<AddonsPage> {
 
                           await BackendApi.addUserAddon(url, false);
 
+                          if (!mounted) return;
                           _textController.clear();
                           _reloadAddons();
                         },
@@ -148,50 +195,57 @@ class _AddonsPageState extends State<AddonsPage> {
                     ),
                   ],
                 ),
-                Text(
-                  'Note: Addon support is very much in alpha',
-                  style: TextStyle(
-                    fontSize: AppTypography.smallSize,
-                    color: Colors.white.withValues(alpha: 0.6),
-                  ),
-                ),
               ],
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
               children: [
-                _sectionTitle('Built-in addons'),
-                PetalButton.card(onPressed: () => context.push('/petal-catalog'),
-                    child: const Text('Petal Catalog · Browse movies and TV')),
-                for (final addon in BuiltinAddon.values)
-                  FutureBuilder<bool>(
-                    future: addon.enabled(),
-                    builder: (context, snapshot) => PetalButton.card(
-                      onPressed: !snapshot.hasData ? null : () async {
-                        await addon.setEnabled(!snapshot.data!);
-                        if (mounted) setState(() {});
-                      },
-                      child: Text('${addon.label} · ${snapshot.data == null ? 'Loading' : snapshot.data! ? 'On' : 'Off'}'),
-                    ),
+                _sectionTitle('Installed widgets'),
+                ListenableBuilder(
+                  listenable: HomeLayout.instance,
+                  builder: (context, _) => AddonTile(
+                    name: 'Petal Catalog',
+                    onBrowse: () => context.push('/petal-catalog'),
+                    features: [
+                      for (final feed in CatalogFeed.values)
+                        (
+                          label: feed.label,
+                          enabled: !HomeLayout.instance.hidden.contains(
+                            feed.id,
+                          ),
+                          change: (bool value) =>
+                              HomeLayout.instance.setVisible(feed.id, value),
+                        ),
+                    ],
                   ),
-              ],
-            ),
-            addonsWidget(),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
-              children: [
-                _sectionTitle('Recommended widgets'),
-                RecommendAddonTile(
-                  manfiestUrl: 'https://v3-cinemeta.strem.io/manifest.json',
-                  requireConfig: false,
-                  onAdded: _reloadAddons,
                 ),
-                RecommendAddonTile(
-                  manfiestUrl: 'https://comet.elfhosted.com/manifest.json',
-                  requireConfig: true,
-                  onAdded: _reloadAddons,
+                _remoteAddons(),
+                FutureBuilder<SharedPreferences>(
+                  future: _preferences,
+                  builder: (context, snapshot) {
+                    if (!snapshot.hasData) return const SizedBox.shrink();
+                    final prefs = snapshot.requireData;
+                    final available = BuiltinAddon.values.where(
+                      (addon) => !addon.installed(prefs),
+                    );
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 8,
+                      children: [
+                        for (final addon in BuiltinAddon.values.where(
+                          (addon) => addon.installed(prefs),
+                        ))
+                          _subtitleTile(addon, prefs),
+                        if (available.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          _sectionTitle('Recommended widgets'),
+                          for (final addon in available)
+                            _subtitleTile(addon, prefs),
+                        ],
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
