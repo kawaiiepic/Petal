@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
-import 'package:flutter/rendering.dart' show SystemMouseCursors;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:petal/api/api_cache.dart';
 import 'package:petal/api/backend/backend_api.dart';

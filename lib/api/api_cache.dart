@@ -9,6 +9,7 @@ import 'package:petal/models/catalog_item.dart';
 import 'package:petal/models/tmdb/tmdb_search_result.dart';
 
 class ApiCache {
+  static String? _addonAccountId;
   static Future<List<Addon>>? _addonsFuture;
   static final Map<String, Future<List<CatalogItem>>> _catalogItemsFuture = {};
   static final _tmdbSearchResult = AsyncCache<String, TmdbSearchResult>(
@@ -17,13 +18,24 @@ class ApiCache {
 
   static final Map<String, List<Catalog>> _catalogs = {};
 
-  static Future<List<Addon>> getAddons() {
-    _addonsFuture ??= BackendApi.fetchUserAddons();
-    return _addonsFuture!;
+  static void onAuthChanged() {
+    final auth = BackendApi.authState;
+    final accountId = auth.loggedIn ? auth.id : null;
+    if (accountId == _addonAccountId) return;
+    _addonAccountId = accountId;
+    invalidateAddons();
   }
 
-  static void refreshAddons() {
-    _addonsFuture = BackendApi.fetchUserAddons();
+  static Future<List<Addon>> getAddons() {
+    onAuthChanged();
+    if (_addonAccountId == null) return Future.value(const <Addon>[]);
+    return _addonsFuture ??= BackendApi.fetchUserAddons();
+  }
+
+  static void invalidateAddons() {
+    _addonsFuture = null;
+    _catalogs.clear();
+    _catalogItemsFuture.clear();
   }
 
   static List<Catalog> getCatalogs(Addon addon) {

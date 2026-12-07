@@ -29,6 +29,7 @@ class BackendApi {
   static late final PersistCookieJar cookieJar;
   static final String secretKey = "";
   static final AuthState authState = AuthState();
+  static final profileListRevision = ValueNotifier<int>(0);
 
   static String? get profileCacheKey =>
       authState.loggedIn && authState.selectedProfile != null
@@ -56,6 +57,7 @@ class BackendApi {
 
   static Future<void> init() async {
     await prepareCookieManager();
+    authState.addListener(ApiCache.onAuthChanged);
     BackendApi.authState.addListener(BackendCache.onAuthChanged);
 
     authState.addListener(_syncPresence);
@@ -201,17 +203,33 @@ class BackendApi {
   }
 
   static Future<void> uploadProfile(Uint8List imageData) async {
+    final profile = authState.selectedProfile;
+    final accountId = authState.id;
+    if (profile == null) throw StateError('No profile selected');
     final mimeType =
         lookupMimeType('', headerBytes: imageData) ??
         'application/octet-stream';
 
-    print(mimeType);
-
-    await BackendApi.dio.put(
-      '${Api.ServerUrl}/profiles/${authState.selectedProfile?.id}/avatar',
+    final response = await dio.put(
+      '${Api.ServerUrl}/profiles/${profile.id}/avatar',
       data: imageData,
       options: Options(contentType: mimeType),
     );
+    final avatar = response.data['result']['key'] as String;
+    if (!authState.loggedIn || authState.id != accountId) return;
+    if (authState.selectedProfile?.id == profile.id) {
+      final selected = authState.selectedProfile!;
+      authState.setProfile(
+        Profile(
+          id: selected.id,
+          userId: selected.userId,
+          name: selected.name,
+          createdAt: selected.createdAt,
+          avatar: avatar,
+        ),
+      );
+    }
+    profileListRevision.value++;
   }
 
   static Future<void> addUserAddon(String manifestUrl, bool forced) async {
@@ -223,13 +241,13 @@ class BackendApi {
 
     await BackendApi.dio.post("${Api.ServerUrl}/addons", data: addon);
 
-    ApiCache.refreshAddons();
+    ApiCache.invalidateAddons();
   }
 
   static Future<void> deleteUserAddon(String addonId) async {
     await BackendApi.dio.delete("${Api.ServerUrl}/addons/$addonId");
 
-    ApiCache.refreshAddons();
+    ApiCache.invalidateAddons();
   }
 
   static Future<void> addAddonResource(String addonId, String resource) async {
@@ -265,10 +283,6 @@ class BackendApi {
     }
   }
 
-  static Future<void> fetchSelectedProfile() async {
-    BackendApi.authState.setProfile((await BackendApi.profiles()).first);
-  }
-
   static Future<List<Profile>> profiles() async {
     final url = '${Api.ServerUrl}/profiles';
     final response = await dio.get(url);
@@ -287,6 +301,7 @@ class BackendApi {
   static Future<void> addProfile(String name) async {
     final url = '${Api.ServerUrl}/profiles';
     await dio.post(url, data: {"name": name, "avatar": "builtin:1"});
+    profileListRevision.value++;
   }
 
   static Future<List<ContinueWatchingItem>> continueWatching() async {

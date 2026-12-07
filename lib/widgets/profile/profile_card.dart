@@ -1,10 +1,10 @@
 import 'package:petal/widgets/ios/ios_controls.dart';
+
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:collection/collection.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/backend/backend_cache.dart';
@@ -21,6 +21,7 @@ class ProfileCard extends StatefulWidget {
   final Future<void> Function(String username)? onCreate;
 
   const ProfileCard({
+    super.key,
     required this.name,
     required this.avatar,
     this.add = false,
@@ -35,7 +36,6 @@ class ProfileCard extends StatefulWidget {
 
 class _ProfileCardState extends State<ProfileCard> {
   bool hovering = false;
-  bool creating = false;
 
   Future<void> pickAvatar() async {
     final file = await FilePicker.pickFile(type: FileType.image);
@@ -53,6 +53,7 @@ class _ProfileCardState extends State<ProfileCard> {
   }
 
   void _openCreateDialog() {
+    var creating = false;
     showOverlay(
       context,
       DialogConfiguration(),
@@ -74,7 +75,9 @@ class _ProfileCardState extends State<ProfileCard> {
               ),
               actions: [
                 SecondaryButton(
-                  onPressed: creating ? null : () => dialogContext.pop(),
+                  onPressed: creating
+                      ? null
+                      : () => closeOverlay(dialogContext),
                   child: Text('Cancel'),
                 ),
                 PrimaryButton(
@@ -86,8 +89,19 @@ class _ProfileCardState extends State<ProfileCard> {
                             return;
 
                           setDialogState(() => creating = true);
-                          await widget.onCreate!(username);
-                          if (mounted) setDialogState(() => creating = false);
+                          try {
+                            await widget.onCreate!(username);
+                            if (dialogContext.mounted)
+                              closeOverlay(dialogContext);
+                          } catch (_) {
+                            if (!dialogContext.mounted) return;
+                            setDialogState(() => creating = false);
+                            showToast(
+                              context: dialogContext,
+                              builder: (_, _) =>
+                                  const Text('Could not create profile'),
+                            );
+                          }
                         },
                   child: creating ? Text('Creating...') : Text('Create'),
                 ),
@@ -187,9 +201,20 @@ class _ProfileCardState extends State<ProfileCard> {
                   ],
                 ),
                 if (selectedSession != null) ...[
-                  Text(selectedSession.playing ? 'Watching' : 'Paused', style: const TextStyle(fontSize: 11)),
-                  Text(selectedSession.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  if (selectedSession.isShow) Text('S${selectedSession.season} · E${selectedSession.episode}', style: const TextStyle(fontSize: 11)),
+                  Text(
+                    selectedSession.playing ? 'Watching' : 'Paused',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  Text(
+                    selectedSession.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (selectedSession.isShow)
+                    Text(
+                      'S${selectedSession.season} · E${selectedSession.episode}',
+                      style: const TextStyle(fontSize: 11),
+                    ),
                 ],
               ],
             );

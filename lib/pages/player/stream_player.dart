@@ -761,7 +761,7 @@ class StreamPlayerState extends State<StreamPlayer> {
       final keep = !_externalHandoff && _failure == null && !_switching &&
           loaded != null && identical(loaded.item, _item);
       _retained.release(_lease, keep ? RetainedMedia(item: _item,
-        source: loaded!.source, finished: _finishedThisSession,
+        source: loaded.source, finished: _finishedThisSession,
         lastWritten: _lastWrittenProgress, profileKey: _profileKey,
         position: player.state.position, duration: player.state.duration) : null);
     }

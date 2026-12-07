@@ -30,7 +30,6 @@ class _DownloadsPageState extends State<DownloadsPage> {
         description:
             'Manage offline playback and see what’s saved on this device.',
         icon: LucideIcons.download,
-        showAccount: true,
       ),
     child: ValueListenableBuilder(
       valueListenable: DownloadManager.items,

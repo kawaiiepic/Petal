@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/models/catalog_item.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
-import 'package:petal/navigation/user_profile.dart';
+import 'package:petal/navigation/compact_page_title.dart';
 import 'package:petal/widgets/home/featured_autoplay.dart';
 import 'package:petal/widgets/home/featured_details_button.dart';
 import 'package:petal/widgets/home/featured_pagination.dart';
@@ -149,23 +149,7 @@ class _IosFeaturedHeroState extends State<IosFeaturedHero> {
     bottom: false,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 14, 8),
-      child: Row(
-        spacing: 8,
-        children: [
-          Expanded(
-            child: Text(
-              'Home',
-              style: TextStyle(
-                color: color,
-                fontSize: 34,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -.9,
-              ),
-            ),
-          ),
-          const UserProfile(avatarOnly: true),
-        ],
-      ),
+      child: CompactPageTitle(title: 'Home', color: color),
     ),
   );
 

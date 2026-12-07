@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
-import 'package:flutter/rendering.dart' show SystemMouseCursors;
 import 'package:petal/api/api.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/widgets/media/media_artwork.dart';

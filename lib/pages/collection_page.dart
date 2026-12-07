@@ -27,7 +27,6 @@ class _CollectionPageState extends State<CollectionPage> {
           description: widget.section?.description ??
               'Pick up where you left off or find something you saved.',
           icon: LucideIcons.library,
-          showAccount: true,
         );
     final content = CollectionHomePage(key: ValueKey(widget.section), section: widget.section);
     return LibraryPageFrame(header: header, child: content);

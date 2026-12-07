@@ -29,6 +29,7 @@ import 'package:petal/widgets/overview/episode_portrait_card.dart';
 import 'package:petal/widgets/media/media_shelf.dart';
 import 'package:petal/widgets/overview/overview_hero_actions.dart';
 import 'package:petal/widgets/overview/title_comments.dart';
+import 'package:petal/widgets/overview/why_youd_like_card.dart';
 import 'package:petal/widgets/overview/season_dropdown.dart';
 import 'package:petal/widgets/overview/show_recommendation_card.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -431,6 +432,8 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                                 style: TextStyle(fontSize: AppTypography.labelSize))),
                           ],
                         ),
+                      if (show != null)
+                        WhyYoudLikeCard(tmdbId: show.id, type: MediaType.show),
                       const SizedBox(height: 32),
                       Skeleton.keep(
                         child: Row(

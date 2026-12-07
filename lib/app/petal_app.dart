@@ -3,7 +3,6 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart' as ios;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:flutter/services.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/router/app_router.dart';

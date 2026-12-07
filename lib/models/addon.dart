@@ -12,6 +12,7 @@ class Addon {
   Map<String, dynamic>? manifest;
   final Set<String> enabledResources;
   final int forced;
+  bool get isLocked => forced == 1;
 
   Addon({
     required this.id,
@@ -30,7 +31,7 @@ class Addon {
       manifestUrl: json['manifest_url'],
       baseUrl: json['manifest_url'].replaceAll('/manifest.json', ''),
       enabledResources: Set<String>.from(json['resources']),
-      forced: json['forced'] ?? 0,
+      forced: json['forced'] == true || json['forced'] == 1 ? 1 : 0,
     );
   }
 

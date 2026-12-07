@@ -2,6 +2,7 @@ import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/widgets/overview/overview_platform_badge.dart';
 import 'package:petal/widgets/overview/watch_activity_panel.dart';
+import 'package:petal/widgets/overview/why_youd_like_card.dart';
 import 'package:petal/api/backend/backend_cache.dart';
 import 'package:petal/utils/watch_progress.dart';
 import 'package:petal/widgets/media/media_progress_bar.dart';
@@ -301,6 +302,8 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                           ),
                         ),
                       ],
+                      if (movie != null)
+                        WhyYoudLikeCard(tmdbId: movie.id, type: MediaType.movie),
                       const SizedBox(height: 24),
                       TrailersShelf(videos: movie?.videos?.results ?? const []),
                       const SizedBox(height: 20),

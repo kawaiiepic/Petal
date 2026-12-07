@@ -122,6 +122,11 @@ class AppRouter {
         routes: [
           GoRoute(path: '/', builder: (context, state) => const HomePage()),
           ..._libraryRoutes(),
+          GoRoute(
+            path: '/addons',
+            pageBuilder: (context, state) =>
+                _navigationPage(state, const AddonsPage()),
+          ),
           _searchRoute(),
           GoRoute(
             path: '/settings',
@@ -265,7 +270,6 @@ class AppRouter {
           child: const HomeCustomizationPage(popup: true),
         ),
       ),
-      GoRoute(path: '/addons', builder: (context, state) => AddonsPage()),
       GoRoute(path: '/offline', builder: (context, state) => OfflinePage()),
       GoRoute(path: '/login', builder: (context, state) => LoginPage()),
       GoRoute(

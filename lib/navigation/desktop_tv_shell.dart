@@ -1,6 +1,5 @@
 import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
-import 'package:flutter/rendering.dart' show SystemMouseCursors;
 import 'package:petal/models/library/collection_section.dart';
 import 'package:petal/navigation/desktop_media_tabs.dart';
 import 'package:petal/api/retained_player.dart';

@@ -212,7 +212,7 @@ class _AppNavigationState extends State<AppNavigation> {
                                       _compactDockAction(selectedDestination.icon),
                                       const SizedBox(width: 8),
                                       Expanded(child: RetainedPlayerButton(
-                                        media: retained!, mobile: true, collapsed: true)),
+                                        media: retained, mobile: true, collapsed: true)),
                                       const SizedBox(width: 8),
                                       _compactDockAction(DockDestination.search.icon),
                                     ])
@@ -220,7 +220,7 @@ class _AppNavigationState extends State<AppNavigation> {
                                       mainAxisSize: MainAxisSize.min, children: [
                                         if (miniVisible) ...[
                                           Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
-                                            child: RetainedPlayerButton(media: retained!, mobile: true)),
+                                            child: RetainedPlayerButton(media: retained, mobile: true)),
                                           const SizedBox(height: 6),
                                         ],
                                         IosNavigationDock(

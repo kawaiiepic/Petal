@@ -2,7 +2,6 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey, KeyDownEvent;
 import 'dart:async';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:go_router/go_router.dart';
-import 'package:flutter/widgets.dart' show KeyEventResult;
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class SearchField extends StatefulWidget {

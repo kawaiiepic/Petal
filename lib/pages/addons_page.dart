@@ -5,7 +5,8 @@ import 'package:petal/models/addon.dart';
 import 'package:petal/theme/app_typography.dart';
 import 'package:petal/widgets/addons/addon_tile.dart';
 import 'package:petal/widgets/addons/recommend_addon_tile.dart';
-import 'package:petal/widgets/back_button.dart';
+import 'package:petal/widgets/library/library_page_frame.dart';
+import 'package:petal/widgets/library/library_page_header.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class AddonsPage extends StatefulWidget {
@@ -25,7 +26,14 @@ class _AddonsPageState extends State<AddonsPage> {
     _reloadAddons();
   }
 
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
   void _reloadAddons() {
+    if (!mounted) return;
     setState(() {
       _addonsFuture = ApiCache.getAddons();
     });
@@ -89,10 +97,12 @@ class _AddonsPageState extends State<AddonsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      headers: [
-        AppBar(title: const Text('Addons'), leading: [BackButton()]),
-      ],
+    return LibraryPageFrame(
+      header: const LibraryPageHeader(
+        title: 'Add-ons',
+        description: 'Manage the catalogs and services available in Petal.',
+        icon: LucideIcons.puzzle,
+      ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -130,10 +140,20 @@ class _AddonsPageState extends State<AddonsPage> {
                           final url = _textController.text.trim();
                           if (url.isEmpty) return;
 
-                          await BackendApi.addUserAddon(url, false);
-
-                          _textController.clear();
-                          _reloadAddons();
+                          try {
+                            await BackendApi.addUserAddon(url, false);
+                            if (!mounted) return;
+                            _textController.clear();
+                            _reloadAddons();
+                          } catch (_) {
+                            if (!context.mounted) return;
+                            showToast(
+                              context: context,
+                              builder: (_, _) => const Text(
+                                'Could not add that add-on. It may already be installed.',
+                              ),
+                            );
+                          }
                         },
                       ),
                     ),
@@ -161,11 +181,6 @@ class _AddonsPageState extends State<AddonsPage> {
               spacing: 8,
               children: [
                 _sectionTitle('Recommended widgets'),
-                RecommendAddonTile(
-                  manfiestUrl: 'https://v3-cinemeta.strem.io/manifest.json',
-                  requireConfig: false,
-                  onAdded: _reloadAddons,
-                ),
                 RecommendAddonTile(
                   manfiestUrl: 'https://comet.elfhosted.com/manifest.json',
                   requireConfig: true,

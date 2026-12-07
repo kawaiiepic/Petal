@@ -16,27 +16,16 @@ class AddonTile extends StatefulWidget {
 }
 
 class _AddonTileState extends State<AddonTile> {
-  String name = '';
-  String desc = '';
-  String? logo;
   bool _open = false;
 
   @override
-  void initState() {
-    super.initState();
-    initManifest();
-  }
-
-  Future<void> initManifest() async {
-    setState(() {
-      name = widget.addon.manifest?['name']?.toString() ?? '';
-      desc = widget.addon.manifest?['description']?.toString() ?? '';
-      logo = widget.addon.manifest?['logo']?.toString();
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final addon = widget.addon;
+    final manifest = addon.manifest;
+    final fallbackName =
+        addon.manifestUrl == 'https://v3-cinemeta.strem.io/manifest.json'
+        ? 'Cinemeta'
+        : addon.manifestUrl;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -47,9 +36,11 @@ class _AddonTileState extends State<AddonTile> {
             GestureDetector(
               onTap: () => setState(() => _open = !_open),
               child: AddonHeader(
-                name: name,
-                desc: desc,
-                logo: logo,
+                name: manifest?['name']?.toString() ?? fallbackName,
+                desc: addon.isLocked
+                    ? 'Required add-on · ${manifest?['description'] ?? 'Cannot be removed'}'
+                    : manifest?['description']?.toString() ?? '',
+                logo: manifest?['logo']?.toString(),
                 actions: [
                   IconButton(
                     variance: ButtonVariance.text,
@@ -59,7 +50,7 @@ class _AddonTileState extends State<AddonTile> {
                       _open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
                     ),
                   ),
-                  widget.addon.forced == 1
+                  addon.isLocked
                       ? IconButton(
                           variance: ButtonVariance.text,
                           density: ButtonDensity.iconDense,
@@ -85,24 +76,28 @@ class _AddonTileState extends State<AddonTile> {
                     resource.name[0].toUpperCase() + resource.name.substring(1),
                   ),
                   style: ButtonStyle.primary(density: ButtonDensity.dense),
-                  onChanged: (selected) {
-                    setState(() {
-                      // value is inverted: selected=true means show ON = resource disabled
-                      if (selected) {
-                        widget.addon.enabledResources.remove(resource.name);
-                        BackendApi.delAddonResource(
-                          widget.addon.id,
-                          resource.name,
-                        );
-                      } else {
-                        widget.addon.enabledResources.add(resource.name);
-                        BackendApi.addAddonResource(
-                          widget.addon.id,
-                          resource.name,
-                        );
-                      }
-                    });
-                  },
+                  onChanged: addon.isLocked
+                      ? null
+                      : (selected) {
+                          setState(() {
+                            // value is inverted: selected=true means show ON = resource disabled
+                            if (selected) {
+                              widget.addon.enabledResources.remove(
+                                resource.name,
+                              );
+                              BackendApi.delAddonResource(
+                                widget.addon.id,
+                                resource.name,
+                              );
+                            } else {
+                              widget.addon.enabledResources.add(resource.name);
+                              BackendApi.addAddonResource(
+                                widget.addon.id,
+                                resource.name,
+                              );
+                            }
+                          });
+                        },
                 );
               }).toList(),
             ),
