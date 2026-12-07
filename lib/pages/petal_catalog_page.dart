@@ -1,5 +1,3 @@
-import 'package:petal/api/petal_catalog.dart';
-import 'package:petal/widgets/catalog/petal_catalog_shelf.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/widgets/media/media_card.dart';
 import 'package:go_router/go_router.dart';
@@ -86,12 +84,8 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
   Widget build(BuildContext context) {
     final genre = _choosingGenre;
     return Scaffold(
-      headers: [AppBar(title: const Text('Petal Catalog'), leading: [BackButton()])],
+      headers: [AppBar(title: const Text('Browse movies and TV'), leading: [BackButton()])],
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        if (_provider == null && _genre == null && genre == null && _page == 1) ...[
-          for (final feed in CatalogFeed.values) PetalCatalogShelf(feed: feed),
-          const SizedBox(height: 16),
-        ],
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final type in ['movie', 'tv'])
             PetalButton.outline(

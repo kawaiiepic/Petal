@@ -6,7 +6,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/pages/addons_page.dart';
-import 'package:petal/pages/petal_catalog_page.dart';
+import 'package:petal/widgets/back_button.dart' as petal;
 import 'package:petal/router/app_router.dart';
 import 'package:petal/theme/app_theme.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -15,7 +15,7 @@ import 'package:sizer/sizer.dart';
 import 'support/recording_adapter.dart';
 
 void main() {
-  testWidgets('Addons opens the built-in catalog and Back returns to Addons', (tester) async {
+  testWidgets('Addons manages Home rows and optional widgets with compact controls', (tester) async {
     SharedPreferences.setMockInitialValues({});
     BackendApi.dio = Dio()..httpClientAdapter = (RecordingAdapter()
       ..respond = (_) => jsonBody({'result': [], 'results': [], 'total_pages': 0}));
@@ -40,7 +40,7 @@ void main() {
     expect(find.text('Install'), findsNWidgets(2));
     expect(await BuiltinAddon.transcript.enabled(), isFalse);
     expect(await BuiltinAddon.openSubtitles.enabled(), isFalse);
-    await tester.tap(find.text('Features').first);
+    await tester.tap(find.byIcon(LucideIcons.slidersHorizontal).first);
     await transition();
     await tester.ensureVisible(find.text('Trending TV'));
     await tester.tap(find.text('Trending TV'));
@@ -52,16 +52,15 @@ void main() {
     await transition();
     expect(await BuiltinAddon.openSubtitles.enabled(), isTrue);
     expect(find.text('Install'), findsOneWidget);
-    final catalog = find.text('Browse');
-    await tester.ensureVisible(catalog);
-    await tester.tap(catalog);
+    expect(find.text('Browse'), findsNothing);
+    expect(find.descendant(of: find.byType(AddonsPage), matching: find.byType(petal.BackButton)), findsNothing);
+    final remove = find.byIcon(LucideIcons.trash2);
+    await tester.ensureVisible(remove);
+    await tester.tap(remove);
     await transition();
-    expect(find.byType(PetalCatalogPage), findsOneWidget);
-    expect(find.text('Movies'), findsWidgets);
+    expect(await BuiltinAddon.openSubtitles.enabled(), isFalse);
+    expect(find.text('Install'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
-    router.pop();
-    await transition();
-    expect(find.byType(AddonsPage), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     router.dispose();
   });

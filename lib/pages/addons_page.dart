@@ -1,5 +1,4 @@
 import 'package:petal/api/builtin_addons.dart';
-import 'package:go_router/go_router.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/api_cache.dart';
 import 'package:petal/api/backend/backend_api.dart';
@@ -8,7 +7,6 @@ import 'package:petal/api/home_layout.dart';
 import 'package:petal/api/petal_catalog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:petal/widgets/addons/addon_tile.dart';
-import 'package:petal/widgets/back_button.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class AddonsPage extends StatefulWidget {
@@ -39,7 +37,7 @@ class _AddonsPageState extends State<AddonsPage> {
   Widget _sectionTitle(String title) {
     return Align(
       alignment: Alignment.centerLeft,
-      child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+      child: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
     );
   }
 
@@ -58,7 +56,7 @@ class _AddonsPageState extends State<AddonsPage> {
             ApiCache.refreshAddons();
             _reloadAddons();
           },
-          child: const Text('Retry installed widgets'),
+          child: const Text('Retry installed widgets', style: TextStyle(fontSize: 11)),
         );
       }
       if (!snapshot.hasData)
@@ -139,7 +137,7 @@ class _AddonsPageState extends State<AddonsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       headers: [
-        AppBar(title: const Text('Addons'), leading: [BackButton()]),
+        AppBar(title: const Text('Addons', style: TextStyle(fontSize: 16))),
       ],
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -154,6 +152,7 @@ class _AddonsPageState extends State<AddonsPage> {
                 _sectionTitle('Addon URL'),
                 TextField(
                   controller: _textController,
+                  style: const TextStyle(fontSize: 12),
                   hintText: 'https://example.com (full manifest url)',
                   features: [
                     InputFeature.leading(
@@ -206,7 +205,6 @@ class _AddonsPageState extends State<AddonsPage> {
                   listenable: HomeLayout.instance,
                   builder: (context, _) => AddonTile(
                     name: 'Petal Catalog',
-                    onBrowse: () => context.push('/petal-catalog'),
                     features: [
                       for (final feed in CatalogFeed.values)
                         (
