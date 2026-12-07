@@ -2,7 +2,6 @@ import 'package:petal/models/catalog.dart';
 import 'package:petal/models/catalog_item.dart';
 import 'package:petal/widgets/catalog/catalog_item_widget.dart';
 import 'package:petal/widgets/home_section.dart';
-import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class CatalogRow extends StatelessWidget {
@@ -26,19 +25,17 @@ class CatalogRow extends StatelessWidget {
         : catalog == null
         ? 'Popular ― Movie'
         : '${catalog!.name} ― $label';
-    return HomeSection(
+    return HomeSection.posters(
       title: title,
-      child: PosterCardShelf(
-        itemCount: catalogItems?.length ?? 10,
-        itemBuilder: (context, index) {
-          final item = catalogItems?[index];
-          return CatalogItemWidget(
-            key: ValueKey(item?.id ?? 'skeleton-$index'),
-            catalogItem: item,
-            rank: ranked && item != null && index < 10 ? index + 1 : null,
-          );
-        },
-      ),
+      itemCount: catalogItems?.length ?? 10,
+      itemBuilder: (context, index) {
+        final item = catalogItems?[index];
+        return CatalogItemWidget(
+          key: ValueKey(item?.id ?? 'skeleton-$index'),
+          catalogItem: item,
+          rank: ranked && item != null && index < 10 ? index + 1 : null,
+        );
+      },
     );
   }
 }

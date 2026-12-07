@@ -1,3 +1,5 @@
+import 'package:petal/widgets/media/media_shelf.dart';
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'package:sizer/sizer.dart';
 
@@ -10,6 +12,32 @@ class HomeSection extends StatelessWidget {
     this.padding,
     this.editorial = false,
   });
+
+  HomeSection.posters({
+    Key? key,
+    required String title,
+    required int itemCount,
+    required IndexedWidgetBuilder itemBuilder,
+  }) : this(
+         key: key,
+         title: title,
+         child: PosterCardShelf(itemCount: itemCount, itemBuilder: itemBuilder),
+       );
+
+  HomeSection.landscape({
+    Key? key,
+    required String title,
+    required int itemCount,
+    required IndexedWidgetBuilder itemBuilder,
+  }) : this(
+         key: key,
+         title: title,
+         child: MediaShelf(
+           orientation: Orientation.landscape,
+           itemCount: itemCount,
+           itemBuilder: itemBuilder,
+         ),
+       );
 
   final String title;
   final Widget child;

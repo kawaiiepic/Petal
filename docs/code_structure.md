@@ -31,7 +31,7 @@ The aggregate files contain exports rather than implementations.
 
 Data models do not belong in pages or API service files. Parsing helpers should
 remain separate from network writes and progress orchestration. Shared widgets
-such as `CastCard` and `PosterFallback` keep overview pages consistent.
+such as `CastCard` and `MediaCard` keep overview pages consistent.
 
 The `/` route uses `pages/home_page.dart`. Artwork collections use `MediaShelf`,
 which owns scroll controllers, spacing, sizing, and horizontal arrows. Its
