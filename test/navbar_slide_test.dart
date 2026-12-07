@@ -48,6 +48,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     router.go('/next', extra: NavbarSlide.fromRight);
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
     expect(tester.getCenter(find.text('/next')).dx, closeTo(center, .01));
     await tester.pumpAndSettle();
   });
