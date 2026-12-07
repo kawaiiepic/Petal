@@ -71,6 +71,10 @@ void main() {
       );
       menu(tester).last.onPressed!(tester.element(find.byType(MediaCard)));
       expect(customActions, 1);
+      final originalTile = tester.widget<HoverableItem>(find.byType(HoverableItem));
+      UserLibrary.watchlist.value = {'movie:7'};
+      await tester.pump();
+      expect(tester.widget<HoverableItem>(find.byType(HoverableItem)), same(originalTile));
       UserLibrary.watchlist.value = {'movie:42'};
       await tester.pumpAndSettle();
       expect(labels(), contains('Remove from Watchlist'));

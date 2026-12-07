@@ -1,6 +1,6 @@
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:go_router/go_router.dart';
-import 'package:petal/api/tmdb/tmdb.dart';
+import 'package:petal/widgets/media/title_metadata_builder.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/watch_history/day_watch.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -13,8 +13,9 @@ class DayWatchTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isShow = item.type == MediaType.show;
-    return FutureBuilder(
-      future: isShow ? TMDB.tvShow(item.tmdbId) : TMDB.movie(item.tmdbId),
+    return TitleMetadataBuilder(
+      tmdbId: item.tmdbId,
+      type: item.type,
       builder: (context, snapshot) {
         final name = snapshot.hasData
             ? (isShow

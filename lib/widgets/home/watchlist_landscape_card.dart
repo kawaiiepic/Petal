@@ -2,7 +2,7 @@ import 'package:petal/models/tmdb/tmdb_show.dart';
 import 'package:petal/widgets/watch_meta_overlay.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
-import 'package:petal/api/tmdb/tmdb.dart';
+import 'package:petal/widgets/media/title_metadata_builder.dart';
 import 'package:petal/models/library/library_title.dart';
 import 'package:petal/models/media_card_target.dart';
 import 'package:petal/models/media_type.dart';
@@ -22,8 +22,9 @@ class WatchlistLandscapeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isShow = item.type == MediaType.show;
-    return FutureBuilder(
-      future: isShow ? TMDB.tvShow(item.tmdbId) : TMDB.movie(item.tmdbId),
+    return TitleMetadataBuilder(
+      tmdbId: item.tmdbId,
+      type: item.type,
       builder: (context, snapshot) {
         String? image;
         String name = '';

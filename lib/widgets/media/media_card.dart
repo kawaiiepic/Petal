@@ -65,6 +65,13 @@ class MediaCard extends StatefulWidget {
 }
 
 class _MediaCardState extends State<MediaCard> {
+  static final _menuUpdates = Listenable.merge([
+    UserLibrary.watchlist,
+    UserLibrary.pendingWatched,
+    BackendCache.watchHistory,
+  ]);
+  ({bool inWatchlist, bool saving, bool watched})? _menuState;
+
   Future<int?>? _idFuture;
   Future<String?>? _logo;
   Future<MediaPlatform?>? _platform;
@@ -79,6 +86,7 @@ class _MediaCardState extends State<MediaCard> {
   void initState() {
     super.initState();
     _load();
+    _menuUpdates.addListener(_updateMenu);
     BackendCache.watchHistory.addListener(_resolveProgressTarget);
     BackendCache.continueWatching.addListener(_resolveProgressTarget);
   }
@@ -199,6 +207,7 @@ class _MediaCardState extends State<MediaCard> {
   void dispose() {
     BackendCache.watchHistory.removeListener(_resolveProgressTarget);
     BackendCache.continueWatching.removeListener(_resolveProgressTarget);
+    _menuUpdates.removeListener(_updateMenu);
     super.dispose();
   }
 
@@ -327,6 +336,23 @@ class _MediaCardState extends State<MediaCard> {
     }
   }
 
+  ({bool inWatchlist, bool saving, bool watched})? _readMenuState() {
+    final id = _resolvedId;
+    final target = widget.target;
+    if (widget.isLoading || !widget.showDefaultContextMenu ||
+        id == null || target == null) return null;
+    return (
+      inWatchlist: UserLibrary.isInWatchlist(id, target.type),
+      saving: UserLibrary.isChangingWatched(id, target.type),
+      watched: _watched,
+    );
+  }
+
+  void _updateMenu() {
+    final next = _readMenuState();
+    if (next != _menuState) setState(() => _menuState = next);
+  }
+
   List<MenuItem> _contextItems() {
     final target = widget.target;
     final defaults = <MenuItem>[];
@@ -340,9 +366,8 @@ class _MediaCardState extends State<MediaCard> {
           ),
         );
       if (target != null) {
-        final inWatchlist =
-            _resolvedId != null &&
-            UserLibrary.isInWatchlist(_resolvedId!, target.type);
+        final inWatchlist = _menuState?.inWatchlist ?? false;
+        final saving = _menuState?.saving ?? false;
         defaults.addAll([
           MenuButton(
             leading: const Icon(LucideIcons.server),
@@ -377,16 +402,13 @@ class _MediaCardState extends State<MediaCard> {
           MenuButton(
             leading: const Icon(LucideIcons.check),
             child: Text(
-              _resolvedId != null &&
-                      UserLibrary.isChangingWatched(_resolvedId!, target.type)
+              saving
                   ? 'Saving watch status…'
-                  : _watched
+                  : (_menuState?.watched ?? false)
                   ? 'Mark as Unwatched'
                   : 'Mark as Watched',
             ),
-            onPressed:
-                _resolvedId != null &&
-                    UserLibrary.isChangingWatched(_resolvedId!, target.type)
+            onPressed: saving
                 ? null
                 : (_) => _run(() => _libraryAction(_toggleWatched)),
           ),
@@ -412,120 +434,113 @@ class _MediaCardState extends State<MediaCard> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        UserLibrary.watchlist,
-        UserLibrary.ratings,
-        UserLibrary.pendingWatched,
-        BackendCache.watchHistory,
-      ]),
-      builder: (context, _) => Semantics(
-        label: widget.semanticLabel ?? widget.label,
-        button:
+    _menuState = _readMenuState();
+    return Semantics(
+      label: widget.semanticLabel ?? widget.label,
+      button:
+          !widget.isLoading &&
+          (widget.onTap != null || widget.target != null),
+      child: HoverableItem(
+        orientation: widget.orientation,
+        onTap:
             !widget.isLoading &&
-            (widget.onTap != null || widget.target != null),
-        child: HoverableItem(
-          orientation: widget.orientation,
-          onTap:
-              !widget.isLoading &&
-                  (widget.onTap != null || widget.target != null)
-              ? _open
-              : null,
-          contextItems: widget.isLoading ? const [] : _contextItems(),
-          extraWidget: widget.isLoading
-              ? null
-              : Stack(
-                  children: [
-                    if (_logo != null)
-                      Positioned(
-                        top: 12,
-                        left: 12,
-                        right: 12,
-                        child: IgnorePointer(
-                          child: SizedBox(
-                            height: 36,
-                            child: Align(
-                              alignment: Alignment.topLeft,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 140,
-                                ),
-                                child: FutureBuilder<String?>(
-                                  future: _logo,
-                                  builder: (context, snapshot) =>
-                                      snapshot.hasData
-                                      ? MediaTitleLogo(url: snapshot.data!)
-                                      : const SizedBox.shrink(),
-                                ),
+                (widget.onTap != null || widget.target != null)
+            ? _open
+            : null,
+        contextItems: widget.isLoading ? const [] : _contextItems(),
+        extraWidget: widget.isLoading
+            ? null
+            : Stack(
+                children: [
+                  if (_logo != null)
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      right: 12,
+                      child: IgnorePointer(
+                        child: SizedBox(
+                          height: 36,
+                          child: Align(
+                            alignment: Alignment.topLeft,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                maxWidth: 140,
+                              ),
+                              child: FutureBuilder<String?>(
+                                future: _logo,
+                                builder: (context, snapshot) =>
+                                    snapshot.hasData
+                                    ? MediaTitleLogo(url: snapshot.data!)
+                                    : const SizedBox.shrink(),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    if (widget.overlay != null) widget.overlay!,
-                    if (widget.showProgress &&
-                        (widget.progress != null ||
-                            (_resolvedId != null && widget.target != null)))
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: MediaProgressBar(
-                          progress: widget.progress,
-                          target: widget.target == null
-                              ? null
-                              : MediaCardTarget(
-                                  tmdbId: _resolvedId,
-                                  imdbId: widget.target!.imdbId,
-                                  type: widget.target!.type,
-                                  season: widget.target!.season,
-                                  episode: widget.target!.episode,
+                    ),
+                  if (widget.overlay != null) widget.overlay!,
+                  if (widget.showProgress &&
+                      (widget.progress != null ||
+                          (_resolvedId != null && widget.target != null)))
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: MediaProgressBar(
+                        progress: widget.progress,
+                        target: widget.target == null
+                            ? null
+                            : MediaCardTarget(
+                                tmdbId: _resolvedId,
+                                imdbId: widget.target!.imdbId,
+                                type: widget.target!.type,
+                                season: widget.target!.season,
+                                episode: widget.target!.episode,
+                              ),
+                      ),
+                    ),
+                  if (_resolvedId != null && widget.target != null)
+                    Positioned(
+                      top: 48,
+                      right: 12,
+                      child: RatingIndicator(
+                        tmdbId: _resolvedId!,
+                        type: widget.target!.type,
+                      ),
+                    ),
+                  if (_platform != null || widget.topRightAccessory != null)
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: FutureBuilder<MediaPlatform?>(
+                        future: _platform,
+                        builder: (context, snapshot) {
+                          final platform = snapshot.connectionState ==
+                                  ConnectionState.done
+                              ? snapshot.data
+                              : null;
+                          return Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 6,
+                            children: [
+                              if (widget.topRightAccessory != null)
+                                widget.topRightAccessory!,
+                              if (platform != null)
+                                SizedBox.square(
+                                  dimension: 21,
+                                  child: MediaPlatformBadge(platform: platform),
                                 ),
-                        ),
+                            ],
+                          );
+                        },
                       ),
-                    if (_resolvedId != null && widget.target != null)
-                      Positioned(
-                        top: 48,
-                        right: 12,
-                        child: RatingIndicator(
-                          tmdbId: _resolvedId!,
-                          type: widget.target!.type,
-                        ),
-                      ),
-                    if (_platform != null || widget.topRightAccessory != null)
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: FutureBuilder<MediaPlatform?>(
-                          future: _platform,
-                          builder: (context, snapshot) {
-                            final platform = snapshot.connectionState ==
-                                    ConnectionState.done
-                                ? snapshot.data
-                                : null;
-                            return Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 6,
-                              children: [
-                                if (widget.topRightAccessory != null)
-                                  widget.topRightAccessory!,
-                                if (platform != null)
-                                  SizedBox.square(
-                                    dimension: 21,
-                                    child: MediaPlatformBadge(platform: platform),
-                                  ),
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                  ],
-                ),
-          image: widget.isLoading
-              ? const MediaArtworkPlaceholder(loading: true)
-              : widget.image ??
-                    MediaArtwork(imageUrl: widget.imageUrl, cacheWidth: 780),
-        ),
+                    ),
+                ],
+              ),
+        image: widget.isLoading
+            ? const MediaArtworkPlaceholder(loading: true)
+            : widget.image ??
+                  MediaArtwork(imageUrl: widget.imageUrl, cacheWidth: 780),
       ),
     );
   }
