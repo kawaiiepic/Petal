@@ -5,10 +5,71 @@ import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private var token: String?
+  private var registrations = [FlutterResult]()
+  private var pushChannel: FlutterMethodChannel?
+  private let pushDelegate = PartyNotificationDelegate()
+
+  override func application(_ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+    let launched = super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    UNUserNotificationCenter.current().delegate = pushDelegate
+    return launched
+  }
+
+  override func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+    super.application(application, didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)
+    let next = deviceToken.map { String(format: "%02x", $0) }.joined()
+    let changed = token != next
+    token = next
+    let waiting = registrations
+    registrations.removeAll()
+    waiting.forEach { $0(registration(next)) }
+    if changed && waiting.isEmpty { pushChannel?.invokeMethod("refresh", arguments: nil) }
+  }
+
+  override func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+    super.application(application, didFailToRegisterForRemoteNotificationsWithError: error)
+    token = nil
+    let waiting = registrations
+    registrations.removeAll()
+    waiting.forEach { $0(FlutterError(code: "registration", message: error.localizedDescription, details: nil)) }
+  }
+
+  private func registration(_ token: String) -> [String: String] {
+    #if DEBUG
+    return ["token": token, "environment": "sandbox"]
+    #else
+    return ["token": token, "environment": "production"]
+    #endif
+  }
+
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let messenger = engineBridge.applicationRegistrar.messenger()
     let center = UNUserNotificationCenter.current()
+    let push = FlutterMethodChannel(name: "petal/invite-push", binaryMessenger: messenger)
+    pushChannel = push
+    pushDelegate.onInvite = { push.invokeMethod("opened", arguments: nil) }
+    push.setMethodCallHandler { [weak self] call, result in
+      guard let self else { result(nil); return }
+      if call.method == "consumeInvite" {
+        let store = UserDefaults.standard
+        let pending = store.bool(forKey: "petal.openInvite")
+        store.removeObject(forKey: "petal.openInvite")
+        result(pending)
+        return
+      }
+      guard call.method == "register" else { result(FlutterMethodNotImplemented); return }
+      center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+        DispatchQueue.main.async {
+          guard granted else { result(nil); return }
+          if let token = self.token { result(self.registration(token)); return }
+          self.registrations.append(result)
+          if self.registrations.count == 1 { UIApplication.shared.registerForRemoteNotifications() }
+        }
+      }
+    }
     FlutterMethodChannel(name: "petal/release-alerts", binaryMessenger: messenger)
       .setMethodCallHandler { call, result in
         if call.method == "authorize" {
@@ -63,5 +124,23 @@ import UserNotifications
         result((attributes[.systemFreeSize] as? NSNumber)?.int64Value)
       } catch { result(FlutterError(code: "storage", message: error.localizedDescription, details: nil)) }
     }
+  }
+}
+
+private final class PartyNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
+  var onInvite: (() -> Void)?
+
+  func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+    completionHandler(notification.request.content.userInfo["petal_kind"] == nil ? [] : [.banner, .sound])
+  }
+
+  func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void) {
+    if response.notification.request.content.userInfo["petal_kind"] as? String == "invite" {
+      UserDefaults.standard.set(true, forKey: "petal.openInvite")
+      DispatchQueue.main.async { self.onInvite?() }
+    }
+    completionHandler()
   }
 }
