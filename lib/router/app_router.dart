@@ -1,3 +1,4 @@
+import 'package:petal/pages/petal_catalog_page.dart';
 import 'package:petal/router/petal_links.dart';
 import 'package:petal/models/library/collection_section.dart';
 import 'package:petal/api/retained_player.dart';
@@ -265,6 +266,7 @@ class AppRouter {
           child: const HomeCustomizationPage(popup: true),
         ),
       ),
+      GoRoute(path: '/petal-catalog', builder: (context, state) => const PetalCatalogPage()),
       GoRoute(path: '/addons', builder: (context, state) => AddonsPage()),
       GoRoute(path: '/offline', builder: (context, state) => OfflinePage()),
       GoRoute(path: '/login', builder: (context, state) => LoginPage()),

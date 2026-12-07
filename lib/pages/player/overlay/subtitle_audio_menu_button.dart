@@ -1,3 +1,4 @@
+import 'package:petal/api/builtin_addons.dart';
 import 'package:petal/pages/player/overlay/player_glass_panel.dart';
 import 'package:petal/api/playback_preferences.dart';
 import 'package:petal/api/open_subtitles_api.dart';
@@ -122,6 +123,9 @@ class SubtitleAudioMenuButton extends StatelessWidget {
 
   Future<void> _open(BuildContext context) async {
     final anchor = playerMenuAnchor(context);
+    final transcriptEnabled = await BuiltinAddon.transcript.enabled();
+    final subtitlesEnabled = await BuiltinAddon.openSubtitles.enabled();
+    if (!context.mounted) return;
     bool? subtitles;
     bool transcript = false;
     await showPlayerMenu(
@@ -130,7 +134,7 @@ class SubtitleAudioMenuButton extends StatelessWidget {
         PlayerMenuAction(
           label: 'Subtitles · ${player.state.track.subtitle.id == 'no' ? 'Off' : player.state.track.subtitle.language ?? 'Auto'}',
           icon: const Icon(LucideIcons.typeOutline), onPressed: () => subtitles = true),
-        PlayerMenuAction(label: 'Subtitle transcript', icon: const Icon(LucideIcons.fileText),
+        if (transcriptEnabled) PlayerMenuAction(label: 'Subtitle transcript', icon: const Icon(LucideIcons.fileText),
           onPressed: () => transcript = true),
         PlayerMenuAction(
           label: 'Audio · ${player.state.track.audio.language ?? 'Auto'}',
@@ -150,7 +154,7 @@ class SubtitleAudioMenuButton extends StatelessWidget {
           PlayerMenuAction(label: 'Off',
             icon: current == 'no' ? const Icon(LucideIcons.check) : null,
             onPressed: () => selected = SubtitleTrack.no()),
-          if (mediaId > 0) PlayerMenuAction(label: 'Find on OpenSubtitles',
+          if (mediaId > 0 && subtitlesEnabled) PlayerMenuAction(label: 'Find on OpenSubtitles',
             icon: const Icon(LucideIcons.search), onPressed: () => online = true),
           for (final track in player.state.tracks.subtitle.where((t) => t.id != 'auto' && t.id != 'no'))
             PlayerMenuAction(label: track.title ?? track.language ?? track.id,

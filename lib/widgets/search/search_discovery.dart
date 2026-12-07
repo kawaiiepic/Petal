@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/api_cache.dart';
 import 'package:petal/models/catalog_item.dart';
@@ -120,6 +121,10 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
                           fontSize: 34,
                           fontWeight: FontWeight.w800,
                         ),
+                      ),
+                      PetalButton.outline(
+                        onPressed: () => context.push('/petal-catalog'),
+                        child: const Text('Browse by genre or provider'),
                       ),
                       SearchField(placeholder: 'Shows, Movies, Actors, and More',
                         onSubmitted: widget.onSearch),

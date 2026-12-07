@@ -20,6 +20,8 @@ class _AddonTileState extends State<AddonTile> {
   String desc = '';
   String? logo;
   bool _open = false;
+  bool _saving = false;
+  String? _saveError;
 
   @override
   void initState() {
@@ -80,32 +82,32 @@ class _AddonTileState extends State<AddonTile> {
               runSpacing: 8,
               children: widget.addon.resources.map((resource) {
                 return Toggle(
-                  value: !widget.addon.enabledResources.contains(resource.name),
+                  value: widget.addon.enabledResources.contains(resource.name),
                   child: Text(
                     resource.name[0].toUpperCase() + resource.name.substring(1),
                   ),
                   style: ButtonStyle.primary(density: ButtonDensity.dense),
-                  onChanged: (selected) {
-                    setState(() {
-                      // value is inverted: selected=true means show ON = resource disabled
+                  onChanged: _saving ? null : (selected) async {
+                    setState(() { _saving = true; _saveError = null; });
+                    try {
+                      final addon = widget.addon;
                       if (selected) {
-                        widget.addon.enabledResources.remove(resource.name);
-                        BackendApi.delAddonResource(
-                          widget.addon.id,
-                          resource.name,
-                        );
+                        await BackendApi.addAddonResource(addon.id, resource.name);
+                        addon.enabledResources.add(resource.name);
                       } else {
-                        widget.addon.enabledResources.add(resource.name);
-                        BackendApi.addAddonResource(
-                          widget.addon.id,
-                          resource.name,
-                        );
+                        await BackendApi.delAddonResource(addon.id, resource.name);
+                        addon.enabledResources.remove(resource.name);
                       }
-                    });
+                    } catch (_) {
+                      if (mounted) setState(() => _saveError = 'Could not save addon settings. Try again.');
+                    } finally {
+                      if (mounted) setState(() => _saving = false);
+                    }
                   },
                 );
               }).toList(),
             ),
+            if (_saveError != null) Text(_saveError!),
             if (_open)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

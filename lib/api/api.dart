@@ -86,12 +86,14 @@ class Api {
         ? 'https://cinemeta-catalogs.strem.io'
         : addon.baseUrl;
 
-    const allowed = {'top', 'year', 'imdbRating'};
-
     for (final cat in manifest['catalogs']) {
       final id = cat['id'];
       final type = cat['type'];
-      if (!allowed.contains(id)) continue;
+      if (id is! String || (type != 'movie' && type != 'series')) continue;
+      final extraFields = cat['extra'];
+      if (extraFields is List &&
+          extraFields.any((field) => field is Map && field['isRequired'] == true)) continue;
+      if (cat['extraRequired'] is List && (cat['extraRequired'] as List).isNotEmpty) continue;
 
       final extras = <CatalogExtra>[];
 
@@ -112,7 +114,7 @@ class Api {
 
       catalogs.add(
         Catalog(
-          name: cat['name'],
+          name: cat['name'] ?? id,
           type: type,
           id: id,
           extra: extras,

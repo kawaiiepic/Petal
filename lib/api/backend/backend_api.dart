@@ -236,12 +236,14 @@ class BackendApi {
     await BackendApi.dio.post(
       "${Api.ServerUrl}/addons/$addonId/resources/$resource",
     );
+    ApiCache.refreshAddons();
   }
 
   static Future<void> delAddonResource(String addonId, String resource) async {
     await BackendApi.dio.delete(
       "${Api.ServerUrl}/addons/$addonId/resources/$resource",
     );
+    ApiCache.refreshAddons();
   }
 
   static Future<List<Addon>> fetchUserAddons() async {

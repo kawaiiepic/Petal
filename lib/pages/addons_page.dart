@@ -1,3 +1,5 @@
+import 'package:petal/api/builtin_addons.dart';
+import 'package:go_router/go_router.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/api_cache.dart';
 import 'package:petal/api/backend/backend_api.dart';
@@ -153,6 +155,26 @@ class _AddonsPageState extends State<AddonsPage> {
                     color: Colors.white.withValues(alpha: 0.6),
                   ),
                 ),
+              ],
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                _sectionTitle('Built-in addons'),
+                PetalButton.card(onPressed: () => context.push('/petal-catalog'),
+                    child: const Text('Petal Catalog · Browse movies and TV')),
+                for (final addon in BuiltinAddon.values)
+                  FutureBuilder<bool>(
+                    future: addon.enabled(),
+                    builder: (context, snapshot) => PetalButton.card(
+                      onPressed: !snapshot.hasData ? null : () async {
+                        await addon.setEnabled(!snapshot.data!);
+                        if (mounted) setState(() {});
+                      },
+                      child: Text('${addon.label} · ${snapshot.data == null ? 'Loading' : snapshot.data! ? 'On' : 'Off'}'),
+                    ),
+                  ),
               ],
             ),
             addonsWidget(),

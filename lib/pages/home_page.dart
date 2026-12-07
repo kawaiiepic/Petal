@@ -57,6 +57,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         unawaited(_revalidate());
       }
     });
+    ApiCache.addonRevision.addListener(_onAddonsChanged);
     HomeLayout.instance.load();
     _catalogs = _loadCatalogs();
     _profileKey = BackendApi.profileCacheKey;
@@ -103,6 +104,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    ApiCache.addonRevision.removeListener(_onAddonsChanged);
     _refreshTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     BackendApi.authState.removeListener(_onProfileChanged);
@@ -127,8 +129,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'friends' => 148,
         _ => 180,
       },
-      editorial: id == 'stats' || id == 'upcoming' || id == 'friends',
+      editorial: id == 'friends',
     );
+  }
+
+  void _onAddonsChanged() {
+    setState(() {
+      _featured = null;
+      _catalogs = _loadCatalogs();
+    });
   }
 
   void _reload() {
@@ -229,8 +238,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               : Padding(padding: const EdgeInsets.only(left: tvDesktopSidebarWidth), child: error);
         }
 
-        final catalogs = snapshot.data ?? const <Catalog>[];
         final loading = snapshot.connectionState != ConnectionState.done;
+        final catalogs = loading ? const <Catalog>[] : snapshot.data ?? const <Catalog>[];
         final promoted = <String, Catalog>{};
         for (final catalog in catalogs) {
           if (catalog.id == 'top' &&
