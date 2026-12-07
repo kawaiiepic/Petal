@@ -1,3 +1,4 @@
+import 'package:petal/navigation/navigation_background.dart';
 import 'package:flutter/cupertino.dart' show CupertinoPage;
 import 'package:petal/pages/petal_catalog_page.dart';
 import 'package:petal/router/petal_links.dart';
@@ -38,7 +39,7 @@ import 'package:petal/pages/streams_page.dart';
 import 'package:petal/pages/trakt_import_page.dart';
 
 Page<void> _navigationPage(GoRouterState state, Widget child) =>
-    CupertinoPage<void>(key: state.pageKey, child: child);
+    CupertinoPage<void>(key: state.pageKey, child: NavigationBackground(child: child));
 
 List<GoRoute> _libraryRoutes() => [
   GoRoute(
@@ -50,10 +51,10 @@ List<GoRoute> _libraryRoutes() => [
       path: section.route,
       pageBuilder: (context, state) => NoTransitionPage<void>(
         key: state.pageKey,
-        child: CollectionPage(
+        child: NavigationBackground(child: CollectionPage(
           key: ValueKey(section),
           section: section,
-        ),
+        )),
       ),
     ),
   GoRoute(
@@ -72,7 +73,7 @@ GoRoute _searchRoute() => GoRoute(
   path: '/search',
   pageBuilder: (context, state) => NoTransitionPage<void>(
     key: state.pageKey,
-    child: SearchResultsPage(query: state.uri.queryParameters['q'] ?? ''),
+    child: NavigationBackground(child: SearchResultsPage(query: state.uri.queryParameters['q'] ?? '')),
   ),
 );
 

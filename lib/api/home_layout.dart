@@ -17,6 +17,8 @@ class HomeLayout extends ChangeNotifier {
     'stalled': 'Stalled',
     'rewatched': 'Most rewatched',
     'because': 'Because you watched',
+    'catalogNew': 'New releases',
+    'catalogPlatforms': 'Streaming platforms',
     'catalogs': 'Addon catalogs',
     'downloads': 'Downloads',
     'friends': 'Friends',
