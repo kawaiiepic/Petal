@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/rendering.dart' show SystemMouseCursors;
 import 'package:petal/api/api.dart';
@@ -246,7 +247,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
       context.push('/$type?$key=${Uri.encodeQueryComponent(item.id)}');
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(child: CatalogItemWidget(catalogItem: item)),
+      SizedBox(height: PosterCardShelf.posterSize(context).height, child: CatalogItemWidget(catalogItem: item)),
       const SizedBox(height: 6),
       if (item == null) ...[
         Container(height: 12, width: 74, decoration: BoxDecoration(
@@ -268,17 +269,8 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
   Widget _grid(List<CatalogItem?> items) => SliverPadding(
     padding: const EdgeInsets.symmetric(horizontal: 20),
     sliver: SliverLayoutBuilder(builder: (context, constraints) {
-      final width = constraints.crossAxisExtent;
-      final compact = TvLayout.isCompact(context);
-      final columns = compact
-          ? (width / 105).floor().clamp(2, 5).toInt()
-          : (width / 155).floor().clamp(3, 9).toInt();
-      final gap = compact ? 10.0 : 16.0;
-      final cardWidth = (width - gap * (columns - 1)) / columns;
       return SliverGrid.builder(
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: columns, crossAxisSpacing: gap, mainAxisSpacing: 16,
-          mainAxisExtent: cardWidth * 4 / 3 + 43),
+        gridDelegate: PosterGridDelegate(context, captions: true),
         itemCount: items.length,
         itemBuilder: (context, index) {
           final item = items[index];

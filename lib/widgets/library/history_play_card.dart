@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/collection_metadata.dart';
@@ -69,7 +70,7 @@ class _HistoryPlayCardState extends State<HistoryPlayCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 4,
           children: [
-            Expanded(
+            SizedBox(height: PosterCardShelf.posterSize(context).height,
               child: MediaCard(
                 orientation: Orientation.portrait,
                 label: '$title · $subtitle',

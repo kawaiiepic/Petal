@@ -1,3 +1,4 @@
+import 'package:petal/api/device_release_alerts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:petal/api/retryable_write.dart';
 
@@ -41,6 +42,7 @@ class BackendApi {
   static void _syncPresence() {
     final key = profileCacheKey;
     if (key == _presenceKey) return;
+    if (_presenceKey != null) DeviceReleaseAlerts.clear().ignore();
     _presenceKey = key;
     presence?.dispose();
     presence = null;

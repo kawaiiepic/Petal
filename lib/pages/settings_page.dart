@@ -1,3 +1,4 @@
+import 'package:petal/api/device_release_alerts.dart';
 import 'package:petal/api/release_notifications.dart';
 import 'package:petal/api/upcoming_releases.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
@@ -72,6 +73,25 @@ class _SettingsPageState extends State<SettingsPage> {
       _loadSelectedPlayer();
     }
   }
+
+  Widget _deviceAlerts(String profile) => FutureBuilder<bool>(
+    key: ValueKey('device-alerts:$profile'), future: DeviceReleaseAlerts.enabled(profile),
+    builder: (context, snapshot) => Card(child: Basic(
+      title: const Text('Device release notifications'),
+      subtitle: const Text('Notify me at 9 AM on scheduled release days, even when Petal is closed.'),
+      trailing: PetalSwitch(value: snapshot.data ?? false,
+        onChanged: !snapshot.hasData ? null : (value) async {
+          final granted = await DeviceReleaseAlerts.setEnabled(profile, value);
+          if (!mounted) return;
+          setState(() {});
+          if (!granted) {
+            showToast(context: context, builder: (_, _) => const Text('Allow Petal notifications in device settings.'));
+          } else if (value) {
+            UpcomingReleases.fetch().ignore();
+          }
+        }),
+    )),
+  );
 
   void _authChanged() {
     if (mounted) setState(() {});
@@ -502,6 +522,8 @@ class _SettingsPageState extends State<SettingsPage> {
             }),
         )),
       ),
+    if (DeviceReleaseAlerts.supported && BackendApi.profileCacheKey != null)
+      _deviceAlerts(BackendApi.profileCacheKey!),
     if (BackendApi.authState.loggedIn)
       DiscordLinkCard(key: ValueKey('discord-link:${BackendApi.authState.id}')),
     ],

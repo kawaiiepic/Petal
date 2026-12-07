@@ -1,6 +1,7 @@
 import Flutter
 import UIKit
 import Network
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -9,6 +10,45 @@ import Network
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     GeneratedPluginRegistrant.register(with: self)
+    if let registrar = registrar(forPlugin: "PetalReleaseAlerts") {
+      let center = UNUserNotificationCenter.current()
+      FlutterMethodChannel(name: "petal/release-alerts", binaryMessenger: registrar.messenger())
+        .setMethodCallHandler { call, result in
+          if call.method == "authorize" {
+            center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+              DispatchQueue.main.async { result(granted) }
+            }
+            return
+          }
+          guard call.method == "schedule", let rows = call.arguments as? [[String: Any]] else {
+            result(FlutterMethodNotImplemented)
+            return
+          }
+          let store = UserDefaults.standard
+          let key = "petal.releaseAlertIDs"
+          let old = store.stringArray(forKey: key) ?? []
+          var ids: [String] = []
+          let group = DispatchGroup()
+          for row in rows {
+            guard let millis = row["time"] as? NSNumber, let body = row["body"] as? String else { continue }
+            let date = Date(timeIntervalSince1970: millis.doubleValue / 1000)
+            guard date > Date() else { continue }
+            let identifier = "petal.release." + millis.stringValue
+            ids.append(identifier)
+            let content = UNMutableNotificationContent()
+            content.title = "Released today"
+            content.body = body
+            content.sound = .default
+            let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+            group.enter()
+            center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)) { _ in group.leave() }
+          }
+          center.removePendingNotificationRequests(withIdentifiers: old.filter { !ids.contains($0) })
+          store.set(ids, forKey: key)
+          group.notify(queue: .main) { result(nil) }
+        }
+    }
     if let controller = window?.rootViewController as? FlutterViewController {
       FlutterMethodChannel(name: "petal/network", binaryMessenger: controller.binaryMessenger).setMethodCallHandler { call, result in
         guard call.method == "wifi" else { result(FlutterMethodNotImplemented); return }

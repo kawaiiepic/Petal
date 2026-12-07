@@ -1,4 +1,4 @@
-import 'package:petal/widgets/catalog/catalog_row.dart';
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/widgets/media/media_card.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
@@ -128,7 +128,7 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
               if (snapshot.hasError) return PetalButton.outline(onPressed: () => setState(() => _refresh(page: _page)), child: const Text('Retry catalog'));
               final data = snapshot.requireData;
               final rows = data['results'] as List;
-              final size = CatalogRow.posterSize(context);
+              final size = PosterCardShelf.posterSize(context);
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (rows.isEmpty) const Text('No titles match these filters.'),
                 Wrap(spacing: 12, runSpacing: 12, children: [

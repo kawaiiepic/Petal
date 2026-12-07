@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/widgets/profile/currently_watching.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -167,9 +168,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
           if (filtered.isEmpty)
             const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(20), child: Text('No public watch history for this filter.')))
           else SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverGrid.builder(gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: compact ? 145 : 165, mainAxisSpacing: 14,
-              crossAxisSpacing: 12, childAspectRatio: .55),
+            sliver: SliverGrid.builder(gridDelegate: PosterGridDelegate(context, captions: true),
               itemCount: filtered.length,
               itemBuilder: (_, i) => PublicHistoryCard(key: ValueKey(filtered[i].key), play: filtered[i]))),
         ],

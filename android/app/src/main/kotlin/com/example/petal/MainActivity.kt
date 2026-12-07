@@ -9,8 +9,36 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var pendingPermission: MethodChannel.Result? = null
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4923) {
+            pendingPermission?.success(grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            pendingPermission = null
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "petal/release-alerts").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "authorize" -> {
+                    if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        if (pendingPermission == null) {
+                            pendingPermission = result
+                            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4923)
+                        } else result.success(false)
+                    } else result.success(getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled())
+                }
+                "schedule" -> {
+                    ReleaseAlarm.save(this, call.arguments<List<Map<String, Any>>>() ?: emptyList())
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "petal/network").setMethodCallHandler { call, result ->
             if (call.method != "wifi") result.notImplemented()
             else {

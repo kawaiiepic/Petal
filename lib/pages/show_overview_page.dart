@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/widgets/overview/overview_platform_badge.dart';
@@ -517,15 +518,9 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                         ).h4,
                       ),
                       const SizedBox(height: 12),
-                      SizedBox(
-                        height: 155,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: recommendations?.length ?? 10,
-                          separatorBuilder: (_, _) => const SizedBox(width: 12),
-                          itemBuilder: (context, i) =>
-                              ShowRecommendationCard(show: recommendations?[i]),
-                        ),
+                      PosterCardShelf(
+                        itemCount: recommendations?.length ?? 10,
+                        itemBuilder: (context, i) => ShowRecommendationCard(show: recommendations?[i]),
                       ),
                       const SizedBox(height: 28),
                       Skeleton.keep(

@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/widgets/search/provider_categories.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
@@ -175,7 +176,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 sliver: SliverGrid.builder(
-                  gridDelegate: compact
+                  gridDelegate: selected != null ? PosterGridDelegate(context) : compact
                       ? SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: columns,
                           mainAxisSpacing: 12,

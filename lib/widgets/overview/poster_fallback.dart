@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class PosterFallback extends StatelessWidget {
@@ -6,8 +7,8 @@ class PosterFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 110,
-      height: 155,
+      width: PosterCardShelf.posterSize(context).width,
+      height: PosterCardShelf.posterSize(context).height,
       color: Colors.white.withValues(alpha: 0.12),
       child: Icon(
         LucideIcons.ticket,
