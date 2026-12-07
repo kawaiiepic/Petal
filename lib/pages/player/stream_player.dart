@@ -1,3 +1,5 @@
+import 'package:petal/api/watch_party.dart';
+import 'package:petal/widgets/watch_party_dialog.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/retained_player.dart';
 import 'package:petal/pages/player/player_theme.dart';
@@ -31,6 +33,7 @@ import 'package:rxdart/rxdart.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class StreamPlayer extends StatefulWidget {
+  final String? partyCode;
   final int mediaId;
   final Episode? episode;
   final StreamItem? stream;
@@ -42,6 +45,7 @@ class StreamPlayer extends StatefulWidget {
     required this.episode,
     this.stream,
     this.progress,
+    this.partyCode,
     this.resumeMedia,
   });
 
@@ -80,6 +84,32 @@ class StreamPlayerState extends State<StreamPlayer> {
 
   Timer? _saveProgress;
   Timer? _presenceTimer;
+  late final WatchParty _party;
+  bool _partyDialogOpen = false;
+
+  Future<void> _openParty() async {
+    if (_partyDialogOpen) return;
+    if (_party.code == null && !_party.ready()) {
+      _partyMessage('Start playback before hosting a watch party.');
+      return;
+    }
+    _partyDialogOpen = true;
+    try {
+      await showPartyControls(context, _party);
+    } catch (_) {
+      if (mounted) _partyMessage('Could not start a watch party. Check your connection.');
+    } finally {
+      _partyDialogOpen = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _partyMessage(String message) {
+    if (!mounted) return;
+    setState(() {});
+    showToast(context: context, builder: (_, _) => Text(message));
+  }
+
   bool _presenceSent = false;
   PlaybackItem? _presenceItem;
   String? _presenceTitle, _presenceEpisodeTitle;
@@ -159,6 +189,12 @@ class StreamPlayerState extends State<StreamPlayer> {
     PlayerOrientation.lockLandscape();
 
     _profileKey = BackendApi.profileCacheKey;
+    _party = WatchParty(player: player, media: _item.mediaId, episode: () => _item.episode,
+      ready: () => mounted && _ownsPlayer && !_switching && !_leaving && _failure == null &&
+          !isOffline && _profileKey == BackendApi.profileCacheKey && player.state.duration > Duration.zero,
+      onEnded: _partyMessage);
+    if (widget.partyCode case final code?) _party.join(code);
+
     if (isOffline) {
       OfflineProgressSync.instance.suspend();
       _syncSuspended = true;
@@ -176,7 +212,13 @@ class StreamPlayerState extends State<StreamPlayer> {
 
     _watchPlayback();
     _presenceTimer = Timer.periodic(const Duration(seconds: 10), (_) => _publishPresence());
-    _subscriptions.add(player.stream.playing.listen((_) => _publishPresence()));
+    _subscriptions.add(player.stream.playing.listen((_) {
+      _publishPresence();
+      if (_party.hosting) unawaited(_party.sync());
+    }));
+    _subscriptions.add(player.stream.buffering.listen((_) {
+      if (_party.hosting) unawaited(_party.sync());
+    }));
     _opening = _retained.serialize(() async {
       if (!mounted || !_ownsPlayer) return;
       if (retained != null && _retained.loaded == retained) {
@@ -511,7 +553,8 @@ class StreamPlayerState extends State<StreamPlayer> {
   }
 
   Future<void> _playEpisode(Episode next) async {
-    if (_switching || isOffline || !mounted) return;
+    if (_switching || isOffline || !mounted || _party.code != null) return;
+    _party.leave();
     setState(() => _switching = true);
     try {
       await player.pause();
@@ -559,7 +602,7 @@ class StreamPlayerState extends State<StreamPlayer> {
         return;
       }
       selectedStream = stream;
-      if (!isOffline &&
+      if (!isOffline && _party.code == null &&
           _item.stream == null &&
           await ExternalPlayer.openTracked(
             stream: stream,
@@ -602,6 +645,7 @@ class StreamPlayerState extends State<StreamPlayer> {
       );
       if (!mounted || !_ownsPlayer) return;
       _retained.loaded = RetainedMedia(item: _item, source: stream, profileKey: _profileKey);
+      if (_party.code != null) unawaited(_party.sync());
       setState(() => _switching = false);
       if (!isOffline) { _setupDiscord(); unawaited(_loadPresenceTitle()); }
     } catch (_) {
@@ -752,6 +796,7 @@ class StreamPlayerState extends State<StreamPlayer> {
 
   @override
   void dispose() {
+    _party.dispose();
     _presenceTimer?.cancel();
     _stopPresence();
     final owns = _ownsPlayer;
@@ -832,6 +877,8 @@ class StreamPlayerState extends State<StreamPlayer> {
                     child: PlayerTheme(
                       child: PlayerControls(
                         state: state,
+                        partyActive: _party.code != null,
+                        onParty: isOffline || _profileKey == null ? null : _openParty,
                         onAudioSelected: () => _manualAudio = true,
                         onSubtitleSelected: _onSubtitleSelected,
                       ),

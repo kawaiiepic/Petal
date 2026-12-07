@@ -1,3 +1,4 @@
+import 'package:petal/widgets/watch_party_dialog.dart';
 import 'package:flutter/cupertino.dart' as ios;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
@@ -64,6 +65,7 @@ class _UserProfileState extends State<UserProfile> {
             'Addons',
             'Settings',
             'Refresh',
+            'Join watch party',
             'Switch Profile',
             'Log out',
           ])
@@ -89,6 +91,8 @@ class _UserProfileState extends State<UserProfile> {
         context.push('/settings');
       case 'Refresh':
         PetalApp.refreshTriggerKey.currentState?.refresh();
+      case 'Join watch party':
+        await joinWatchParty(context);
       case 'Switch Profile':
         await _chooseProfile(profiles);
       case 'Log out':

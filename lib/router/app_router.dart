@@ -303,6 +303,7 @@ class AppRouter {
             key: state.pageKey,
             mediaId: int.parse(mediaId ?? '0'),
             resumeMedia: retained,
+            partyCode: state.uri.queryParameters['party'],
             episode: (season != null && episode != null)
                 ? Episode(
                     seasonNumber: int.parse(season),
