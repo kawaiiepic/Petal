@@ -1,3 +1,4 @@
+import 'package:petal/api/invite_push.dart';
 import 'package:petal/api/retained_player.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 // ignore: deprecated_member_use
@@ -29,7 +30,14 @@ class _PetalAppState extends State<PetalApp> {
   void initState() {
     super.initState();
     Api.initApi();
+    InvitePush.instance.start(() => AppRouter.appRouter.go('/friends'));
     RetainedPlayer.instance.bindAuth();
+  }
+
+  @override
+  void dispose() {
+    InvitePush.instance.stop();
+    super.dispose();
   }
 
   @override

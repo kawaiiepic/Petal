@@ -1,3 +1,4 @@
+import 'package:petal/api/invite_push.dart';
 import 'package:dio/dio.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
@@ -28,6 +29,13 @@ class _AdminPageState extends State<AdminPage> {
   bool? _registrationEnabled;
   bool _registration = false;
   bool _busy = false;
+  bool _testingPush = false;
+  Future<void> _testPush() async {
+    setState(() => _testingPush = true);
+    final message = await InvitePush.instance.test();
+    if (mounted) setState(() { _testingPush = false; _notice = message; });
+  }
+
   bool _forbidden = false;
   String? _cursor;
   String? _error;
@@ -332,6 +340,8 @@ class _AdminPageState extends State<AdminPage> {
                         ? PetalButton.outline(onPressed: _busy ? null : () => _switch(false, audit: true), child: const Text('Audit log'))
                         : PetalButton.primary(onPressed: () {}, child: const Text('Audit log'))),
                   ]),
+                  PetalButton.outline(onPressed: _testingPush ? null : _testPush,
+                    child: Text(_testingPush ? 'Sending…' : 'Send test notification')),
                   if (_registration && _registrationEnabled != null) ...[
                     Text(_registrationEnabled! ? 'Registration is open.' : 'Registration is closed.'),
                     PetalButton.outline(onPressed: _busy ? null : _toggleRegistration,
