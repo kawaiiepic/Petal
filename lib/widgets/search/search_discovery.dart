@@ -25,7 +25,8 @@ class SearchDiscovery extends StatefulWidget {
 }
 
 class _SearchDiscoveryState extends State<SearchDiscovery> {
-  late final _groups = _loadGroups();
+  Future<Map<String, List<CatalogItem>>>? _groups;
+  static const _browseDelay = Duration(milliseconds: 300);
   final _scroll = ScrollController();
   String? get _selected => GoRouterState.of(context).uri.queryParameters['category'];
 
@@ -36,14 +37,20 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
   }
 
   void _select(String? name) {
-    _scroll.jumpTo(0);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
     context.go(Uri(path: '/search', queryParameters: name == null ? null : {'category': name}).toString());
   }
 
-  Future<Map<String, List<CatalogItem>>> _loadGroups() async {
+  Future<Map<String, List<CatalogItem>>> _loadGroups(GoRouter router) async {
+    bool active() => mounted && router.state.uri.path == '/search';
+    // Open the search field immediately, but wait out the tab slide before
+    // starting background catalog requests for a brief visit to Search.
+    await Future<void>.delayed(_browseDelay);
+    if (!active()) return const {};
     final items = <String, CatalogItem>{};
     try {
       final addons = await ApiCache.getCatalogAddons();
+      if (!active()) return const {};
       final catalogs = addons
           .where(
             (addon) =>
@@ -61,6 +68,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
           }
         }),
       );
+      if (!active()) return const {};
       for (final item in results.expand((items) => items)) {
         if (item.type == 'movie' || item.type == 'series') {
           items.putIfAbsent('${item.type}:${item.id}', () => item);
@@ -99,7 +107,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
         : 24.0;
     final columns = screen == ScreenType.tablet ? 5 : 3;
     return FutureBuilder<Map<String, List<CatalogItem>>>(
-      future: _groups,
+      future: _groups ??= _loadGroups(GoRouter.of(context)),
       builder: (context, snapshot) {
         final groups = snapshot.data ?? const {};
         final names = groups.keys.toList();
@@ -219,7 +227,8 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
           fit: StackFit.expand,
           children: [
             ColoredBox(color: tint),
-            if (poster != null) MediaArtwork(imageUrl: Api.proxyImage(poster)),
+            if (poster != null)
+              MediaArtwork(imageUrl: Api.proxyImage(poster), cacheWidth: 384),
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

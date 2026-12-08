@@ -177,7 +177,7 @@ class _AppNavigationState extends State<AppNavigation> {
                 child: DesktopTvShell(
                   location: currentUri.toString(),
                   onNavigate: navigate,
-                  child: home ? HomeFeedScroll(controller: _homeScroll, child: widget.child) : widget.child,
+                  child: HomeFeedScroll(controller: _homeScroll, child: widget.child),
                 ),
               )
             : NavigationBackground(
@@ -188,20 +188,20 @@ class _AppNavigationState extends State<AppNavigation> {
                       onNotification: _onMiniScroll,
                       child: DockClearance(
                         bottom: clearance,
-                        child: home
-                        ? HomeFeedScroll(
+                        child: Padding(
+                          // Home and Search reserve space in their scroll views.
+                          padding: EdgeInsets.only(
+                            bottom: !home && !search && !overview && dockVisible
+                                ? clearance
+                                : 0,
+                          ),
+                          // Keep the shell Navigator at the same position when
+                          // switching tabs, including during a route transition.
+                          child: HomeFeedScroll(
                             controller: _homeScroll,
                             child: widget.child,
-                          )
-                        : Padding(
-                            // Search already reserves space in its scroll view.
-                            padding: EdgeInsets.only(
-                              bottom: !search && !overview && dockVisible
-                                  ? clearance
-                                  : 0,
-                            ),
-                            child: widget.child,
                           ),
+                        ),
                       ),
                     ),
                     if (dockVisible)
