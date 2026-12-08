@@ -107,13 +107,14 @@ import UserNotifications
         var ids: [String] = []
         let group = DispatchGroup()
         for row in rows {
-          guard let millis = row["time"] as? NSNumber, let body = row["body"] as? String else { continue }
+          guard let millis = row["time"] as? NSNumber, let id = row["id"] as? String,
+                let title = row["title"] as? String, let body = row["body"] as? String else { continue }
           let date = Date(timeIntervalSince1970: millis.doubleValue / 1000)
           guard date > Date() else { continue }
-          let identifier = "petal.release." + millis.stringValue
+          let identifier = "petal.release." + id
           ids.append(identifier)
           let content = UNMutableNotificationContent()
-          content.title = "Released today"
+          content.title = title
           content.body = body
           content.sound = .default
           let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)

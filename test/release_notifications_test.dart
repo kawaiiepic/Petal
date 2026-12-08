@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:petal/api/device_release_alerts.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/upcoming_item.dart';
 
@@ -14,5 +15,22 @@ void main() {
     expect(episode.releaseKey, isNot(item(MediaType.movie, 1).releaseKey));
     expect(episode.releaseKey, isNot(item(MediaType.show, 2).releaseKey));
     expect(episode.notificationLabel, 'Title · S1E1 · Premiere');
+  });
+  test('same-day episodes get separate alerts and repeated episodes are deduplicated', () {
+    UpcomingItem episode(int n) => UpcomingItem(
+      tmdbId: 12, showName: 'Only Murders in the Building',
+      episodeName: n == 1 ? 'The Changing of the Guard' : 'The Girl with the Curls',
+      season: 6, episode: n, airDate: DateTime(2026, 12, 8),
+    );
+    final items = [episode(1), episode(2), episode(1)];
+    final alerts = DeviceReleaseAlerts.releaseSchedule(items, DateTime(2026, 12, 8, 8));
+    expect(alerts, hasLength(2));
+    expect(alerts.map((a) => a['id']).toSet(), hasLength(2));
+    expect(alerts.map((a) => a['title']), everyElement('Only Murders in the Building'));
+    expect(alerts.map((a) => a['body']), unorderedEquals([
+      'S6 E1 · The Changing of the Guard', 'S6 E2 · The Girl with the Curls',
+    ]));
+    expect(alerts.map((a) => a['time']), everyElement(DateTime(2026, 12, 8, 9).millisecondsSinceEpoch));
+    expect(DeviceReleaseAlerts.releaseSchedule(items, DateTime(2026, 12, 8, 10)), isEmpty);
   });
 }

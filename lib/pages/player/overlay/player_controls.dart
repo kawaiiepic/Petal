@@ -578,6 +578,16 @@ class _PlayerControlsState extends State<PlayerControls> {
               Colors.transparent, Colors.black.withValues(alpha: .82)],
           )),
         )),
+        Center(child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _seekButton(backward: true),
+            const SizedBox(width: 18),
+            PlayPauseButton(player: player),
+            const SizedBox(width: 18),
+            _seekButton(backward: false),
+          ],
+        )),
         SafeArea(
           minimum: const EdgeInsets.fromLTRB(16, 8, 16, 10),
           child: Column(
@@ -607,23 +617,13 @@ class _PlayerControlsState extends State<PlayerControls> {
                     ]),
                   ],
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _seekButton(backward: true),
-                    const SizedBox(width: 18),
-                    PlayPauseButton(player: player),
-                    const SizedBox(width: 18),
-                    _seekButton(backward: false),
-                  ],
-                ),
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    PositionDisplay(player: player, visible: _showControls),
+                    const SizedBox(height: 4),
                     RepaintBoundary(child: SeekSlider(player: player,
                       visible: _showControls, commentMarkers: _commentMarkers)),
-                    const SizedBox(height: 4),
-                    PositionDisplay(player: player, visible: _showControls),
                     const SizedBox(height: 8),
                     LayoutBuilder(builder: (context, constraints) {
                       final controls = [

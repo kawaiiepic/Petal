@@ -27,10 +27,11 @@ class ReleaseAlarm : BroadcastReceiver() {
             for (row in rows) {
                 val time = (row["time"] as? Number)?.toLong() ?: continue
                 if (time <= System.currentTimeMillis()) continue
-                val body = row["body"] as? String ?: continue
-                fresh.put(JSONObject().put("time", time).put("body", body))
-                times.add(time)
-                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pending(context, time))
+                if (row["body"] !is String) continue
+                fresh.put(JSONObject(row))
+                if (times.add(time)) {
+                    alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pending(context, time))
+                }
             }
             for (index in 0 until old.length()) {
                 val time = old.getJSONObject(index).getLong("time")
@@ -45,11 +46,10 @@ class ReleaseAlarm : BroadcastReceiver() {
         val saved = JSONArray(prefs.getString(KEY, "[]"))
         val rows = (0 until saved.length()).map { saved.getJSONObject(it) }
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
-            save(context, rows.map { mapOf("time" to it.getLong("time"), "body" to it.getString("body")) })
+            save(context, rows.map { row -> row.keys().asSequence().associateWith { row.get(it) } })
             return
         }
         val time = intent.data?.lastPathSegment?.toLongOrNull() ?: return
-        val row = rows.firstOrNull { it.getLong("time") == time } ?: return
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return
         val builder = if (Build.VERSION.SDK_INT >= 26) {
@@ -58,9 +58,12 @@ class ReleaseAlarm : BroadcastReceiver() {
         } else Notification.Builder(context)
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val body = row.getString("body")
-        manager.notify(time.toString(), 1, builder.setSmallIcon(context.applicationInfo.icon)
-            .setContentTitle("Released today").setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
-            .setContentIntent(open).setAutoCancel(true).build())
+        for (row in rows.filter { it.getLong("time") == time }) {
+            val body = row.getString("body")
+            manager.notify(row.optString("id", time.toString()), 1, builder.setSmallIcon(context.applicationInfo.icon)
+                .setContentTitle(row.optString("title", "Released today")).setContentText(body)
+                .setStyle(Notification.BigTextStyle().bigText(body))
+                .setContentIntent(open).setAutoCancel(true).build())
+        }
     }
 }
