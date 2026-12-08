@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/api/api.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/models/tmdb/person_cast_credit.dart';
@@ -14,7 +15,7 @@ class FilmographyCard extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Expanded(child: MediaCard(
+      SizedBox(height: PosterCardShelf.posterSize(context).height,child: MediaCard(
         label: credit.title,
         imageUrl: credit.posterPath == null ? null :
           Api.proxyImage('https://image.tmdb.org/t/p/w342${credit.posterPath}'),

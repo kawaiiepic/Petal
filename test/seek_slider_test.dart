@@ -1,3 +1,7 @@
+import 'package:petal/pages/player/overlay/seek_buffer_track.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassSlider;
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -61,7 +65,7 @@ void main() {
       final native = FakeSeekPlayer();
       final player = Player(platformPlayer: native);
       await tester.pumpWidget(harness(player));
-      final rect = tester.getRect(find.byType(Slider));
+      final rect = tester.getRect(find.byType(GlassSlider));
       final gesture = await tester.startGesture(
         Offset(rect.left + rect.width * .1, rect.center.dy),
       );
@@ -69,7 +73,9 @@ void main() {
       await tester.pump();
       await gesture.moveBy(Offset(rect.width * .2, 0));
       await tester.pump();
-      final dragged = tester.widget<Slider>(find.byType(Slider)).value.value;
+      final dragged = tester
+          .widget<GlassSlider>(find.byType(GlassSlider))
+          .value;
       expect(dragged, greaterThan(.1));
       expect(native.targets, isEmpty);
       await gesture.up();
@@ -80,7 +86,7 @@ void main() {
         (dragged * native.state.duration.inMicroseconds).round(),
       );
       expect(
-        tester.widget<Slider>(find.byType(Slider)).value.value,
+        tester.widget<GlassSlider>(find.byType(GlassSlider)).value,
         closeTo(dragged, .001),
       );
       await tester.pumpWidget(const SizedBox.shrink());
@@ -95,10 +101,10 @@ void main() {
       final player = Player(platformPlayer: native);
       await tester.pumpWidget(harness(player));
       void seek(double value) {
-        final slider = tester.widget<Slider>(find.byType(Slider));
-        slider.onChangeStart!(SliderValue.single(value));
-        slider.onChanged!(SliderValue.single(value));
-        slider.onChangeEnd!(SliderValue.single(value));
+        final slider = tester.widget<GlassSlider>(find.byType(GlassSlider));
+        slider.onChangeStart!(value);
+        slider.onChanged!(value);
+        slider.onChangeEnd!(value);
       }
 
       seek(.3);
@@ -110,7 +116,7 @@ void main() {
       first.complete();
       await tester.pump();
       expect(
-        tester.widget<Slider>(find.byType(Slider)).value.value,
+        tester.widget<GlassSlider>(find.byType(GlassSlider)).value,
         closeTo(.7, .001),
       );
       native.pending!.complete();
@@ -120,7 +126,7 @@ void main() {
         const Duration(seconds: 70),
       ]);
       expect(
-        tester.widget<Slider>(find.byType(Slider)).value.value,
+        tester.widget<GlassSlider>(find.byType(GlassSlider)).value,
         closeTo(.7, .001),
       );
       await tester.pumpWidget(const SizedBox.shrink());
@@ -135,15 +141,17 @@ void main() {
       final player = Player(platformPlayer: native);
       await tester.pumpWidget(harness(player));
       native.position(const Duration(seconds: 20));
+      await tester.idle();
       await tester.pump();
       native.position(const Duration(seconds: 60));
+      await tester.idle();
       await tester.pump();
-      expect(tester.widget<Slider>(find.byType(Slider)).value.value, .6);
+      expect(tester.widget<GlassSlider>(find.byType(GlassSlider)).value, .6);
       native.playing(true);
       native.buffering(true);
       await tester.pump();
       await tester.pump(const Duration(seconds: 10));
-      expect(tester.widget<Slider>(find.byType(Slider)).value.value, .6);
+      expect(tester.widget<GlassSlider>(find.byType(GlassSlider)).value, .6);
       await tester.pumpWidget(const SizedBox.shrink());
       await player.dispose();
     },
@@ -156,14 +164,21 @@ void main() {
       native.state = native.state.copyWith(buffer: const Duration(seconds: 10));
       final player = Player(platformPlayer: native);
       await tester.pumpWidget(harness(player));
-      var slider = tester.widget<Slider>(find.byType(Slider));
-      expect(slider.enabled, isFalse);
-      expect(slider.hintValue!.value, 0);
+      var slider = tester.widget<GlassSlider>(find.byType(GlassSlider));
+      expect(slider.onChanged != null, isFalse);
+      expect(
+        tester.widget<SeekBufferTrack>(find.byType(SeekBufferTrack)).fraction,
+        0,
+      );
       native.duration(const Duration(seconds: 100));
+      await tester.idle();
       await tester.pump();
-      slider = tester.widget<Slider>(find.byType(Slider));
-      expect(slider.enabled, isTrue);
-      expect(slider.hintValue!.value, .1);
+      slider = tester.widget<GlassSlider>(find.byType(GlassSlider));
+      expect(slider.onChanged != null, isTrue);
+      expect(
+        tester.widget<SeekBufferTrack>(find.byType(SeekBufferTrack)).fraction,
+        .1,
+      );
       await tester.pumpWidget(const SizedBox.shrink());
       await player.dispose();
     },
@@ -175,17 +190,17 @@ void main() {
       final native = FakeSeekPlayer()..fail = true;
       final player = Player(platformPlayer: native);
       await tester.pumpWidget(harness(player));
-      var slider = tester.widget<Slider>(find.byType(Slider));
-      slider.onChangeStart!(const SliderValue.single(.8));
-      slider.onChangeEnd!(const SliderValue.single(.8));
+      var slider = tester.widget<GlassSlider>(find.byType(GlassSlider));
+      slider.onChangeStart!(.8);
+      slider.onChangeEnd!(.8);
       await tester.pumpAndSettle();
       expect(find.text('Could not seek. Try again.'), findsOneWidget);
-      expect(tester.widget<Slider>(find.byType(Slider)).value.value, .1);
+      expect(tester.widget<GlassSlider>(find.byType(GlassSlider)).value, .1);
       native.fail = false;
       native.pending = Completer<void>();
-      slider = tester.widget<Slider>(find.byType(Slider));
-      slider.onChangeStart!(const SliderValue.single(.4));
-      slider.onChangeEnd!(const SliderValue.single(.4));
+      slider = tester.widget<GlassSlider>(find.byType(GlassSlider));
+      slider.onChangeStart!(.4);
+      slider.onChangeEnd!(.4);
       await tester.pumpWidget(const SizedBox.shrink());
       native.pending!.complete();
       await tester.pump();
@@ -202,7 +217,7 @@ void main() {
       final first = Player(platformPlayer: a);
       final second = Player(platformPlayer: b);
       await tester.pumpWidget(harness(first));
-      final rect = tester.getRect(find.byType(Slider));
+      final rect = tester.getRect(find.byType(GlassSlider));
       final gesture = await tester.startGesture(
         Offset(rect.left + rect.width * .1, rect.center.dy),
       );
@@ -214,7 +229,7 @@ void main() {
       await tester.pumpWidget(harness(second));
       a.position(const Duration(seconds: 80));
       await tester.pump();
-      expect(tester.widget<Slider>(find.byType(Slider)).value.value, .1);
+      expect(tester.widget<GlassSlider>(find.byType(GlassSlider)).value, .1);
       await tester.pumpWidget(const SizedBox.shrink());
       await first.dispose();
       await second.dispose();

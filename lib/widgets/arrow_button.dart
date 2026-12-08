@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class ArrowButton extends StatefulWidget {
@@ -47,7 +48,7 @@ class _ArrowButtonState extends State<ArrowButton> {
                     const BoxShadow(blurRadius: 8, color: Colors.black),
                 ],
               ),
-              child: Button.text(
+              child: PetalButton.text(
                 onPressed: widget.onPressed,
                 child: SizedBox(
                   width: 36,

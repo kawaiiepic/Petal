@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/models/tmdb/tmdb_movie.dart';
 import 'package:petal/models/tmdb/tmdb_show.dart';
 import 'package:go_router/go_router.dart';
@@ -67,7 +68,7 @@ class _LibraryPosterCardState extends State<LibraryPosterCard> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
+            SizedBox(height: PosterCardShelf.posterSize(context).height,
               child: MediaCard(
                 isLoading: loading,
                 label: name,

@@ -34,7 +34,7 @@ class _HomeCustomizationPageState extends State<HomeCustomizationPage> {
       headers: widget.popup
           ? const []
           : const [
-              AppBar(leading: [BackButton()], title: Text('Customize Home')),
+              PetalNavigationBar(leading: const BackButton(), title: Text('Customize Home')),
             ],
       child: ListenableBuilder(
         listenable: layout,
@@ -61,13 +61,13 @@ class _HomeCustomizationPageState extends State<HomeCustomizationPage> {
                 Row(
                   children: [
                     Expanded(child: Text(HomeLayout.labels[id]!)),
-                    IconButton.ghost(
+                    PetalIconButton(
                       icon: const Icon(LucideIcons.arrowUp),
                       onPressed: sections.first == id
                           ? null
                           : () => _save(layout.move(id, -1)),
                     ),
-                    IconButton.ghost(
+                    PetalIconButton(
                       icon: const Icon(LucideIcons.arrowDown),
                       onPressed: sections.last == id
                           ? null

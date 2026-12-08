@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart' as ios;
+
 import 'dart:io';
 
 import 'package:crop_your_image/crop_your_image.dart';
@@ -18,17 +20,20 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
 
   late final _image = widget.image.readAsBytesSync();
   bool _saving = false;
+  String? _error;
 
-  void _showError(String text) {
+  void _showError(String message) {
     if (!mounted) return;
-    setState(() => _saving = false);
-    showToast(context: context, builder: (_, _) => Text(text));
+    setState(() {
+      _saving = false;
+      _error = message;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Crop Profile Picture'),
+    return ios.CupertinoAlertDialog(
+      title: Text(_error ?? 'Crop Profile Picture'),
       content: SizedBox(
         width: 500,
         height: 500,
@@ -42,7 +47,7 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
               case CropSuccess(:final croppedImage):
                 try {
                   await BackendApi.uploadProfile(croppedImage);
-                  if (mounted) closeOverlay(context);
+                  if (context.mounted) Navigator.pop(context);
                 } catch (_) {
                   _showError('Could not save profile picture');
                 }
@@ -53,15 +58,19 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _saving ? null : () => closeOverlay(context),
+        ios.CupertinoDialogAction(
+          onPressed: _saving ? null : () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        Button.primary(
+        ios.CupertinoDialogAction(
+          isDefaultAction: true,
           onPressed: _saving
               ? null
               : () {
-                  setState(() => _saving = true);
+                  setState(() {
+                    _saving = true;
+                    _error = null;
+                  });
                   controller.crop();
                 },
           child: Text(_saving ? 'Saving…' : 'Crop'),

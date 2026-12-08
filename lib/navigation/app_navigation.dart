@@ -1,3 +1,6 @@
+import 'package:petal/navigation/home_feed_scroll.dart';
+import 'package:petal/navigation/navbar_slide.dart';
+import 'package:petal/navigation/navigation_background.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:petal/api/retained_player.dart';
@@ -6,6 +9,8 @@ import 'package:go_router/go_router.dart';
 import 'package:petal/api/backend/backend_cache.dart';
 import 'package:petal/api/user_library.dart';
 import 'package:petal/app/petal_app.dart';
+import 'package:petal/models/library/collection_section.dart';
+import 'package:petal/navigation/desktop_media_tabs.dart';
 import 'package:petal/navigation/desktop_tv_shell.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
@@ -68,9 +73,9 @@ class _AppNavigationState extends State<AppNavigation> {
     }
   }
 
-  Widget _compactDockAction(IconData icon) => glass.GlassButton(
+  Widget _compactDockAction(IconData icon, {VoidCallback? onTap}) => glass.GlassButton(
     icon: Icon(icon, size: 24, color: Theme.of(context).colorScheme.foreground),
-    onTap: () => setState(() {
+    onTap: onTap ?? () => setState(() {
       _miniCollapsed = false;
       _scrollTravel = 0;
       _scrollDirection = ScrollDirection.idle;
@@ -90,7 +95,6 @@ class _AppNavigationState extends State<AppNavigation> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final router = GoRouter.of(context);
     final currentUri = widget.state.uri;
     final location = currentUri.path;
@@ -108,18 +112,46 @@ class _AppNavigationState extends State<AppNavigation> {
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
     void navigate(String path) {
-      if (path != router.state.uri.toString() || (search && hasQuery)) {
-        router.go(path);
-      } else if (home) {
+      if (home && path == '/') {
         setState(() {
           _miniCollapsed = false;
           _scrollTravel = 0;
           _scrollDirection = ScrollDirection.idle;
         });
         for (final position in _homeScroll.positions.toList()) {
+          if (MediaQuery.disableAnimationsOf(context)) {
+            position.jumpTo(position.minScrollExtent);
+            continue;
+          }
           position.animateTo(position.minScrollExtent,
             duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
         }
+        return;
+      }
+      if (path != currentUri.toString() || (search && hasQuery)) {
+        final compact = TvLayout.isCompact(context);
+        final tabs = DesktopMediaTabs.pinned.value.map((tab) => tab.route);
+        final paths = compact
+            ? DockDestination.values.map((tab) => tab.path).toList()
+            : [
+                '/search', '/', ...tabs,
+                if ((location == '/movie' || location == '/series') &&
+                    !tabs.contains(currentUri.toString())) currentUri.toString(),
+                '/collection',
+                for (final section in CollectionSection.values) section.route,
+                '/history', '/downloads',
+              ];
+        int indexOf(Uri uri) => paths.indexOf(
+          !compact && (uri.path == '/movie' || uri.path == '/series')
+              ? uri.toString()
+              : uri.path,
+        );
+        final current = compact ? -1 : indexOf(currentUri);
+        final from = current < 0 ? paths.indexOf(selectedDestination.path) : current;
+        final to = indexOf(Uri.parse(path));
+        final slide = to < 0 || from == to || MediaQuery.disableAnimationsOf(context)
+            ? NavbarSlide.none : to > from ? NavbarSlide.fromRight : NavbarSlide.fromLeft;
+        router.go(path, extra: slide.name);
       }
     }
 
@@ -145,22 +177,10 @@ class _AppNavigationState extends State<AppNavigation> {
                 child: DesktopTvShell(
                   location: currentUri.toString(),
                   onNavigate: navigate,
-                  child: home ? PrimaryScrollController(controller: _homeScroll, child: widget.child) : widget.child,
+                  child: HomeFeedScroll(controller: _homeScroll, child: widget.child),
                 ),
               )
-            : DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      colors.brightness == Brightness.dark
-                          ? const Color(0xFF15171B)
-                          : colors.secondary,
-                      colors.background,
-                    ],
-                  ),
-                ),
+            : NavigationBackground(
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -168,20 +188,20 @@ class _AppNavigationState extends State<AppNavigation> {
                       onNotification: _onMiniScroll,
                       child: DockClearance(
                         bottom: clearance,
-                        child: home
-                        ? PrimaryScrollController(
+                        child: Padding(
+                          // Home and Search reserve space in their scroll views.
+                          padding: EdgeInsets.only(
+                            bottom: !home && !search && !overview && dockVisible
+                                ? clearance
+                                : 0,
+                          ),
+                          // Keep the shell Navigator at the same position when
+                          // switching tabs, including during a route transition.
+                          child: HomeFeedScroll(
                             controller: _homeScroll,
                             child: widget.child,
-                          )
-                        : Padding(
-                            // Search already reserves space in its scroll view.
-                            padding: EdgeInsets.only(
-                              bottom: !search && !overview && dockVisible
-                                  ? clearance
-                                  : 0,
-                            ),
-                            child: widget.child,
                           ),
+                        ),
                       ),
                     ),
                     if (dockVisible)
@@ -209,12 +229,15 @@ class _AppNavigationState extends State<AppNavigation> {
                                 ),
                                 child: collapsed
                                   ? Row(key: const ValueKey('compact-dock'), children: [
-                                      _compactDockAction(selectedDestination.icon),
+                                      _compactDockAction(selectedDestination.icon, onTap: home ? () => navigate('/') : null),
                                       const SizedBox(width: 8),
                                       Expanded(child: RetainedPlayerButton(
                                         media: retained, mobile: true, collapsed: true)),
                                       const SizedBox(width: 8),
-                                      _compactDockAction(DockDestination.search.icon),
+                                      _compactDockAction(DockDestination.search.icon, onTap: () {
+                                        setState(() => _miniCollapsed = false);
+                                        navigate('/search');
+                                      }),
                                     ])
                                   : Column(key: const ValueKey('expanded-dock'),
                                       mainAxisSize: MainAxisSize.min, children: [

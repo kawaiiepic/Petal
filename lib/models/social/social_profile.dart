@@ -17,7 +17,7 @@ class SocialProfile {
       id: json['id'] as String,
       name: json['name'] as String? ?? 'Profile',
       avatar: avatar != null && !avatar.contains('builtin') ? avatar : null,
-      following: json['following'] == true,
+      following: json['following'] == true || json['following'] == 1,
     );
   }
 }

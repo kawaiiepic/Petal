@@ -1,3 +1,5 @@
+import 'package:petal/widgets/home/featured_title.dart';
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/widgets/overview/overview_platform_badge.dart';
@@ -261,7 +263,9 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
             .toList();
 
         return Container(
-          color: Theme.of(context).colorScheme.background,
+          color: TvLayout.isCompact(context)
+              ? Theme.of(context).colorScheme.background
+              : null,
           child: CustomScrollView(
             controller: scrollController,
             slivers: [
@@ -286,12 +290,11 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                             maxWidth: 200,
                             maxHeight: 80,
                           ),
-                          child: show?.images?.preferredLogo?.url == null
-                              ? Text(show?.name ?? 'Loading title')
-                              : MediaArtwork(
-                                  imageUrl: show!.images!.preferredLogo!.url,
-                                  fit: BoxFit.contain,
-                                ),
+                          child: show == null ? const SizedBox.shrink() : FeaturedTitle(
+                            title: show.name, logo: show.images?.preferredLogo?.url ?? '',
+                            style: DefaultTextStyle.of(context).style,
+                          ),
+
                         ),
                       ),
                       OverviewHeroActions(
@@ -317,17 +320,10 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                             ),
                           ],
                           child: Skeleton.keep(
-                            child: Button(
+                            child: PetalButton.primary(
                               onPressed: show != null && _playbackReady && _hasAiredEpisode && !_startingPlayback
                                   ? () => _playShow(show)
                                   : null,
-                              style: const ButtonStyle.primary()
-                                  .withBorderRadius(
-                                    borderRadius: BorderRadius.circular(16),
-                                    hoverBorderRadius: BorderRadius.circular(
-                                      16,
-                                    ),
-                                  ),
                               child: Row(
                                 spacing: 8,
                                 children: [
@@ -520,15 +516,9 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                         ).h4,
                       ),
                       const SizedBox(height: 12),
-                      SizedBox(
-                        height: 155,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: recommendations?.length ?? 10,
-                          separatorBuilder: (_, _) => const SizedBox(width: 12),
-                          itemBuilder: (context, i) =>
-                              ShowRecommendationCard(show: recommendations?[i]),
-                        ),
+                      PosterCardShelf(
+                        itemCount: recommendations?.length ?? 10,
+                        itemBuilder: (context, i) => ShowRecommendationCard(show: recommendations?[i]),
                       ),
                       const SizedBox(height: 28),
                       Skeleton.keep(

@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/widgets/library/library_page_frame.dart';
 import 'package:petal/api/backend/backend_cache.dart';
 import 'package:petal/api/history_actions.dart';
@@ -109,12 +110,8 @@ class _WatchHistoryPageState extends State<WatchHistoryPage> {
                     key: ValueKey(day.key),
                     title: day.key == null ? 'Date unavailable' : _dayLabel(day.key!),
                     editorial: true,
-                    child: MediaShelf(
-                      orientation: Orientation.portrait,
-                      scrollDirection: Axis.horizontal,
-                      cardHeight: 212,
-                      cardWidth: 118,
-                      spacing: 10,
+                    child: PosterCardShelf(
+                      captions: true,
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       itemCount: day.value.length,
                       itemBuilder: (context, index) {

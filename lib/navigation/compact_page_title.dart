@@ -1,3 +1,4 @@
+import 'package:petal/navigation/notifications_button.dart';
 import 'package:petal/navigation/user_profile.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -33,6 +34,7 @@ class CompactPageTitle extends StatelessWidget {
         ),
       ),
       if (action != null) action!,
+      NotificationsButton(color: color),
       const UserProfile(avatarOnly: true),
     ],
   );

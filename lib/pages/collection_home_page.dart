@@ -1,3 +1,5 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'dart:math' as math;
 import 'package:go_router/go_router.dart';
 import 'package:petal/models/library/collection_section.dart';
@@ -199,7 +201,7 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
                           ),
                         ),
                       ),
-                      if (count != null) SecondaryBadge(child: Text('$count')),
+                      if (count != null) PetalCountBadge(child: Text('$count')),
                       Icon(LucideIcons.chevronRight, size: 16,
                         color: Theme.of(context).colorScheme.mutedForeground),
                     ],
@@ -217,17 +219,28 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
           builder: (context, constraints) {
             // Size the slot from the artwork width plus its two caption lines.
             // Do not calculate landscape width from the caption-inclusive height.
+            if (!landscape) {
+              const padding = EdgeInsets.symmetric(horizontal: 20);
+              if (widget.section != null) {
+                return GridView.builder(primary: false, shrinkWrap: true, padding: padding,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: PosterGridDelegate(context, captions: true),
+                    itemCount: itemCount, itemBuilder: itemBuilder);
+              }
+              return PosterCardShelf(captions: true, padding: padding,
+                  itemCount: math.min(itemCount, 6), itemBuilder: itemBuilder);
+            }
             final available = (constraints.maxWidth - 40).clamp(1.0, 240.0).toDouble();
-            final width = landscape ? available : 118.0;
-            final artworkHeight = landscape ? width * 9 / 16 : width * 4 / 3;
+            final width = available;
+            final artworkHeight = width * 9 / 16;
             final captionHeight = MediaQuery.textScalerOf(context).scale(32) + 6;
             if (widget.section != null) {
               final gap = 12.0;
               final contentWidth = math.max(1.0, constraints.maxWidth - 40);
-              final targetWidth = landscape ? 220.0 : 145.0;
+              const targetWidth = 220.0;
               final columns = math.max(1, ((contentWidth + gap) / (targetWidth + gap)).floor());
               final cellWidth = (contentWidth - gap * (columns - 1)) / columns;
-              final cellHeight = (landscape ? cellWidth * 9 / 16 : cellWidth * 4 / 3) + captionHeight;
+              final cellHeight = cellWidth * 9 / 16 + captionHeight;
               return GridView.builder(
                 primary: false, shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -239,7 +252,7 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
               );
             }
             return MediaShelf(
-              orientation: landscape ? Orientation.landscape : Orientation.portrait,
+              orientation: Orientation.landscape,
               cardHeight: artworkHeight + captionHeight,
               cardWidth: width,
               spacing: 8,

@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'dart:async';
 
 import 'package:media_kit/media_kit.dart';
@@ -178,8 +179,7 @@ class _PlayerDebugOverlayState extends State<PlayerDebugOverlay> {
                 ),
                 Tooltip(
                   tooltip: (_) => const Text('Close diagnostics'),
-                  child: IconButton(
-                    variance: ButtonVariance.ghost,
+                  child: PetalIconButton(
                     onPressed: widget.onClose,
                     icon: const Icon(
                       LucideIcons.x,

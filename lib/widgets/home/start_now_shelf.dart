@@ -4,7 +4,6 @@ import 'package:petal/api/user_library.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/widgets/home/watchlist_landscape_card.dart';
 import 'package:petal/widgets/home_section.dart';
-import 'package:petal/widgets/media/media_shelf.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class StartNowShelf extends StatefulWidget {
@@ -43,14 +42,11 @@ class _StartNowShelfState extends State<StartNowShelf> {
                 .take(12)
                 .toList();
             if (items.isEmpty) return const SizedBox.shrink();
-            return HomeSection(
+            return HomeSection.landscape(
               title: 'Start now',
-              child: MediaShelf(
-                orientation: Orientation.landscape,
-                itemCount: items.length,
-                itemBuilder: (context, index) =>
-                    WatchlistLandscapeCard(item: items[index]),
-              ),
+              itemCount: items.length,
+              itemBuilder: (context, index) =>
+                  WatchlistLandscapeCard(item: items[index]),
             );
           },
         );

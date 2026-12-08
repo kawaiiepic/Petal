@@ -126,7 +126,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                 ),
               ),
             ),
-            SecondaryBadge(child: Text('${entries.length}')),
+            PetalCountBadge(child: Text('${entries.length}')),
           ],
         ),
       ),

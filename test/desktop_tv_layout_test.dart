@@ -226,6 +226,12 @@ void main() {
     await drawFrames();
     expect(find.byType(SearchDiscovery), findsOneWidget);
     expect(find.text('Drama'), findsOneWidget);
+    await tester.tap(find.text('Drama'));
+    await drawFrames();
+    expect(find.text('All categories'), findsOneWidget);
+    await tester.tap(button('Search'));
+    await drawFrames();
+    expect(find.text('All categories'), findsNothing);
     await tester.enterText(find.byType(EditableText), 'Example');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await drawFrames();

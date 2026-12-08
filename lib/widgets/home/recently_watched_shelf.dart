@@ -5,7 +5,6 @@ import 'package:petal/models/watch_history/watch_history_item.dart';
 import 'package:petal/utils/watch_progress.dart';
 import 'package:petal/widgets/home/recent_watch_card.dart';
 import 'package:petal/widgets/home_section.dart';
-import 'package:petal/widgets/media/media_shelf.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class RecentlyWatchedShelf extends StatefulWidget {
@@ -28,13 +27,10 @@ class _RecentlyWatchedShelfState extends State<RecentlyWatchedShelf> {
   Widget build(BuildContext context) {
     final items = _recentWatches(widget.history);
     if (items.isEmpty) return const SizedBox.shrink();
-    return HomeSection(
+    return HomeSection.landscape(
       title: 'Recently watched',
-      child: MediaShelf(
-        orientation: Orientation.landscape,
-        itemCount: items.length,
-        itemBuilder: (context, index) => RecentWatchCard(item: items[index]),
-      ),
+      itemCount: items.length,
+      itemBuilder: (context, index) => RecentWatchCard(item: items[index]),
     );
   }
 }

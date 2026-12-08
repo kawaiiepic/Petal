@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/home/home_shelf_skeleton.dart';
 import 'package:petal/api/social_api.dart';
 import 'package:petal/models/social/activity_item.dart';
@@ -31,6 +32,9 @@ class _FriendActivityState extends State<FriendActivity> {
             orientation: Orientation.landscape,
           );
         }
+        if (items.isEmpty && !snapshot.hasError) {
+          return const SizedBox.shrink();
+        }
         return HomeSection(
           title: 'Friend activity',
           editorial: true,
@@ -50,19 +54,15 @@ class _FriendActivityState extends State<FriendActivity> {
                       spacing: 12,
                       children: [
                         const Icon(LucideIcons.users, size: 20),
-                        Expanded(
-                          child: Text(
-                            snapshot.hasError
-                                ? 'Couldn’t load friend activity.'
-                                : 'Nothing new from friends yet.',
-                          ),
+                        const Expanded(
+                          child: Text('Couldn’t load friend activity.'),
                         ),
-                        if (snapshot.hasError)
-                          Button.ghost(
-                            onPressed: () =>
-                                setState(() => _future = SocialApi.activity()),
-                            child: const Text('Retry'),
-                          ),
+                        PetalButton.ghost(
+                          onPressed: () => setState(() {
+                            _future = SocialApi.activity();
+                          }),
+                          child: const Text('Retry'),
+                        ),
                       ],
                     ),
                   ),

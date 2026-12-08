@@ -1,8 +1,8 @@
-import 'package:flutter/foundation.dart' show TargetPlatform, listEquals;
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:petal/widgets/ios/petal_action_menu.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
-/// An iOS-style frosted menu anchored to the click or long press.
-/// Uses Petal's existing menu items so focus, shortcuts and actions still work.
+/// A standard desktop context menu or a frosted touch menu.
 class PetalContextMenu extends StatefulWidget {
   const PetalContextMenu({super.key, required this.items, required this.child});
 
@@ -88,18 +88,13 @@ class _PetalContextMenuState extends State<PetalContextMenu> {
   @override
   Widget build(BuildContext context) {
     if (widget.items.isEmpty) return widget.child;
-    final touch = switch (Theme.of(context).platform) {
-      TargetPlatform.iOS ||
-      TargetPlatform.android ||
-      TargetPlatform.fuchsia => true,
-      _ => false,
-    };
+    if (!usesTouchMenus(context)) {
+      return ContextMenu(items: widget.items, child: widget.child);
+    }
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onSecondaryTapUp: (details) => _show(details.globalPosition),
-      onLongPressStart: touch
-          ? (details) => _show(details.globalPosition)
-          : null,
+      onLongPressStart: (details) => _show(details.globalPosition),
       child: widget.child,
     );
   }

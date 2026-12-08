@@ -1,6 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
-import 'package:petal/api/tmdb/tmdb.dart';
+import 'package:petal/widgets/media/title_metadata_builder.dart';
 import 'package:petal/models/media_card_target.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/shelf_item.dart';
@@ -15,8 +15,9 @@ class ShelfPosterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isShow = item.type == MediaType.show;
-    return FutureBuilder(
-      future: isShow ? TMDB.tvShow(item.tmdbId) : TMDB.movie(item.tmdbId),
+    return TitleMetadataBuilder(
+      tmdbId: item.tmdbId,
+      type: item.type,
       builder: (context, snapshot) {
         final posterPath = snapshot.hasData
             ? (snapshot.data as dynamic).posterPath as String?
@@ -27,6 +28,7 @@ class ShelfPosterCard extends StatelessWidget {
                   : (snapshot.data as dynamic).title as String?)
             : null;
         return MediaCard(
+          showTitleOnArtworkError: true,
           isLoading: snapshot.connectionState != ConnectionState.done,
           onTap: () => context.push(
             isShow

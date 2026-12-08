@@ -157,6 +157,7 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
         final episode = snapshot.hasData
             ? snapshot.data![1] as TmdbEpisode
             : null;
+        final titleStyle = TextStyle(fontSize: AppTypography.h3Size, fontWeight: FontWeight.w700);
         final still = episode?.stillPath;
         final backdrop = show?.backdropPath;
         final imagePath = (still != null && still.isNotEmpty)
@@ -244,17 +245,18 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
                                     color: Colors.white.withValues(alpha: 0.75),
                                   ),
                                 ),
-                                Text(
-                                  episode?.name.isNotEmpty == true
-                                      ? episode!.name
-                                      : 'Episode ${widget.episode}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: AppTypography.h3Size,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                                SizedBox(width: double.infinity, child: Stack(children: [
+                                  // Reserve two scaled lines even before the episode name arrives.
+                                  Visibility(visible: false, maintainSize: true,
+                                    maintainAnimation: true, maintainState: true,
+                                    child: Text('M\nM', style: titleStyle)),
+                                  Positioned.fill(child: Align(alignment: Alignment.topLeft,
+                                    child: Text(
+                                      episode?.name.isNotEmpty == true ? episode!.name : 'Episode ${widget.episode}',
+                                      maxLines: 2, overflow: TextOverflow.ellipsis, style: titleStyle,
+                                    ),
+                                  )),
+                                ])),
                                 Text(
                                   [
                                         'S${widget.season} \u00b7 E${widget.episode}',
@@ -265,6 +267,7 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
                                       ]
                                       .where((part) => part.isNotEmpty)
                                       .join('  \u00b7  '),
+                                  maxLines: 1, overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: AppTypography.smallSize,
                                     color: Colors.white.withValues(alpha: 0.7),

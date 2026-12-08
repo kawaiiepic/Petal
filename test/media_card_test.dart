@@ -1,4 +1,6 @@
 import 'package:dio/dio.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:petal/widgets/media/media_artwork.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
@@ -36,6 +38,22 @@ void main() {
     UserLibrary.watchlist.value = {};
   });
 
+  testWidgets('covers show their title only when artwork is unavailable', (tester) async {
+    const title = 'A title with no cover';
+    await tester.pumpWidget(harness(const MediaCard(showTitleOnArtworkError: true, label: title, isLoading: true)));
+    expect(find.text(title), findsNothing);
+    await tester.pumpWidget(harness(const MediaCard(showTitleOnArtworkError: true, label: title)));
+    expect(find.text(title), findsOneWidget);
+
+    // Exercise the image loader's failure callback without depending on external HTTP.
+    await tester.pumpWidget(harness(Builder(builder: (context) {
+      final image = const MediaArtwork(imageUrl: 'https://example.org/cover.jpg',
+          fallbackTitle: title).build(context) as CachedNetworkImage;
+      return image.errorWidget!(context, image.imageUrl, StateError('Cover unavailable'));
+    })));
+    expect(find.text(title), findsOneWidget);
+  });
+
   testWidgets(
     'shared defaults and shelf extras coexist; watchlist label stays current',
     (tester) async {
@@ -71,6 +89,10 @@ void main() {
       );
       menu(tester).last.onPressed!(tester.element(find.byType(MediaCard)));
       expect(customActions, 1);
+      final originalTile = tester.widget<HoverableItem>(find.byType(HoverableItem));
+      UserLibrary.watchlist.value = {'movie:7'};
+      await tester.pump();
+      expect(tester.widget<HoverableItem>(find.byType(HoverableItem)), same(originalTile));
       UserLibrary.watchlist.value = {'movie:42'};
       await tester.pumpAndSettle();
       expect(labels(), contains('Remove from Watchlist'));

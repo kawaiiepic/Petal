@@ -1,3 +1,7 @@
+import 'package:flutter/cupertino.dart' as ios;
+import 'package:petal/widgets/search/catalog_filter_dialog.dart';
+import 'package:petal/widgets/search/filtered_catalog_results.dart';
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:petal/api/api.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
@@ -7,6 +11,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:go_router/go_router.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/api_cache.dart';
+import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/social_api.dart';
 import 'package:petal/api/stream_api.dart';
 import 'package:petal/models/catalog_item.dart';
@@ -24,22 +29,28 @@ enum _ResultFilter { all, movies, series, actors, profiles }
 class SearchResultsPage extends StatefulWidget {
   final String query;
 
-  const SearchResultsPage({super.key, required this.query});
+  final CatalogFilters filters;
+  const SearchResultsPage({super.key, required this.query, this.filters = noCatalogFilters});
 
   @override
   State<SearchResultsPage> createState() => _SearchResultsPageState();
 }
 
 class _SearchResultsPageState extends State<SearchResultsPage> {
-  late String _query;
+  String get _query => widget.query.trim();
   late Future<List<CatalogItem>> _future;
   late Future<List<SocialProfile>> _profiles;
   late Future<List<PersonSearchResult>> _actors;
+  bool get _filtered => widget.filters != noCatalogFilters;
+  String get _region => Localizations.maybeLocaleOf(context)?.countryCode ??
+      View.of(context).platformDispatcher.locale.countryCode ?? 'US';
   final _scroll = ScrollController();
   _ResultFilter _filter = _ResultFilter.all;
+  String? _viewer;
 
   @override
   void dispose() {
+    BackendApi.authState.removeListener(_onViewerChanged);
     _scroll.dispose();
     super.dispose();
   }
@@ -47,49 +58,64 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
   @override
   void initState() {
     super.initState();
-    _query = widget.query;
-    _future = _load(_query);
-    _profiles = _loadProfiles();
-    _actors = _loadActors();
+    _viewer = BackendApi.profileCacheKey;
+    BackendApi.authState.addListener(_onViewerChanged);
+    _startSearch();
+  }
+
+  void _onViewerChanged() {
+    final viewer = BackendApi.profileCacheKey;
+    if (viewer == _viewer) return;
+    setState(() {
+      _viewer = viewer;
+      _profiles = _loadProfiles();
+    });
   }
 
   @override
   void didUpdateWidget(covariant SearchResultsPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.query != widget.query && _query != widget.query) {
-      _setQuery(widget.query);
+    if (oldWidget.query.trim() != _query ||
+        oldWidget.filters != widget.filters) {
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+      _startSearch();
     }
   }
 
-  void _setQuery(String value) {
-    final next = value.trim();
-    if (next == _query) return;
-    if (_scroll.hasClients) _scroll.jumpTo(0);
-    setState(() {
-      _query = next;
-      _future = _load(_query);
-      _profiles = _loadProfiles();
-      _actors = _loadActors();
-    });
-  }
-
   void _changeQuery(String value) {
-    _setQuery(value);
-    final route = Uri(path: '/search', queryParameters: value.isEmpty ? null : {'q': value});
-    if (GoRouter.of(context).state.uri != route) context.go(route.toString());
+    final query = value.trim();
+    if (query != _query) context.go(_route(query, widget.filters).toString());
   }
 
-  void _reload() {
-    setState(() {
-      _future = _load(_query);
-      _profiles = _loadProfiles();
-      _actors = _loadActors();
-    });
+  Uri _route(String query, CatalogFilters filters) {
+    final params = {
+      if (query.isNotEmpty) 'q': query,
+      if (filters.genre != null) 'genre': '${filters.genre}',
+      if (filters.provider != null) 'provider': '${filters.provider}',
+    };
+    return Uri(path: '/search', queryParameters: params.isEmpty ? null : params);
   }
+
+  Widget _filtersButton() => ios.CupertinoButton(
+    padding: const EdgeInsets.all(8),
+    child: Icon(ios.CupertinoIcons.slider_horizontal_3, semanticLabel: 'Search filters',
+        color: _filtered ? Theme.of(context).colorScheme.primary : null),
+    onPressed: () async {
+      final next = await editCatalogFilters(context, widget.filters, _region);
+      if (mounted && next != null && next != widget.filters) context.go(_route(_query, next).toString());
+    });
+
+  void _startSearch() {
+    _future = _load(_query);
+    _profiles = _loadProfiles();
+    _actors = _loadActors();
+  }
+
+  void _reload() => setState(_startSearch);
 
   Future<List<PersonSearchResult>> _loadActors() async {
     final query = _query.trim();
-    if (query.isEmpty) return [];
+    if (_filtered || query.isEmpty) return [];
     // The proxy decodes the supplied path once before sending it to TMDB.
     final encoded = Uri.encodeQueryComponent(Uri.encodeQueryComponent(query));
     final response = await TMDB.tmdbApi('/search/person?query=$encoded&include_adult=false');
@@ -104,15 +130,15 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
     ];
   }
 
-  Future<List<SocialProfile>> _loadProfiles() => _query.trim().isEmpty
+  Future<List<SocialProfile>> _loadProfiles() => _filtered || _query.trim().isEmpty
       ? Future.value(const [])
       : SocialApi.searchProfiles(_query);
 
   Future<List<CatalogItem>> _load(String query) async {
     final trimmed = query.trim();
-    if (trimmed.isEmpty) return [];
+    if (_filtered || trimmed.isEmpty) return [];
 
-    final addons = await ApiCache.getAddons();
+    final addons = await ApiCache.getCatalogAddons();
     final raw = await StreamApi.searchCatalogItems(trimmed, addons);
 
     final seen = <String>{};
@@ -167,7 +193,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
     final heading = Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
       Flexible(child: Text(title, style: TextStyle(fontSize: 20,
         color: colors.foreground, fontWeight: FontWeight.w700))),
-      if (count != null) SecondaryBadge(child: Text('$count')),
+      if (count != null) PetalCountBadge(child: Text('$count')),
       if (more != null) Icon(LucideIcons.chevronRight, size: 16,
         color: colors.mutedForeground),
     ]);
@@ -245,7 +271,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
       context.push('/$type?$key=${Uri.encodeQueryComponent(item.id)}');
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(child: CatalogItemWidget(catalogItem: item)),
+      AspectRatio(aspectRatio: 2 / 3, child: CatalogItemWidget(catalogItem: item)),
       const SizedBox(height: 6),
       if (item == null) ...[
         Container(height: 12, width: 74, decoration: BoxDecoration(
@@ -267,17 +293,8 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
   Widget _grid(List<CatalogItem?> items) => SliverPadding(
     padding: const EdgeInsets.symmetric(horizontal: 20),
     sliver: SliverLayoutBuilder(builder: (context, constraints) {
-      final width = constraints.crossAxisExtent;
-      final compact = TvLayout.isCompact(context);
-      final columns = compact
-          ? (width / 105).floor().clamp(2, 5).toInt()
-          : (width / 155).floor().clamp(3, 9).toInt();
-      final gap = compact ? 10.0 : 16.0;
-      final cardWidth = (width - gap * (columns - 1)) / columns;
       return SliverGrid.builder(
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: columns, crossAxisSpacing: gap, mainAxisSpacing: 16,
-          mainAxisExtent: cardWidth * 4 / 3 + 43),
+        gridDelegate: PosterGridDelegate(context, captions: true),
         itemCount: items.length,
         itemBuilder: (context, index) {
           final item = items[index];
@@ -291,7 +308,8 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
   Widget _profileRows(List<SocialProfile> profiles) => SliverPadding(
     padding: const EdgeInsets.symmetric(horizontal: 20),
     sliver: SliverList.builder(itemCount: profiles.length,
-      itemBuilder: (context, index) => ProfileResultRow(profile: profiles[index])),
+      itemBuilder: (context, index) => ProfileResultRow(
+        key: ValueKey(profiles[index].id), profile: profiles[index])),
   );
 
   Widget _message(IconData icon, String title, String description, {VoidCallback? retry}) {
@@ -312,8 +330,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
   @override
   Widget build(BuildContext context) {
     final compact = TvLayout.isCompact(context);
-    if (_query.trim().isEmpty) return SearchDiscovery(onSearch: _changeQuery);
-    final colors = Theme.of(context).colorScheme;
+    if (_query.trim().isEmpty && !_filtered) return SearchDiscovery(onSearch: _changeQuery, filterButton: _filtersButton());
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SafeArea(bottom: false, child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
@@ -321,13 +338,16 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
           Row(children: [
             const Expanded(child: Text('Search',
               style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800))),
-            PetalButton.ghost(onPressed: () => _changeQuery(''),
-              child: Text('Browse', style: TextStyle(color: colors.foreground))),
+            _filtersButton(),
           ]),
           SearchField(initialQuery: _query, onQueryChanged: _changeQuery,
-            replaceResults: true, placeholder: 'Shows, Movies, Actors, and More'),
+            placeholder: 'Shows, Movies, Actors, and More'),
         ]),
       )),
+      if (_filtered)
+        Expanded(child: FilteredCatalogResults(key: ValueKey((_query, widget.filters, _region)),
+          query: _query, filters: widget.filters, region: _region))
+      else ...[
       _filterBar(),
       Expanded(child: FutureBuilder<List<CatalogItem>>(
         future: _future,
@@ -413,10 +433,17 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                 slivers.add(_message(LucideIcons.users, 'No profiles found', 'Try another profile name.'));
               }
             }
-            if (all && !mediaLoading && !profilesLoading && !actorsLoading && items.isEmpty && profiles.isEmpty && actors.isEmpty &&
-                !mediaSnap.hasError && !profileSnap.hasError && !actorSnap.hasError) {
-              slivers.add(_message(LucideIcons.search, 'No results found',
-                'No movies, shows, actors or profiles match “${_query}”.'));
+            if (all && slivers.isEmpty) {
+              if (actorsLoading || profilesLoading) {
+                slivers.add(const SliverToBoxAdapter(
+                  child: Padding(padding: EdgeInsets.all(32), child: Center(child: PetalActivityIndicator()))));
+              } else if (actorSnap.hasError || profileSnap.hasError) {
+                slivers.add(_message(LucideIcons.search, 'Could not complete search',
+                  'Some search sources are unavailable.', retry: _reload));
+              } else {
+                slivers.add(_message(LucideIcons.search, 'No results found',
+                  'No movies, shows, actors or profiles match “$_query”.'));
+              }
             }
             return CustomScrollView(
                 controller: _scroll, primary: false,
@@ -430,6 +457,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
           ),
         ),
       )),
+      ],
     ]);
   }
 }

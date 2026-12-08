@@ -8,7 +8,6 @@ import 'package:petal/models/media_type.dart';
 import 'package:petal/models/upcoming_item.dart';
 import 'package:petal/widgets/home_section.dart';
 import 'package:petal/widgets/media/media_card.dart';
-import 'package:petal/widgets/media/media_shelf.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class UpcomingEpisodes extends StatefulWidget {
@@ -75,61 +74,57 @@ class _UpcomingEpisodesState extends State<UpcomingEpisodes> {
         if (items.isEmpty && _loading) {
           return const HomeShelfSkeleton(
             title: 'Upcoming',
-            editorial: true,
             orientation: Orientation.landscape,
           );
         }
         if (items.isEmpty) return const SizedBox.shrink();
-        return HomeSection(
+        return HomeSection.landscape(
           title: 'Upcoming',
-          editorial: true,
-          child: MediaShelf(
-            orientation: Orientation.landscape,
-            itemCount: items.length,
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return MediaCard(
-                orientation: Orientation.landscape,
-                onTap: () => context.push(
-                  item.type == MediaType.movie
-                      ? '/movie?tmdb=${item.tmdbId}'
-                      : '/episode?tmdb=${item.tmdbId}&s=${item.season}&e=${item.episode}',
-                ),
-                imageUrl: item.image,
-                overlay: Positioned(
-                  left: 8,
-                  bottom: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xE6101018),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '${item.type == MediaType.movie ? 'Movie' : 'S${item.season} · E${item.episode}'} · ${_when(item.airDate)}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
+          itemCount: items.length,
+          itemBuilder: (context, index) {
+            final item = items[index];
+            return MediaCard(
+              showTitleOnArtworkError: true,
+              orientation: Orientation.landscape,
+              onTap: () => context.push(
+                item.type == MediaType.movie
+                    ? '/movie?tmdb=${item.tmdbId}'
+                    : '/episode?tmdb=${item.tmdbId}&s=${item.season}&e=${item.episode}',
+              ),
+              imageUrl: item.image,
+              overlay: Positioned(
+                left: 8,
+                bottom: 8,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xE6101018),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${item.type == MediaType.movie ? 'Movie' : 'S${item.season} · E${item.episode}'} · ${_when(item.airDate)}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
                     ),
                   ),
                 ),
-                label: item.type == MediaType.movie
-                    ? item.showName
-                    : '${item.season}x${item.episode} ${item.showName}: ${item.episodeName}',
-                target: MediaCardTarget(
-                  tmdbId: item.tmdbId,
-                  type: item.type,
-                  season: item.type == MediaType.show ? item.season : null,
-                  episode: item.type == MediaType.show ? item.episode : null,
-                ),
-              );
-            },
-          ),
+              ),
+              label: item.type == MediaType.movie
+                  ? item.showName
+                  : '${item.season}x${item.episode} ${item.showName}: ${item.episodeName}',
+              target: MediaCardTarget(
+                tmdbId: item.tmdbId,
+                type: item.type,
+                season: item.type == MediaType.show ? item.season : null,
+                episode: item.type == MediaType.show ? item.episode : null,
+              ),
+            );
+          },
         );
       },
     );

@@ -217,18 +217,21 @@ void main() {
       .2,
     );
     native.buffered(const Duration(seconds: 75));
+    await tester.idle();
     await tester.pump();
     expect(
       tester.widget<SeekBufferTrack>(find.byType(SeekBufferTrack)).fraction,
       .75,
     );
     native.buffered(const Duration(seconds: 30));
+    await tester.idle();
     await tester.pump();
     expect(
       tester.widget<SeekBufferTrack>(find.byType(SeekBufferTrack)).fraction,
       .3,
     );
     native.duration(Duration.zero);
+    await tester.idle();
     await tester.pump();
     expect(
       tester.widget<SeekBufferTrack>(find.byType(SeekBufferTrack)).fraction,

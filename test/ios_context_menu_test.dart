@@ -6,13 +6,16 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 void main() {
   testWidgets(
-    'right click opens the frosted menu without activating the card',
+    'desktop right click opens a standard menu without activating the card',
     (tester) async {
       var primary = 0;
       var selected = 0;
       const trigger = Key('trigger');
       await tester.pumpWidget(
         ShadcnApp(
+          theme: const ThemeData().copyWith(
+            platform: () => TargetPlatform.linux,
+          ),
           home: Scaffold(
             child: Center(
               child: PetalContextMenu(
@@ -44,9 +47,8 @@ void main() {
 
       await open();
       expect(primary, 0);
-      final popup = tester.widget<MenuPopup>(find.byType(MenuPopup));
-      expect(popup.theme!.borderRadius, BorderRadius.circular(22));
-      expect(popup.theme!.surfaceBlur, greaterThan(0));
+      expect(find.byType(ContextMenu), findsOneWidget);
+      expect(find.byType(MenuPopup), findsOneWidget);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
@@ -88,6 +90,9 @@ void main() {
     );
     await tester.longPress(find.text('Poster'));
     await tester.pumpAndSettle();
+    final menu = tester.widget<MenuPopup>(find.byType(MenuPopup));
+    expect(menu.theme!.borderRadius, BorderRadius.circular(22));
+    expect(menu.theme!.surfaceBlur, greaterThan(0));
     final popup = tester.getRect(find.byType(MenuPopup));
     final screen = tester.getRect(find.byType(PetalContextMenu).first);
     expect(popup.right, lessThanOrEqualTo(screen.right));

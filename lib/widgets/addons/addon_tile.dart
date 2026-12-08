@@ -1,135 +1,132 @@
-import 'dart:convert';
-
-import 'package:petal/api/backend/backend_api.dart';
-import 'package:petal/models/addon.dart';
-import 'package:petal/widgets/addons/addon_header.dart';
+import 'package:petal/widgets/ios/ios_controls.dart';
+import 'package:petal/widgets/addons/addon_logo.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
-class AddonTile extends StatefulWidget {
-  final Addon addon;
-  final VoidCallback onRemove;
+typedef AddonFeature = ({
+  String label,
+  bool enabled,
+  Future<void> Function(bool) change,
+});
 
-  const AddonTile({super.key, required this.addon, required this.onRemove});
+class AddonTile extends StatefulWidget {
+  const AddonTile({
+    super.key,
+    required this.name,
+    this.logo,
+    this.builtIn = false,
+    this.features = const [],
+    this.actionLabel,
+    this.onAction,
+  });
+  final String name;
+  final String? logo, actionLabel;
+  final bool builtIn;
+  final List<AddonFeature> features;
+  final Future<void> Function()? onAction;
 
   @override
   State<AddonTile> createState() => _AddonTileState();
 }
 
 class _AddonTileState extends State<AddonTile> {
-  bool _open = false;
+  bool _expanded = false, _saving = false;
+  String? _error;
+
+  Future<void> _save(Future<void> Function() change) async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await change();
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not save. Try again.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _iconAction(IconData icon, String label, VoidCallback? onPressed) =>
+      Tooltip(
+        tooltip: (_) => Text(label, style: const TextStyle(fontSize: 11)),
+        child: PetalIconButton(
+          onPressed: onPressed,
+          icon: Icon(icon, size: 17, semanticLabel: label),
+        ),
+      );
 
   @override
-  Widget build(BuildContext context) {
-    final addon = widget.addon;
-    final manifest = addon.manifest;
-    final fallbackName =
-        addon.manifestUrl == 'https://v3-cinemeta.strem.io/manifest.json'
-        ? 'Cinemeta'
-        : addon.manifestUrl;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
+  Widget build(BuildContext context) => PetalCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            GestureDetector(
-              onTap: () => setState(() => _open = !_open),
-              child: AddonHeader(
-                name: manifest?['name']?.toString() ?? fallbackName,
-                desc: addon.isLocked
-                    ? 'Required add-on · ${manifest?['description'] ?? 'Cannot be removed'}'
-                    : manifest?['description']?.toString() ?? '',
-                logo: manifest?['logo']?.toString(),
-                actions: [
-                  IconButton(
-                    variance: ButtonVariance.text,
-                    density: ButtonDensity.iconDense,
-                    onPressed: () => setState(() => _open = !_open),
-                    icon: Icon(
-                      _open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                    ),
-                  ),
-                  addon.isLocked
-                      ? IconButton(
-                          variance: ButtonVariance.text,
-                          density: ButtonDensity.iconDense,
-                          onPressed: null,
-                          icon: const Icon(LucideIcons.lock),
-                        )
-                      : IconButton(
-                          variance: ButtonVariance.text,
-                          density: ButtonDensity.iconDense,
-                          onPressed: widget.onRemove,
-                          icon: const Icon(LucideIcons.circleX),
-                        ),
-                ],
+            if (widget.builtIn)
+              const AddonLogo.petal()
+            else if (widget.logo?.isNotEmpty == true)
+              AddonLogo(logo: widget.logo)
+            else
+              const Icon(LucideIcons.puzzle),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                widget.name,
+                style: const TextStyle(fontSize: 12),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: widget.addon.resources.map((resource) {
-                return Toggle(
-                  value: !widget.addon.enabledResources.contains(resource.name),
+            if (widget.features.isNotEmpty)
+              _iconAction(
+                LucideIcons.slidersHorizontal,
+                'Features for ${widget.name}',
+                () => setState(() => _expanded = !_expanded),
+              ),
+            if (widget.onAction != null)
+              if (widget.actionLabel == 'Remove')
+                _iconAction(
+                  LucideIcons.trash2,
+                  'Remove ${widget.name}',
+                  _saving ? null : () => _save(widget.onAction!),
+                )
+              else
+                PetalButton.ghost(
+                  onPressed: _saving ? null : () => _save(widget.onAction!),
                   child: Text(
-                    resource.name[0].toUpperCase() + resource.name.substring(1),
+                    widget.actionLabel!,
+                    style: const TextStyle(fontSize: 11),
                   ),
-                  style: ButtonStyle.primary(density: ButtonDensity.dense),
-                  onChanged: addon.isLocked
-                      ? null
-                      : (selected) {
-                          setState(() {
-                            // value is inverted: selected=true means show ON = resource disabled
-                            if (selected) {
-                              widget.addon.enabledResources.remove(
-                                resource.name,
-                              );
-                              BackendApi.delAddonResource(
-                                widget.addon.id,
-                                resource.name,
-                              );
-                            } else {
-                              widget.addon.enabledResources.add(resource.name);
-                              BackendApi.addAddonResource(
-                                widget.addon.id,
-                                resource.name,
-                              );
-                            }
-                          });
-                        },
-                );
-              }).toList(),
-            ),
-            if (_open)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
-                children: [
-                  Text(
-                    widget.addon.manifestUrl,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      decoration: TextDecoration.underline,
-                      decorationStyle: TextDecorationStyle.dotted,
-                    ),
-                  ),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 240),
-                    child: SingleChildScrollView(
-                      child: SelectableText(
-                        const JsonEncoder.withIndent(' ')
-                            .convert(widget.addon.manifest),
-                        textScaler: const TextScaler.linear(1),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
           ],
         ),
-      ),
-    );
-  }
+        if (_expanded)
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final feature in widget.features)
+                Semantics(
+                  toggled: feature.enabled,
+                  child: PetalButton.secondary(
+                    leading: Icon(
+                      feature.enabled ? LucideIcons.check : LucideIcons.minus,
+                      size: 12,
+                    ),
+                    onPressed: _saving
+                        ? null
+                        : () => _save(() => feature.change(!feature.enabled)),
+                    child: Text(
+                      feature.label,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        if (_error != null) Text(_error!, style: const TextStyle(fontSize: 11)),
+      ],
+    ),
+  );
 }

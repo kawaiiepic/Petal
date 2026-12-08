@@ -52,12 +52,16 @@ void main() {
     PathProviderPlatform.instance = FeaturePaths(root.path);
   });
   tearDownAll(() => root.delete(recursive: true));
+  ResponseBody historyResponse(RequestOptions request, [List rows = const []]) =>
+      request.uri.path.endsWith('/versions')
+          ? jsonBody({}, status: 404)
+          : jsonBody({'result': rows});
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     BackendApi.authState.setLoggedIn(null);
     await BackendCache.fetchWatchHistory();
     adapter.requests.clear();
-    adapter.respond = (_) => jsonBody({'result': []});
+    adapter.respond = historyResponse;
   });
   void login(String profile) {
     BackendApi.authState.setLoggedIn({'id': 'user'});
@@ -163,12 +167,12 @@ void main() {
       final layout = HomeLayout();
       await layout.load();
       expect(layout.hidden, contains('start'));
-      final before = layout.order.indexOf('deck');
-      await layout.move('deck', 1);
+      final before = layout.order.indexOf('catalogTrendingTv');
+      await layout.move('catalogTrendingTv', 1);
       await layout.setVisible('calendar', false);
       final restored = HomeLayout();
       await restored.load();
-      expect(restored.order.indexOf('deck'), before + 1);
+      expect(restored.order.indexOf('catalogTrendingTv'), before + 1);
       expect(restored.hidden, contains('calendar'));
       await restored.reset();
       expect(restored.order, HomeLayout.labels.keys.toList());
@@ -250,7 +254,7 @@ void main() {
       expect(sync.pending, 1);
       expect(sync.lastError, isNotNull);
       adapter.requests.clear();
-      adapter.respond = (_) => jsonBody({'result': []});
+      adapter.respond = historyResponse;
       await sync.sync();
       expect(sync.pending, 0);
       final request = adapter.requests.singleWhere((r) => r.method == 'PUT');
@@ -264,11 +268,9 @@ void main() {
     await sync.setEnabled(true);
     await sync.record(profileKey: 'user:a', mediaId: 42, completion: .3);
     login('a');
-    adapter.respond = (_) => jsonBody({
-      'result': [
+    adapter.respond = (request) => historyResponse(request, [
         {'tmdb_id': 42, 'media_type': 'movie', 'completion': .8},
-      ],
-    });
+    ]);
     await sync.sync();
     expect(sync.pending, 0);
     expect(adapter.requests.where((r) => r.method == 'PUT'), isEmpty);
@@ -282,7 +284,7 @@ void main() {
       login('a');
       final pending = Completer<ResponseBody>();
       adapter.respond = (request) =>
-          request.method == 'PUT' ? pending.future : jsonBody({'result': []});
+          request.method == 'PUT' ? pending.future : historyResponse(request);
       final sending = sync.sync();
       while (!adapter.requests.any((r) => r.method == 'PUT')) {
         await Future<void>.delayed(Duration.zero);
