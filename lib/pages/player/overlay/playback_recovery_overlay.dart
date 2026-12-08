@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/models/stream_item.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -42,29 +43,29 @@ class PlaybackRecoveryOverlay extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    Button.primary(
+                    PetalButton.primary(
                       onPressed: loading ? null : retry,
                       child: const Text('Retry source'),
                     ),
                     if (!offline)
-                      Button.outline(
+                      PetalButton.outline(
                         onPressed: loading ? null : findSources,
                         child: const Text('Choose another source'),
                       ),
-                    Button.ghost(
+                    PetalButton.ghost(
                       onPressed: close,
                       child: const Text('Close player'),
                     ),
                   ],
                 ),
-                if (loading) const CircularProgressIndicator(),
+                if (loading) const PetalActivityIndicator(),
                 if (sources != null && sources!.isEmpty)
                   const Text(
                     'No other playable sources found. Retry or check your addons.',
                   ),
                 if (sources != null)
                   for (final source in sources!)
-                    Button.outline(
+                    PetalButton.outline(
                       onPressed: () => choose(source),
                       child: Text(
                         '${source.name}\n${source.title}',

@@ -6,13 +6,27 @@ class PopupPage extends Page<void> {
   final String title;
   final Widget child;
   final double maxWidth;
+  final double maxHeight;
+  final Widget Function(Widget)? surfaceBuilder;
 
   const PopupPage({
     required super.key,
     required this.title,
     required this.child,
     this.maxWidth = 1000,
+    this.maxHeight = 900,
+    this.surfaceBuilder,
   });
+
+  Widget _surface(BuildContext context, Widget content) =>
+      surfaceBuilder?.call(content) ??
+      ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: ColoredBox(
+          color: Theme.of(context).colorScheme.background,
+          child: content,
+        ),
+      );
 
   @override
   Route<void> createRoute(BuildContext context) => RawDialogRoute<void>(
@@ -34,39 +48,39 @@ class PopupPage extends Page<void> {
             ),
             child: Center(
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: 900),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: ColoredBox(
-                    color: Theme.of(context).colorScheme.background,
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  title,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                constraints: BoxConstraints(
+                  maxWidth: maxWidth,
+                  maxHeight: maxHeight,
+                ),
+                child: _surface(
+                  context,
+                  Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              Semantics(
-                                label: 'Close $title',
-                                button: true,
-                                child: IconButton.ghost(
-                                  icon: const Icon(LucideIcons.x),
-                                  onPressed: () => Navigator.of(context).pop(),
-                                ),
+                            ),
+                            Semantics(
+                              label: 'Close $title',
+                              button: true,
+                              child: IconButton.ghost(
+                                icon: const Icon(LucideIcons.x),
+                                onPressed: () => Navigator.of(context).pop(),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                        Expanded(child: child),
-                      ],
-                    ),
+                      ),
+                      Expanded(child: child),
+                    ],
                   ),
                 ),
               ),

@@ -7,7 +7,8 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class CatalogSection extends StatefulWidget {
   final Catalog catalog;
-  const CatalogSection({super.key, required this.catalog});
+  final String? title;
+  const CatalogSection({super.key, required this.catalog, this.title});
 
   @override
   State<CatalogSection> createState() => _CatalogSectionState();
@@ -33,7 +34,11 @@ class _CatalogSectionState extends State<CatalogSection>
             ),
           );
         }
-        return CatalogRow(catalog: widget.catalog, catalogItems: snapshot.data);
+        return CatalogRow(
+          title: widget.title,
+          catalog: widget.catalog,
+          catalogItems: snapshot.data,
+        );
       },
     );
   }

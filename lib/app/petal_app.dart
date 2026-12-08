@@ -1,8 +1,10 @@
+import 'package:petal/api/invite_push.dart';
 import 'package:petal/api/retained_player.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart' as ios;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/material.dart' show DefaultMaterialLocalizations;
 import 'package:petal/api/api.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/router/app_router.dart';
@@ -28,7 +30,17 @@ class _PetalAppState extends State<PetalApp> {
   void initState() {
     super.initState();
     Api.initApi();
+    InvitePush.instance.start(() {
+      final router = AppRouter.appRouter;
+      if (router.state.uri.path != '/notifications') router.push('/notifications');
+    });
     RetainedPlayer.instance.bindAuth();
+  }
+
+  @override
+  void dispose() {
+    InvitePush.instance.stop();
+    super.dispose();
   }
 
   @override
@@ -43,6 +55,10 @@ class _PetalAppState extends State<PetalApp> {
           return TvLayout(
             screenType: screenType,
             child: ShadcnApp.router(
+              localizationsDelegates: const [
+                ios.DefaultCupertinoLocalizations.delegate,
+                DefaultMaterialLocalizations.delegate,
+              ],
               routerConfig: AppRouter.appRouter,
               builder: (context, child) {
                 final scheme = Theme.of(context).colorScheme;

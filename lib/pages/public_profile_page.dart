@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/widgets/profile/currently_watching.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -12,6 +13,7 @@ import 'package:petal/utils/group_watch_history.dart';
 import 'package:petal/utils/history_timeline.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/widgets/profile/public_history_card.dart';
+import 'package:petal/widgets/profile/profile_follow_button.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class PublicProfilePage extends StatefulWidget {
@@ -25,21 +27,43 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
   SocialProfile? _profile;
   List<WatchHistoryItem> _history = const [];
   bool _loading = true;
-  bool _busy = false;
+  String? _viewer;
   String? _error;
   String? _historyError;
   MediaType? _filter;
   int _generation = 0;
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _viewer = BackendApi.profileCacheKey;
+    BackendApi.authState.addListener(_onViewerChanged);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    BackendApi.authState.removeListener(_onViewerChanged);
+    super.dispose();
+  }
+
+  void _onViewerChanged() {
+    final viewer = BackendApi.profileCacheKey;
+    if (viewer == _viewer) return;
+    setState(() {
+      _viewer = viewer;
+      _profile = null;
+      _loading = true;
+    });
+    _load();
+  }
 
   @override
   void didUpdateWidget(covariant PublicProfilePage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.profileId != widget.profileId) {
       _profile = null; _history = const []; _loading = true;
-      _busy = false; _filter = null; _load();
+      _filter = null; _load();
     }
   }
 
@@ -67,21 +91,6 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
       if (mounted && generation == _generation) setState(() {
         _error = 'Could not load profile.'; _loading = false;
       });
-    }
-  }
-
-  Future<void> _toggleFollow() async {
-    final profile = _profile;
-    if (profile == null || _busy) return;
-    setState(() => _busy = true);
-    try {
-      if (profile.following) { await SocialApi.unfollow(profile.id); }
-      else { await SocialApi.follow(profile.id); }
-      if (mounted && widget.profileId == profile.id) await _load();
-    } catch (_) {
-      if (mounted && widget.profileId == profile.id) setState(() => _error = 'Could not update follow status.');
-    } finally {
-      if (mounted && widget.profileId == profile.id) setState(() => _busy = false);
     }
   }
 
@@ -138,15 +147,10 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
               Text(profile.name, style: TextStyle(fontSize: compact ? 30 : 48,
                 fontWeight: FontWeight.w800, height: 1.05)),
               if (me == profile.id) Text('Your profile', style: TextStyle(color: colors.mutedForeground))
-              else if (me != null) profile.following
-                ? PetalButton.secondary(onPressed: _busy ? null : _toggleFollow,
-                    leading: const Icon(LucideIcons.check, size: 16), child: const Text('Following'))
-                : PetalButton.primary(onPressed: _busy ? null : _toggleFollow,
-                    child: const Text('Follow')),
+              else if (me != null) ProfileFollowButton(profile: profile),
             ])),
           ]))),
         SliverToBoxAdapter(child: CurrentlyWatching(profileId: profile.id)),
-        if (_error != null) SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!))),
         if (_loading) const SliverToBoxAdapter(child: Center(child: PetalActivityIndicator()))
         else if (_historyError != null) SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(20),
           child: Column(spacing: 10, children: [Text(_historyError!),
@@ -167,9 +171,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
           if (filtered.isEmpty)
             const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(20), child: Text('No public watch history for this filter.')))
           else SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverGrid.builder(gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: compact ? 145 : 165, mainAxisSpacing: 14,
-              crossAxisSpacing: 12, childAspectRatio: .55),
+            sliver: SliverGrid.builder(gridDelegate: PosterGridDelegate(context, captions: true),
               itemCount: filtered.length,
               itemBuilder: (_, i) => PublicHistoryCard(key: ValueKey(filtered[i].key), play: filtered[i]))),
         ],

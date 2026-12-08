@@ -24,7 +24,11 @@ void main() {
   test(
     'partial progress updates the local last-watched date for movies and shows',
     () async {
-      adapter.respond = null;
+      adapter.respond = (request) => jsonBody({
+        'result': request.uri.path.endsWith('/versions')
+            ? {'generation': 'test', 'progress_version': 1, 'library_version': 1}
+            : [],
+      });
       BackendApi.authState.setLoggedIn({'id': 'user'});
       BackendApi.authState.setProfile(
         Profile(id: 'deck', userId: 'user', name: 'deck', createdAt: ''),

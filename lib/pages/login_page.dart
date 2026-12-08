@@ -17,7 +17,6 @@ class _LoginPageState extends State<LoginPage> {
   final usernameController = TextEditingController();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
-  final registrationTokenController = TextEditingController();
 
   bool loading = false;
   bool register = false;
@@ -73,7 +72,6 @@ class _LoginPageState extends State<LoginPage> {
       final username = usernameController.text;
       final email = emailController.text;
       final password = passwordController.text;
-      final token = registrationTokenController.text.trim();
       final response = await BackendApi.dio.post(
         "${Api.ServerUrl}/users/register",
         data: {
@@ -81,7 +79,6 @@ class _LoginPageState extends State<LoginPage> {
           "email": email,
           "full_name": username,
           "password": password,
-          "token": token,
         },
       );
 
@@ -104,10 +101,10 @@ class _LoginPageState extends State<LoginPage> {
       if (!mounted) return;
       final data = e.response?.data;
       setState(() => error = data is Map && data['error'] is String
-          ? data['error'] as String : 'Registration failed. Check your details and token.');
+          ? data['error'] as String : 'Registration failed. Check your details.');
     } catch (_) {
       if (!mounted) return;
-      setState(() => error = 'Registration failed. Check your details and token.');
+      setState(() => error = 'Registration failed. Check your details.');
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -118,7 +115,6 @@ class _LoginPageState extends State<LoginPage> {
     usernameController.dispose();
     emailController.dispose();
     passwordController.dispose();
-    registrationTokenController.dispose();
     super.dispose();
   }
 
@@ -171,18 +167,6 @@ class _LoginPageState extends State<LoginPage> {
                       : (register ? handleRegister() : handleLogin()),
                   // decoration: const InputDecoration(labelText: "Password", border: OutlineInputBorder()),
                 ),
-                if (register) ...[
-                  const SizedBox(height: 16),
-                  PetalTextField(
-                    controller: registrationTokenController,
-                    placeholder: Text('Registration Token'),
-                    obscureText: true,
-                    onSubmitted: (value) => loading
-                        ? null
-                        : (register ? handleRegister() : handleLogin()),
-                    // decoration: const InputDecoration(labelText: "Registration Token", border: OutlineInputBorder()),
-                  ),
-                ],
                 const SizedBox(height: 16),
                 if (error != null)
                   Text(error!, style: const TextStyle(color: Colors.red)),
@@ -213,7 +197,6 @@ class _LoginPageState extends State<LoginPage> {
                             setState(() {
                               register = !register;
                               error = null;
-                              registrationTokenController.clear();
                             });
                           },
                     child: Text(

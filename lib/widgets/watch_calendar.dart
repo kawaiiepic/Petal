@@ -1,3 +1,5 @@
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/models/watch_history/watch_stats_snapshot.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -29,7 +31,9 @@ class WatchCalendar extends StatelessWidget {
       (a, b) => a > b ? a : b,
     );
 
-    return Card(
+    return glass.GlassContainer(
+      useOwnLayer: true,
+      shape: const glass.LiquidRoundedSuperellipse(borderRadius: 16),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -37,8 +41,8 @@ class WatchCalendar extends StatelessWidget {
           children: [
             Row(
               children: [
-                IconButton.ghost(
-                  icon: const Icon(LucideIcons.chevronLeft),
+                PetalButton.ghost(
+                  child: const Icon(LucideIcons.chevronLeft),
                   onPressed: onMonthChanged == null
                       ? null
                       : () => onMonthChanged!(
@@ -52,8 +56,8 @@ class WatchCalendar extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
-                IconButton.ghost(
-                  icon: const Icon(LucideIcons.chevronRight),
+                PetalButton.ghost(
+                  child: const Icon(LucideIcons.chevronRight),
                   onPressed: onMonthChanged == null
                       ? null
                       : () => onMonthChanged!(
@@ -72,7 +76,7 @@ class WatchCalendar extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 11,
-                        color: Colors.white.withValues(alpha: 0.5),
+                        color: Theme.of(context).colorScheme.mutedForeground,
                       ),
                     ),
                   ),
@@ -87,6 +91,7 @@ class WatchCalendar extends StatelessWidget {
                     for (var col = 0; col < 7; col++)
                       Expanded(
                         child: _cell(
+                          context: context,
                           index: row * 7 + col,
                           lead: lead,
                           daysInMonth: daysInMonth,
@@ -104,6 +109,7 @@ class WatchCalendar extends StatelessWidget {
   }
 
   Widget _cell({
+    required BuildContext context,
     required int index,
     required int lead,
     required int daysInMonth,
@@ -133,7 +139,7 @@ class WatchCalendar extends StatelessWidget {
             color: const Color(0xFF7C4DFF).withValues(alpha: intensity),
             borderRadius: BorderRadius.circular(6),
             border: selected
-                ? Border.all(color: Colors.white, width: 1.5)
+                ? Border.all(color: Theme.of(context).colorScheme.foreground, width: 1.5)
                 : null,
           ),
           child: Text(
@@ -141,7 +147,7 @@ class WatchCalendar extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               color: count == 0
-                  ? Colors.white.withValues(alpha: 0.45)
+                  ? Theme.of(context).colorScheme.mutedForeground
                   : Colors.white,
             ),
           ),

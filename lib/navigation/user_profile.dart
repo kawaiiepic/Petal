@@ -1,9 +1,13 @@
+import 'package:petal/widgets/watch_party_dialog.dart';
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/app/petal_app.dart';
-import 'package:petal/widgets/profile/profile_picker_dialog.dart';
+import 'package:petal/models/profile.dart';
+import 'package:petal/widgets/profile/profile_card.dart';
+import 'package:petal/widgets/ios/petal_action_menu.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class UserProfile extends StatefulWidget {
@@ -21,9 +25,12 @@ class UserProfile extends StatefulWidget {
 }
 
 class _UserProfileState extends State<UserProfile> {
+  late Future<List<Profile>> _profilesFuture;
+
   @override
   void initState() {
     super.initState();
+    _profilesFuture = BackendApi.profiles();
     BackendApi.authState.addListener(_onAuthStateChanged);
   }
 
@@ -36,6 +43,105 @@ class _UserProfileState extends State<UserProfile> {
   void _onAuthStateChanged() {
     if (mounted) setState(() {});
   }
+
+  void _refreshProfiles() {
+    setState(() {
+      _profilesFuture = BackendApi.profiles();
+    });
+  }
+
+  void _selectProfile(Profile profile) {
+    setState(() => BackendApi.authState.setProfile(profile));
+  }
+
+  Future<void> _openAccount(BuildContext anchor, List<Profile> profiles) async {
+    final choice = await showPetalActionMenu<String>(
+      anchor,
+      title: 'My Account',
+      destructive: 'Log out',
+      options: const {
+        'Customize Home': 'Customize Home',
+        'Addons': 'Addons',
+        'Settings': 'Settings',
+        'Refresh': 'Refresh',
+        'Notifications': 'Notifications',
+        'Friends': 'Friends',
+        'Join watch party': 'Join watch party',
+        'Switch Profile': 'Switch Profile',
+        'Log out': 'Log out',
+      },
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case 'Customize Home':
+        context.push('/home-layout');
+      case 'Addons':
+        context.push('/addons');
+      case 'Settings':
+        context.push('/settings');
+      case 'Refresh':
+        PetalApp.refreshTriggerKey.currentState?.refresh();
+      case 'Notifications':
+        context.push('/notifications');
+      case 'Friends':
+        context.push('/friends');
+      case 'Join watch party':
+        await joinWatchParty(context);
+      case 'Switch Profile':
+        await _chooseProfile(profiles);
+      case 'Log out':
+        await BackendApi.signOut();
+        if (mounted) context.go('/login');
+    }
+  }
+
+  Future<void> _chooseProfile(List<Profile> profiles) =>
+      ios.showCupertinoDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        builder: (sheet) => ios.CupertinoAlertDialog(
+          title: const Text('Switch Profile'),
+          content: StatefulBuilder(
+            builder: (context, refresh) => FutureBuilder<List<Profile>>(
+              future: _profilesFuture,
+              initialData: profiles,
+              builder: (context, snapshot) => Wrap(
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final profile in snapshot.data ?? profiles)
+                    ProfileCard(
+                      id: profile.id,
+                      name: profile.name,
+                      avatar: profile.avatar,
+                      onSelect: () {
+                        _selectProfile(profile);
+                        Navigator.pop(sheet);
+                      },
+                    ),
+                  if ((snapshot.data ?? profiles).length < 3)
+                    ProfileCard(
+                      id: '',
+                      name: 'New Profile',
+                      avatar: '',
+                      add: true,
+                      onCreate: (name) async {
+                        await BackendApi.addProfile(name);
+                        if (mounted) _refreshProfiles();
+                        if (context.mounted) refresh(() {});
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            ios.CupertinoDialogAction(
+              onPressed: () => Navigator.pop(sheet),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -79,70 +185,17 @@ class _UserProfileState extends State<UserProfile> {
       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
     );
 
-    return Builder(
-      builder: (buttonContext) {
-        return Button(
+    return FutureBuilder<List<Profile>>(
+      future: _profilesFuture,
+      builder: (context, snapshot) {
+        final profiles = snapshot.data ?? const <Profile>[];
+
+        return ios.CupertinoButton(
+          padding: EdgeInsets.zero,
           alignment: widget.horizontal
               ? Alignment.centerLeft
               : Alignment.center,
-          style: widget.horizontal
-              ? ButtonVariance.text.withPadding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                )
-              : ButtonVariance.text,
-          onPressed: () {
-            showDropdown(
-              context: buttonContext,
-              builder: (context) {
-                return DropdownMenu(
-                  children: [
-                    MenuLabel(child: Text('My Account')),
-                    MenuDivider(),
-                    MenuButton(
-                      onPressed: (_) => buttonContext.push('/home-layout'),
-                      child: const Text('Customize Home'),
-                    ),
-                    MenuButton(
-                      onPressed: (_) => buttonContext.go('/addons'),
-                      child: const Text('Addons'),
-                    ),
-                    MenuButton(
-                      onPressed: (_) async => PetalApp
-                          .rootNavigatorKey
-                          .currentContext
-                          ?.push('/settings'),
-                      child: const Text('Settings'),
-                    ),
-                    MenuDivider(),
-                    MenuButton(
-                      onPressed: (_) async {
-                        PetalApp.refreshTriggerKey.currentState!.refresh();
-                      },
-                      child: const Text('Refresh'),
-                    ),
-                    MenuButton(
-                      child: Text('Switch Profile'),
-                      onPressed: (context) {
-                        showOverlay(
-                          buttonContext,
-                          DialogConfiguration(),
-                          builder: (_) => const ProfilePickerDialog(),
-                        );
-                      },
-                    ),
-                    MenuButton(
-                      onPressed: (_) async {
-                        await BackendApi.signOut();
-
-                        if (context.mounted) context.go('/login');
-                      },
-                      child: const Text('Log out'),
-                    ),
-                  ],
-                );
-              },
-            );
-          },
+          onPressed: () => _openAccount(context, profiles),
           child: widget.avatarOnly
               ? Semantics(
                   label: 'Account',

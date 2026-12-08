@@ -1,3 +1,6 @@
+import 'package:petal/navigation/home_feed_scroll.dart';
+import 'package:petal/api/petal_catalog.dart';
+import 'package:petal/widgets/catalog/petal_catalog_shelf.dart';
 import 'dart:async';
 
 import 'package:petal/api/upcoming_releases.dart';
@@ -57,6 +60,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         unawaited(_revalidate());
       }
     });
+    ApiCache.addonRevision.addListener(_onAddonsChanged);
     HomeLayout.instance.load();
     _catalogs = _loadCatalogs();
     _profileKey = BackendApi.profileCacheKey;
@@ -71,6 +75,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       BackendCache.fetchContinueWatching().catchError((Object _) {}),
       UserLibrary.load(),
     ]);
+    UpcomingReleases.fetch().ignore();
   }
 
   Future<void> _revalidate() async {
@@ -103,6 +108,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    ApiCache.addonRevision.removeListener(_onAddonsChanged);
     _refreshTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     BackendApi.authState.removeListener(_onProfileChanged);
@@ -127,8 +133,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'friends' => 148,
         _ => 180,
       },
-      editorial: id == 'stats' || id == 'upcoming' || id == 'friends',
+      editorial: id == 'friends',
     );
+  }
+
+  void _onAddonsChanged() {
+    setState(() {
+      _featured = null;
+      _catalogs = _loadCatalogs();
+    });
   }
 
   void _reload() {
@@ -176,7 +189,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return ApiCache.getCatalogs(addon);
   }
 
-  Future<List<CatalogItem>> _loadFeatured(List<Catalog> catalogs) async {
+  Future<List<CatalogItem>> _loadFeatured(Future<List<Catalog>> source) async {
+    try {
+      final items = await PetalCatalog.featured();
+      if (items.isNotEmpty) return items;
+    } catch (_) {
+      // Installed catalogs can still supply Featured while TMDB is unavailable.
+    }
+    final catalogs = await source;
     const pageLimit = 8;
     final backdrops = <String, CatalogItem>{};
     final posters = <String, CatalogItem>{};
@@ -214,23 +234,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return FutureBuilder<List<Catalog>>(
       future: _catalogs,
       builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          final error = ConnectionErrorView(
-            error: snapshot.error,
-            onRetry: _reload,
-          );
-          return compact
-              ? Column(
-                  children: [
-                    const IosFeaturedHero(items: []),
-                    Expanded(child: error),
-                  ],
-                )
-              : Padding(padding: const EdgeInsets.only(left: tvDesktopSidebarWidth), child: error);
-        }
-
-        final catalogs = snapshot.data ?? const <Catalog>[];
         final loading = snapshot.connectionState != ConnectionState.done;
+        final catalogs = loading ? const <Catalog>[] : snapshot.data ?? const <Catalog>[];
         final promoted = <String, Catalog>{};
         for (final catalog in catalogs) {
           if (catalog.id == 'top' &&
@@ -240,21 +245,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         }
 
         final catalogSlivers = <Widget>[
-          if (loading && catalogs.isEmpty)
+          if (snapshot.hasError)
+            SliverToBoxAdapter(child: ConnectionErrorView(error: snapshot.error, onRetry: _reload))
+          else if (loading && catalogs.isEmpty)
             SliverList(
               delegate: SliverChildBuilderDelegate(
                 (context, index) =>
                     const CatalogRow(catalog: null, catalogItems: null),
                 childCount: 3,
-              ),
-            )
-          else if (!loading && catalogs.isEmpty)
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'No shows to browse yet. Add a catalog addon to fill this page.',
-                ),
               ),
             )
           else
@@ -270,6 +268,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
         ];
         final sections = <String, Widget>{
+          for (final catalog in ApiCache.getCatalogs(PetalCatalog.addon))
+            catalog.id: CatalogSection(catalog: catalog, title: catalog.name),
+          CatalogFeed.providers.id: const ProviderShelf(),
           'stats': const DashboardStats(),
           'upcoming': const UpcomingEpisodes(),
           'start': const StartNowShelf(),
@@ -292,25 +293,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             return ListenableBuilder(
               listenable: HomeLayout.instance,
               builder: (context, _) => CustomScrollView(
-                primary: PrimaryScrollController.maybeOf(context) != null,
+                controller: HomeFeedScroll.maybeOf(context),
+                primary: false,
                 scrollCacheExtent: ScrollCacheExtent.pixels(200),
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   SliverToBoxAdapter(
                     child: FutureBuilder<List<CatalogItem>>(
-                      future:
-                          catalogs.isNotEmpty &&
-                              !HomeLayout.instance.hidden.contains('catalogs')
-                          ? _featured ??= _loadFeatured(catalogs)
-                          : null,
+                      future: _featured ??= _loadFeatured(_catalogs),
                       builder: (context, featured) {
-                        final items =
-                            featured.connectionState == ConnectionState.done
-                            ? featured.data ?? const <CatalogItem>[]
-                            : const <CatalogItem>[];
-                        final showFeatured = !HomeLayout.instance.hidden.contains('catalogs');
-                        final heroLoading = showFeatured && (loading ||
-                            (catalogs.isNotEmpty && featured.connectionState != ConnectionState.done));
+                        final items = featured.data ?? const <CatalogItem>[];
+                        final heroLoading = items.isEmpty && featured.connectionState != ConnectionState.done;
+                        if (featured.connectionState == ConnectionState.done && items.isEmpty) {
+                          return ConnectionErrorView(title: 'Featured titles are unavailable', message: 'Try loading Featured again.', onRetry: _reload);
+                        }
                         return compact
                             ? IosFeaturedHero(items: items, loading: heroLoading)
                             : DesktopFeaturedHero(items: items, loading: heroLoading, leadingInset: tvDesktopSidebarWidth);
@@ -350,7 +346,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             key: ValueKey('home-$_profileKey-$id'),
                             child:
                                 loadingRows &&
-                                    !{'downloads', 'calendar'}.contains(id)
+                                    !{'downloads', 'calendar'}.contains(id) && !CatalogFeed.values.any((feed) => feed.id == id)
                                 ? _placeholder(id)
                                 : sections[id]!,
                           ),

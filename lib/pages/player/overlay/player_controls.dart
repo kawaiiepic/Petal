@@ -40,12 +40,16 @@ Widget videoControls(VideoState state) {
 class PlayerControls extends StatefulWidget {
   final VideoState state;
 
+  final ValueChanged<BuildContext>? onParty;
+  final bool partyActive;
   final VoidCallback? onAudioSelected;
   final ValueChanged<SubtitleTrack>? onSubtitleSelected;
 
   const PlayerControls({
     super.key,
     required this.state,
+    this.onParty,
+    this.partyActive = false,
     this.onAudioSelected,
     this.onSubtitleSelected,
   });
@@ -132,7 +136,7 @@ class _PlayerControlsState extends State<PlayerControls> {
   }
 
   void _playNextEpisode() async {
-    if (_offline || _openingNext) return;
+    if (_offline || widget.partyActive || _openingNext) return;
     final request = _nextUpEpisode;
     final currentMedia = mediaId;
     final currentSeason = episode.seasonNumber;
@@ -481,7 +485,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                         ),
                       ),
                     ),
-                  if (_isShow && !_offline)
+                  if (_isShow && !_offline && !widget.partyActive)
                     AnimatedPositioned(
                       duration: const Duration(milliseconds: 200),
                       right: 20,
@@ -585,6 +589,11 @@ class _PlayerControlsState extends State<PlayerControls> {
                       icon: const Icon(LucideIcons.chevronLeft, size: 22)),
                     const SizedBox(width: 12),
                     Expanded(child: _titleHeader()),
+                    if (widget.onParty != null)
+                      Builder(builder: (anchor) => ControlButton(filled: true,
+                        onTap: () => widget.onParty?.call(anchor),
+                        icon: Icon(LucideIcons.users, size: 19, semanticLabel: 'Watch party',
+                          color: widget.partyActive ? Colors.pink : Colors.white))),
                     if (!_offline && mediaId > 0)
                       Tooltip(tooltip: (_) => const Text('Timed comments'),
                         child: Builder(builder: (buttonContext) => ControlButton(filled: true,
@@ -618,7 +627,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                     LayoutBuilder(builder: (context, constraints) {
                       final controls = [
                         if (!Api.isMobile()) VolumeButton(player: player),
-                        if (_isShow && !_offline) ...[
+                        if (_isShow && !_offline && !widget.partyActive) ...[
                           EpisodeDrawer(showData: _showData, tmdbId: mediaId),
                           ControlButton(onTap: _playNextEpisode,
                             icon: const Icon(LucideIcons.skipForward, size: 20)),

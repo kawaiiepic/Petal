@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:petal/widgets/ios/ios_controls.dart';
 
 import 'dart:io';
@@ -36,6 +37,7 @@ class ProfileCard extends StatefulWidget {
 
 class _ProfileCardState extends State<ProfileCard> {
   bool hovering = false;
+  bool creating = false;
 
   Future<void> pickAvatar() async {
     final file = await FilePicker.pickFile(type: FileType.image);
@@ -43,9 +45,9 @@ class _ProfileCardState extends State<ProfileCard> {
     if (file != null) {
       final boop = File(file.path!);
       if (mounted) {
-        showOverlay(
-          context,
-          DialogConfiguration(),
+        ios.showCupertinoDialog<void>(
+          context: context,
+          barrierDismissible: true,
           builder: (_) => AvatarCropDialog(image: boop),
         );
       }
@@ -53,38 +55,36 @@ class _ProfileCardState extends State<ProfileCard> {
   }
 
   void _openCreateDialog() {
-    var creating = false;
-    showOverlay(
-      context,
-      DialogConfiguration(),
+    ios.showCupertinoDialog<void>(
+      context: context,
+      barrierDismissible: true,
       builder: (dialogContext) {
-        final TextEditingController usernameController =
-            TextEditingController();
+        var username = '';
 
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) {
-            return AlertDialog(
+            return ios.CupertinoAlertDialog(
               title: Text('Create New Profile'),
               content: SizedBox(
                 width: 320,
                 child: PetalTextField(
-                  controller: usernameController,
+                  onChanged: (value) => username = value.trim(),
                   autofocus: true,
                   placeholder: Text('Enter a username'),
                 ),
               ),
               actions: [
-                SecondaryButton(
+                ios.CupertinoDialogAction(
                   onPressed: creating
                       ? null
-                      : () => closeOverlay(dialogContext),
+                      : () => Navigator.pop(dialogContext),
                   child: Text('Cancel'),
                 ),
-                PrimaryButton(
+                ios.CupertinoDialogAction(
+                  isDefaultAction: true,
                   onPressed: creating
                       ? null
                       : () async {
-                          final username = usernameController.text.trim();
                           if (username.isEmpty || widget.onCreate == null)
                             return;
 
@@ -92,15 +92,18 @@ class _ProfileCardState extends State<ProfileCard> {
                           try {
                             await widget.onCreate!(username);
                             if (dialogContext.mounted)
-                              closeOverlay(dialogContext);
-                          } catch (_) {
-                            if (!dialogContext.mounted) return;
-                            setDialogState(() => creating = false);
-                            showToast(
-                              context: dialogContext,
-                              builder: (_, _) =>
-                                  const Text('Could not create profile'),
-                            );
+                              Navigator.pop(dialogContext);
+                          } catch (error) {
+                            if (dialogContext.mounted) {
+                              showToast(
+                                context: dialogContext,
+                                builder: (_, _) =>
+                                    Text('Could not create profile: $error'),
+                              );
+                            }
+                          } finally {
+                            creating = false;
+                            if (dialogContext.mounted) setDialogState(() {});
                           }
                         },
                   child: creating ? Text('Creating...') : Text('Create'),
@@ -120,8 +123,7 @@ class _ProfileCardState extends State<ProfileCard> {
     return MouseRegion(
       onEnter: (_) => setState(() => hovering = true),
       onExit: (_) => setState(() => hovering = false),
-      child: Button(
-        style: ButtonVariance.text,
+      child: PetalButton.text(
         onPressed: () {
           if (widget.add) {
             _openCreateDialog();

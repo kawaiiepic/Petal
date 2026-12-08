@@ -37,7 +37,7 @@ class DownloadTile extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
-                IconButton.ghost(
+                PetalIconButton(
                   icon: const Icon(LucideIcons.trash),
                   onPressed: () => DownloadManager.remove(entry.id),
                 ),

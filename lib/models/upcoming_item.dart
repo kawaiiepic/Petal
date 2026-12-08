@@ -21,3 +21,14 @@ class UpcomingItem {
     this.image,
   });
 }
+
+extension ReleaseNotificationItem on UpcomingItem {
+  String get releaseKey => '${type.name}:$tmdbId:$season:$episode';
+
+  bool releasesOn(DateTime day) =>
+      airDate.year == day.year && airDate.month == day.month && airDate.day == day.day;
+
+  String get notificationLabel => type == MediaType.movie
+      ? showName
+      : '$showName · S${season}E$episode · $episodeName';
+}

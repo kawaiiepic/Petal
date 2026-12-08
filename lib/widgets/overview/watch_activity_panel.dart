@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/backend/backend_cache.dart';
@@ -98,8 +99,7 @@ class _WatchActivityPanelState extends State<WatchActivityPanel> {
   Widget build(BuildContext context) => FutureBuilder(
     future: _catalog,
     builder: (context, snapshot) {
-      if (snapshot.hasError) return Button(
-        style: const ButtonStyle.ghost(),
+      if (snapshot.hasError) return PetalButton.ghost(
         onPressed: () => setState(() => _catalog = _load()),
         child: const Text('Retry watch activity'));
       if (!snapshot.hasData) return const Text('Loading watch activity…');
@@ -126,8 +126,7 @@ class _WatchActivityPanelState extends State<WatchActivityPanel> {
             children: [
               Text(label),
               if (total > 0)
-                Button(
-                  style: const ButtonStyle.outline(),
+                PetalButton.outline(
                   onPressed: _busy || BackendApi.profileCacheKey == null ||
                       (widget.show != null && catalog.first == null)
                     ? null : () => _rewatch(catalog.first),
@@ -139,8 +138,7 @@ class _WatchActivityPanelState extends State<WatchActivityPanel> {
               ValueListenableBuilder(
                 valueListenable: HistoryActions.canUndo,
                 builder: (context, canUndo, _) => canUndo
-                  ? Button(
-                    style: const ButtonStyle.ghost(),
+                  ? PetalButton.ghost(
                     onPressed: _busy ? null : () async {
                       try { await HistoryActions.undo(); }
                       catch (error) {

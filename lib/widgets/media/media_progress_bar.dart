@@ -9,49 +9,53 @@ class MediaProgressBar extends StatelessWidget {
   final double? progress;
   const MediaProgressBar({super.key, this.target, this.progress});
 
+  static final _updates = Listenable.merge([
+    BackendCache.continueWatching,
+    BackendCache.watchHistory,
+  ]);
+
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([
-      BackendCache.continueWatching,
-      BackendCache.watchHistory,
-    ]),
-    builder: (context, _) {
-      final id = target?.tmdbId;
-      final completion =
-          progress ??
-          (id == null
-              ? null
-              : WatchProgress.playbackCompletion(
-                  tmdbId: id,
-                  type: target!.type,
-                  season: target!.season,
-                  episode: target!.episode,
-                  history: BackendCache.watchHistory.value,
-                  nextUp: BackendCache.continueWatching.value,
-                ));
-      if (completion == null || !WatchProgress.isPartial(completion))
-        return const SizedBox.shrink();
-      final percentage = '${(completion * 100).round()}% watched';
-      return IgnorePointer(
-        child: Semantics(
-          label: 'Playback progress',
-          value: percentage,
-          child: SizedBox(
-            height: 5,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ColoredBox(color: Colors.black.withValues(alpha: .6)),
-                FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: completion,
-                  child: const ColoredBox(color: Colors.pink),
-                ),
-              ],
-            ),
+  Widget build(BuildContext context) {
+    final id = target?.tmdbId;
+    if (progress != null || id == null) return _bar(progress);
+    return ListenableBuilder(
+      listenable: _updates,
+      builder: (context, _) => _bar(
+        WatchProgress.playbackCompletion(
+          tmdbId: id,
+          type: target!.type,
+          season: target!.season,
+          episode: target!.episode,
+          history: BackendCache.watchHistory.value,
+          nextUp: BackendCache.continueWatching.value,
+        ),
+      ),
+    );
+  }
+
+  Widget _bar(double? completion) {
+    if (completion == null || !WatchProgress.isPartial(completion))
+      return const SizedBox.shrink();
+    final percentage = '${(completion * 100).round()}% watched';
+    return IgnorePointer(
+      child: Semantics(
+        label: 'Playback progress',
+        value: percentage,
+        child: SizedBox(
+          height: 5,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(color: Colors.black.withValues(alpha: .6)),
+              FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: completion,
+                child: const ColoredBox(color: Colors.pink),
+              ),
+            ],
           ),
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }

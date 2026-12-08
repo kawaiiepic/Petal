@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
@@ -89,9 +90,7 @@ class _ActorOverviewPageState extends State<ActorOverviewPage> {
   Widget _grid(List<PersonCastCredit> credits, bool compact) => SliverPadding(
     padding: const EdgeInsets.symmetric(horizontal: 20),
     sliver: SliverGrid.builder(
-      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: compact ? 145 : 168,
-        mainAxisSpacing: 14, crossAxisSpacing: 12, childAspectRatio: .55),
+      gridDelegate: PosterGridDelegate(context, captions: true),
       itemCount: credits.length,
       itemBuilder: (context, index) {
         final credit = credits[index];
@@ -135,12 +134,10 @@ class _ActorOverviewPageState extends State<ActorOverviewPage> {
           SliverToBoxAdapter(child: SafeArea(bottom: false, child: _hero(person, compact))),
           if (known.isNotEmpty) ...[
             SliverToBoxAdapter(child: _heading('Featured credits')),
-            SliverToBoxAdapter(child: SizedBox(height: 208,
-              child: ListView.separated(scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                itemCount: known.length.clamp(0, 8).toInt(),
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (_, i) => SizedBox(width: 124, child: FilmographyCard(credit: known[i]))))),
+            SliverToBoxAdapter(child: PosterCardShelf(captions: true,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: known.length.clamp(0, 8).toInt(),
+              itemBuilder: (_, i) => FilmographyCard(credit: known[i]))),
           ],
           if (person.biography?.trim().isNotEmpty ?? false) ...[
             SliverToBoxAdapter(child: _heading('About')),

@@ -55,7 +55,6 @@ class _DashboardStatsState extends State<DashboardStats> {
         ];
         return HomeSection(
           title: 'Stats',
-          editorial: true,
           child: LayoutBuilder(
             builder: (context, constraints) => MediaShelf(
               orientation: Orientation.landscape,

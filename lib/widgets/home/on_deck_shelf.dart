@@ -5,7 +5,6 @@ import 'package:petal/utils/on_deck_selection.dart';
 import 'package:petal/widgets/home/continue_watching_card.dart';
 import 'package:petal/widgets/home/watchlist_landscape_card.dart';
 import 'package:petal/widgets/home_section.dart';
-import 'package:petal/widgets/media/media_shelf.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class OnDeckShelf extends StatefulWidget {
@@ -51,26 +50,23 @@ class _OnDeckShelfState extends State<OnDeckShelf> {
         watchlist: UserLibrary.watchlistTitles(),
       );
       if (entries.isEmpty) return const SizedBox.shrink();
-      return HomeSection(
+      return HomeSection.landscape(
         title: 'On deck',
-        child: MediaShelf(
-          orientation: Orientation.landscape,
-          itemCount: entries.length,
-          itemBuilder: (context, index) {
-            final entry = entries[index];
-            return entry.progress != null
-                ? ContinueWatchingCard(
-                    key: ValueKey('deck-${entry.key}'),
-                    state: entry.progress!,
-                    openOverview: true,
-                  )
-                : WatchlistLandscapeCard(
-                    key: ValueKey('deck-${entry.key}'),
-                    item: entry.watchlistTitle!,
-                    openEpisode: true,
-                  );
-          },
-        ),
+        itemCount: entries.length,
+        itemBuilder: (context, index) {
+          final entry = entries[index];
+          return entry.progress != null
+              ? ContinueWatchingCard(
+                  key: ValueKey('deck-${entry.key}'),
+                  state: entry.progress!,
+                  openOverview: true,
+                )
+              : WatchlistLandscapeCard(
+                  key: ValueKey('deck-${entry.key}'),
+                  item: entry.watchlistTitle!,
+                  openEpisode: true,
+                );
+        },
       );
     },
   );

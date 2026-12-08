@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'dart:async';
 
 import 'package:media_kit/media_kit.dart';
@@ -32,6 +33,7 @@ class _NextUpCardState extends State<NextUpCard> {
   int _generation = 0;
   bool _dismissed = false;
   bool _played = false;
+  bool _lastBuiltVisible = false;
 
   bool get _nearEnd {
     final state = widget.player.state;
@@ -57,7 +59,7 @@ class _NextUpCardState extends State<NextUpCard> {
     void changed(Object? _) {
       if (!mounted) return;
       _syncCountdown();
-      setState(() {});
+      if (_lastBuiltVisible != _visible) setState(() {});
     }
 
     _subscriptions.addAll([
@@ -156,7 +158,8 @@ class _NextUpCardState extends State<NextUpCard> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_visible) return const SizedBox.shrink();
+    _lastBuiltVisible = _visible;
+    if (!_lastBuiltVisible) return const SizedBox.shrink();
     final episode = _episode!;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 320),
@@ -212,8 +215,7 @@ class _NextUpCardState extends State<NextUpCard> {
                         child: Semantics(
                           label: 'Cancel autoplay',
                           button: true,
-                          child: IconButton(
-                            variance: ButtonVariance.ghost,
+                          child: PetalIconButton(
                             onPressed: _dismiss,
                             icon: const Icon(
                               LucideIcons.x,

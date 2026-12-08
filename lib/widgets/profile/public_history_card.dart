@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/collection_metadata.dart';
 import 'package:petal/models/library/collection_history_entry.dart';
@@ -43,7 +44,7 @@ class _PublicHistoryCardState extends State<PublicHistoryCard> {
             ? '/episode?tmdb=${item.tmdbId}&s=${episode.season}&e=${episode.episode}'
             : '/${item.mediaType == MediaType.movie ? 'movie' : 'series'}?tmdb=${item.tmdbId}'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(10),
+            SizedBox(height: PosterCardShelf.posterSize(context).height,child: ClipRRect(borderRadius: BorderRadius.circular(10),
               child: SizedBox(width: double.infinity, child: MediaArtwork(imageUrl: poster == null ? null :
                 Api.proxyImage('https://image.tmdb.org/t/p/w342$poster'))))),
             const SizedBox(height: 6),

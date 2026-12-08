@@ -1,38 +1,37 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:petal/models/addon.dart';
 import 'package:petal/widgets/addons/addon_tile.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
-import 'package:sizer/sizer.dart';
 
 void main() {
-  testWidgets('required Cinemeta cannot be removed or have catalogs disabled', (
-    tester,
-  ) async {
-    final addon =
-        Addon.fromJson({
-            'id': 'addon',
-            'user_id': 'user',
-            'manifest_url': 'https://v3-cinemeta.strem.io/manifest.json',
-            'forced': true,
-            'resources': ['catalog'],
-          })
-          ..manifest = {
-            'name': 'Cinemeta',
-            'resources': ['catalog'],
-          };
-    await tester.pumpWidget(
-      Sizer(
-        builder: (_, _, _) => ShadcnApp(
-          home: AddonTile(addon: addon, onRemove: () => fail('Removed')),
+  testWidgets(
+    'a built-in catalog tile lets users manage features, not remove it',
+    (tester) async {
+      bool? nextValue;
+      await tester.pumpWidget(
+        ShadcnApp(
+          home: AddonTile(
+            name: 'Petal Catalog',
+            features: [
+              (
+                label: 'Trending TV',
+                enabled: true,
+                change: (enabled) async {
+                  nextValue = enabled;
+                },
+              ),
+            ],
+          ),
         ),
-      ),
-    );
-    expect(find.text('Cinemeta'), findsOneWidget);
-    expect(find.byIcon(LucideIcons.lock), findsOneWidget);
-    expect(find.byIcon(LucideIcons.circleX), findsNothing);
-    final catalog = find.byType(Toggle);
-    expect(tester.widget<Toggle>(catalog).onChanged, isNull);
-    await tester.tap(catalog, warnIfMissed: false);
-    expect(addon.enabledResources, contains('catalog'));
-  });
+      );
+
+      expect(find.text('Petal Catalog'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.trash2), findsNothing);
+      expect(find.text('Trending TV'), findsNothing);
+      await tester.tap(find.byIcon(LucideIcons.slidersHorizontal));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Trending TV'));
+      await tester.pumpAndSettle();
+      expect(nextValue, isFalse);
+    },
+  );
 }

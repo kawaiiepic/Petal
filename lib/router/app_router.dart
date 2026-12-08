@@ -1,10 +1,17 @@
+import 'package:petal/pages/friends_page.dart';
+import 'package:petal/navigation/navbar_slide.dart';
+import 'package:petal/navigation/tv_layout.dart';
+import 'package:petal/navigation/navigation_background.dart';
+import 'package:flutter/cupertino.dart' show BuildContext, CupertinoPage;
+import 'package:petal/pages/petal_catalog_page.dart';
 import 'package:petal/router/petal_links.dart';
 import 'package:petal/models/library/collection_section.dart';
 import 'package:petal/api/retained_player.dart';
 import 'package:petal/router/popup_page.dart';
+import 'package:petal/widgets/profile/notification_glass_surface.dart';
 import 'package:petal/router/episode_sheet_page.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart'
-    show Page, ShadcnPage, Widget, ValueKey;
+    show Page, Widget, ValueKey;
 import 'package:petal/pages/watch_history_page.dart';
 import 'package:petal/pages/home_customization_page.dart';
 import 'package:go_router/go_router.dart';
@@ -35,43 +42,54 @@ import 'package:petal/pages/stats_page.dart';
 import 'package:petal/pages/streams_page.dart';
 import 'package:petal/pages/trakt_import_page.dart';
 
-Page<void> _navigationPage(GoRouterState state, Widget child) =>
-    ShadcnPage<void>(key: state.pageKey, child: child);
+NavbarSlide? _slide(GoRouterState state) =>
+    NavbarSlide.values.where((slide) => slide.name == state.extra).firstOrNull;
+
+Page<void> _navigationPage(BuildContext context, GoRouterState state, Widget child) {
+  final slide = _slide(state);
+  if (slide != null) return slide.page(state, child);
+  if (!TvLayout.isCompact(context)) {
+    return NavbarSlide.fromRight.page(state, child, animateBack: true);
+  }
+  return CupertinoPage<void>(key: state.pageKey, child: NavigationBackground(child: child));
+}
+
+Page<void> _tabPage(GoRouterState state, Widget child) =>
+    (_slide(state) ?? NavbarSlide.none).page(state, child);
+
+Widget _desktopBackground(BuildContext context, Widget child) =>
+    TvLayout.isCompact(context) ? child : NavigationBackground(child: child);
 
 List<GoRoute> _libraryRoutes() => [
   GoRoute(
     path: '/collection',
-    pageBuilder: (context, state) => _navigationPage(state, const CollectionPage()),
+    pageBuilder: (context, state) => _navigationPage(context, state, const CollectionPage()),
   ),
   for (final section in CollectionSection.values)
     GoRoute(
       path: section.route,
-      pageBuilder: (context, state) => NoTransitionPage<void>(
-        key: state.pageKey,
-        child: CollectionPage(
-          key: ValueKey(section),
-          section: section,
-        ),
-      ),
+      pageBuilder: (context, state) => _tabPage(state,
+          CollectionPage(key: ValueKey(section), section: section)),
     ),
   GoRoute(
     path: '/history',
     pageBuilder: (context, state) =>
-        _navigationPage(state, const WatchHistoryPage()),
+        _navigationPage(context, state, const WatchHistoryPage()),
   ),
   GoRoute(
     path: '/downloads',
     pageBuilder: (context, state) =>
-        _navigationPage(state, const DownloadsPage()),
+        _navigationPage(context, state, const DownloadsPage()),
   ),
 ];
 
 GoRoute _searchRoute() => GoRoute(
   path: '/search',
-  pageBuilder: (context, state) => NoTransitionPage<void>(
-    key: state.pageKey,
-    child: SearchResultsPage(query: state.uri.queryParameters['q'] ?? ''),
-  ),
+  pageBuilder: (context, state) => _tabPage(state,
+      SearchResultsPage(query: state.uri.queryParameters['q'] ?? '', filters: (
+        genre: int.tryParse(state.uri.queryParameters['genre'] ?? ''),
+        provider: int.tryParse(state.uri.queryParameters['provider'] ?? ''),
+      ))),
 );
 
 class AppRouter {
@@ -120,44 +138,59 @@ class AppRouter {
         builder: (context, state, child) =>
             AppNavigation(state: state, child: child),
         routes: [
-          GoRoute(path: '/', builder: (context, state) => const HomePage()),
+          GoRoute(path: '/', pageBuilder: (context, state) => _tabPage(state, const HomePage())),
           ..._libraryRoutes(),
           GoRoute(
             path: '/addons',
             pageBuilder: (context, state) =>
-                _navigationPage(state, const AddonsPage()),
+                _navigationPage(context, state, const AddonsPage()),
           ),
           _searchRoute(),
           GoRoute(
+            path: '/stats',
+            pageBuilder: (context, state) => _navigationPage(context, state, const StatsPage()),
+          ),
+          GoRoute(
+            path: '/petal-catalog',
+            pageBuilder: (context, state) => _navigationPage(context, state, PetalCatalogPage(
+              providerId: int.tryParse(state.uri.queryParameters['provider'] ?? ''),
+              initialType: state.uri.queryParameters['type'],
+            )),
+          ),
+          GoRoute(
             path: '/settings',
             pageBuilder: (context, state) =>
-                _navigationPage(state, const SettingsPage()),
+                _navigationPage(context, state, const SettingsPage()),
           ),
           for (final category in SettingsCategory.values)
             GoRoute(
               path: category.path,
               pageBuilder: (context, state) =>
-                  _navigationPage(state, SettingsPage(category: category)),
+                  _navigationPage(context, state, SettingsPage(category: category)),
             ),
           GoRoute(
             path: '/settings/admin',
             pageBuilder: (context, state) =>
-                _navigationPage(state, const AdminPage()),
+                _navigationPage(context, state, const AdminPage()),
           ),
           GoRoute(
             path: '/settings/admin/profiles',
-            pageBuilder: (context, state) => _navigationPage(state,
+            pageBuilder: (context, state) => _navigationPage(context, state,
               AdminProfileActivityPage(userId: state.uri.queryParameters['user'] ?? '')),
           ),
           GoRoute(
+            path: '/friends',
+            pageBuilder: (context, state) => _navigationPage(context, state, const FriendsPage()),
+          ),
+          GoRoute(
             path: '/person/:id',
-            pageBuilder: (context, state) => _navigationPage(state,
+            pageBuilder: (context, state) => _navigationPage(context, state,
               ActorOverviewPage(key: ValueKey('person:${state.pathParameters['id']}'),
                 personId: int.parse(state.pathParameters['id']!))),
           ),
           GoRoute(
             path: '/profile/:id',
-            pageBuilder: (context, state) => _navigationPage(state,
+            pageBuilder: (context, state) => _navigationPage(context, state,
               PublicProfilePage(key: ValueKey('profile:${state.pathParameters['id']}'),
                 profileId: state.pathParameters['id']!)),
           ),
@@ -167,6 +200,7 @@ class AppRouter {
               final tmdbId = state.uri.queryParameters['tmdb'];
               final imdbId = state.uri.queryParameters['imdb'];
               return _navigationPage(
+                context,
                 state,
                 ShowOverviewPage(
                   key: ValueKey('series:${tmdbId ?? imdbId}'),
@@ -182,6 +216,7 @@ class AppRouter {
               final imdbId = state.uri.queryParameters['imdb'];
               final tmdbId = state.uri.queryParameters['tmdb'];
               return _navigationPage(
+                context,
                 state,
                 MovieOverviewPage(
                   key: ValueKey('movie:${tmdbId ?? imdbId}'),
@@ -239,7 +274,6 @@ class AppRouter {
           );
         },
       ),
-      GoRoute(path: '/stats', builder: (context, state) => const StatsPage()),
       GoRoute(
         path: '/comments',
         builder: (context, state) {
@@ -247,18 +281,35 @@ class AppRouter {
           final tmdb =
               int.tryParse(state.uri.queryParameters['tmdb'] ?? '') ?? 0;
           final title = state.uri.queryParameters['title'] ?? 'Comments';
-          return CommentsPage(mediaType: type, tmdbId: tmdb, title: title);
+          return _desktopBackground(
+            context,
+            CommentsPage(mediaType: type, tmdbId: tmdb, title: title),
+          );
         },
       ),
       GoRoute(
         path: '/trakt-import',
-        builder: (context, state) => const TraktImportPage(),
+        pageBuilder: (context, state) => _navigationPage(context, state, const TraktImportPage()),
       ),
       GoRoute(
         path: '/licenses',
-        builder: (context, state) => OpenSourceLicensesPage(
-          applicationName: state.uri.queryParameters['name'] ?? 'Petal',
-          applicationVersion: state.uri.queryParameters['version'] ?? '',
+        builder: (context, state) => _desktopBackground(
+          context,
+          OpenSourceLicensesPage(
+            applicationName: state.uri.queryParameters['name'] ?? 'Petal',
+            applicationVersion: state.uri.queryParameters['version'] ?? '',
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/notifications',
+        pageBuilder: (context, state) => PopupPage(
+          key: state.pageKey,
+          title: 'Notifications',
+          maxWidth: 560,
+          maxHeight: 640,
+          surfaceBuilder: (child) => NotificationGlassSurface(radius: 22, child: child),
+          child: const FriendsPage(notificationsOnly: true),
         ),
       ),
       GoRoute(
@@ -287,6 +338,7 @@ class AppRouter {
             key: state.pageKey,
             mediaId: int.parse(mediaId ?? '0'),
             resumeMedia: retained,
+            partyCode: state.uri.queryParameters['party'],
             episode: (season != null && episode != null)
                 ? Episode(
                     seasonNumber: int.parse(season),

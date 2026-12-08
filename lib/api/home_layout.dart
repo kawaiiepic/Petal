@@ -1,11 +1,14 @@
 import 'dart:convert';
 
+import 'package:petal/api/petal_catalog.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class HomeLayout extends ChangeNotifier {
   static final instance = HomeLayout();
-  static const labels = <String, String>{
+  static const _orderVersion = 1;
+  static final labels = <String, String>{
     'surprise': 'Surprise me',
     'stats': 'Statistics',
     'upcoming': 'Upcoming',
@@ -19,6 +22,7 @@ class HomeLayout extends ChangeNotifier {
     'because': 'Because you watched',
     'catalogs': 'Addon catalogs',
     'downloads': 'Downloads',
+    for (final feed in CatalogFeed.values) feed.id: feed.label,
     'friends': 'Friends',
     'calendar': 'Release calendar',
   };
@@ -38,17 +42,36 @@ class HomeLayout extends ChangeNotifier {
         );
         if (raw != null && revision == _revision) {
           final map = jsonDecode(raw) as Map<String, dynamic>;
-          order = [
-            ...(map['order'] as List)
-                .whereType<String>()
-                .where(labels.containsKey)
-                .toSet(),
-            ...labels.keys.where((id) => !(map['order'] as List).contains(id)),
-          ];
-          hidden = (map['hidden'] as List)
-              .whereType<String>()
-              .where(labels.containsKey)
-              .toSet();
+          Iterable<String> migrate(List values) sync* {
+            for (final id in values.whereType<String>()) {
+              if (id == 'catalogNew') {
+                yield CatalogFeed.newTv.id;
+                yield CatalogFeed.newMovies.id;
+              } else if (labels.containsKey(id)) {
+                yield id;
+              }
+            }
+          }
+
+          final savedOrder = {
+            ...migrate(map['order'] as List),
+            ...labels.keys,
+          }.toList();
+          if (map['orderVersion'] != _orderVersion) {
+            // Older layouts could append newly added Petal feeds after the calendar.
+            final anchor = savedOrder.indexWhere(
+              (id) => id == 'friends' || id == 'calendar',
+            );
+            final feedIds = CatalogFeed.values.map((feed) => feed.id).toSet();
+            final lateFeeds = savedOrder
+                .skip(anchor)
+                .where(feedIds.contains)
+                .toList();
+            savedOrder.removeWhere(lateFeeds.contains);
+            savedOrder.insertAll(anchor, lateFeeds);
+          }
+          order = savedOrder;
+          hidden = migrate(map['hidden'] as List).toSet();
         }
       } catch (_) {}
       _loaded = true;
@@ -69,7 +92,8 @@ class HomeLayout extends ChangeNotifier {
     final index = order.indexOf(id);
     var next = index + delta;
     // Surprise and On Deck stay pinned below Featured.
-    if (id == 'surprise' || id == 'deck' || index < 0 || delta == 0) return Future.value();
+    if (id == 'surprise' || id == 'deck' || index < 0 || delta == 0)
+      return Future.value();
     if (next >= 0 && next < order.length && order[next] == 'surprise') {
       next += delta.sign;
     }
@@ -89,7 +113,11 @@ class HomeLayout extends ChangeNotifier {
     _revision++;
     _loaded = true;
     notifyListeners();
-    final raw = jsonEncode({'order': order, 'hidden': hidden.toList()});
+    final raw = jsonEncode({
+      'orderVersion': _orderVersion,
+      'order': order,
+      'hidden': hidden.toList(),
+    });
     return _writes = _writes.catchError((Object _) {}).then((_) async {
       await (await SharedPreferences.getInstance()).setString(
         'home.layout',

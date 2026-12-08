@@ -1,4 +1,5 @@
-import 'package:go_router/go_router.dart';
+import 'package:petal/navigation/navigation_background.dart';
+import 'package:petal/navigation/desktop_notifications.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:petal/models/library/collection_section.dart';
 import 'package:petal/navigation/desktop_media_tabs.dart';
@@ -26,24 +27,15 @@ class DesktopTvShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final home = Uri.parse(location).path == '/';
+    final inset = Uri.parse(location).path == '/' ? 0.0 : tvDesktopSidebarWidth;
     return Stack(
       fit: StackFit.expand,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment.topLeft,
-              radius: 1.15,
-              colors: [
-                dark ? const Color(0xFF263342) : const Color(0xFFDCE8F6),
-                colors.background,
-              ],
-            ),
-          ),
+        const NavigationBackground(child: SizedBox.expand()),
+        Positioned.fill(
+          left: inset,
+          child: DesktopPageInset(left: inset, child: child),
         ),
-        Positioned.fill(left: home ? 0 : tvDesktopSidebarWidth, child: child),
         Positioned(
           top: 0,
           bottom: 0,
@@ -156,6 +148,7 @@ class DesktopTvShell extends StatelessWidget {
             ),
           ),
         ),
+        const Positioned(top: 18, right: 24, child: DesktopNotifications()),
       ],
     );
   }
@@ -168,7 +161,7 @@ class DesktopTvShell extends StatelessWidget {
         section: section,
         icon: icon,
         selected: Uri.parse(location).path == section.route,
-        onTap: () => GoRouter.of(context).go(section.route),
+        onTap: () => onNavigate(section.route),
       );
 
   Widget _destination(

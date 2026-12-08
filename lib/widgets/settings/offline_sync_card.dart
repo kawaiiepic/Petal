@@ -35,7 +35,7 @@ class _OfflineSyncCardState extends State<OfflineSyncCard> {
     final sync = OfflineProgressSync.instance;
     return ListenableBuilder(
       listenable: sync,
-      builder: (_, _) => Card(
+      builder: (_, _) => PetalCard(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(

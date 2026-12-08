@@ -75,11 +75,17 @@ jobs:
           archive: false
 
   ios-build:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 120
     env:
       UPLOAD_TESTFLIGHT: ${{ (github.event_name == 'workflow_dispatch' && inputs.upload_testflight) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[testflight]')) }}
     steps:
+      - name: Verify iOS 27 SDK
+        run: |
+          xcodebuild -version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $sdk"
+          [[ "$sdk" == 27.* ]]
       - name: Check TestFlight credentials
         if: ${{ env.UPLOAD_TESTFLIGHT == 'true' }}
         env:
@@ -167,10 +173,17 @@ jobs:
           if ! /usr/libexec/PlistBuddy -c "Print :Entitlements:com.apple.developer.associated-domains" "$RUNNER_TEMP/profile.plist" >/dev/null 2>&1; then
             echo "::warning::Provisioning profile lacks Associated Domains; building with custom-scheme links only."
             /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.associated-domains" ios/Runner/Runner.entitlements
-            python3 -c 'from pathlib import Path; p=Path("ios/Runner.xcodeproj/project.pbxproj"); p.write_text("".join(line for line in p.read_text().splitlines(keepends=True) if "CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;" not in line))'
             plutil -lint ios/Runner/Runner.entitlements ios/Runner.xcodeproj/project.pbxproj
           else
             echo "Provisioning profile supports Associated Domains; retaining Universal Links entitlement."
+          fi
+
+          if ! /usr/libexec/PlistBuddy -c 'Print :Entitlements:aps-environment' "$RUNNER_TEMP/profile.plist" >/dev/null 2>&1; then
+            echo "::warning::Provisioning profile lacks Push Notifications; this build supports in-app notifications only."
+            if /usr/libexec/PlistBuddy -c 'Print :aps-environment' ios/Runner/Runner.entitlements >/dev/null 2>&1; then
+              /usr/libexec/PlistBuddy -c 'Delete :aps-environment' ios/Runner/Runner.entitlements
+            fi
+            plutil -lint ios/Runner/Runner.entitlements
           fi
 
           flutter build ios --release --no-codesign --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
@@ -204,6 +217,13 @@ jobs:
           APP_PATH=$(find "$VERIFY_DIR/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)
           test -n "$APP_PATH"
           codesign -d --entitlements :- "$APP_PATH" > "$VERIFY_DIR/entitlements.plist"
+          if /usr/libexec/PlistBuddy -c 'Print :Entitlements:aps-environment' "$RUNNER_TEMP/profile.plist" >/dev/null 2>&1; then
+            [[ "$(/usr/libexec/PlistBuddy -c 'Print :aps-environment' "$VERIFY_DIR/entitlements.plist")" == production ]]
+            echo "Production APNs entitlement verified in signed IPA."
+          elif /usr/libexec/PlistBuddy -c 'Print :aps-environment' "$VERIFY_DIR/entitlements.plist" >/dev/null 2>&1; then
+            echo '::error::Signed IPA has a push entitlement not supported by the provisioning profile.'
+            exit 1
+          fi
           if /usr/libexec/PlistBuddy -c "Print :com.apple.developer.associated-domains" "$VERIFY_DIR/entitlements.plist" 2>/dev/null | grep -Fq 'applinks:petal-backend.blossomvale.dev'; then
             echo "Universal Links verified in signed IPA: petal-backend.blossomvale.dev"
           elif /usr/libexec/PlistBuddy -c "Print :Entitlements:com.apple.developer.associated-domains" "$RUNNER_TEMP/profile.plist" >/dev/null 2>&1; then

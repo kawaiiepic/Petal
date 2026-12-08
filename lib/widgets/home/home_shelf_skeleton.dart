@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/widgets/home_section.dart';
 import 'package:petal/widgets/media/media_artwork_placeholder.dart';
 import 'package:petal/widgets/media/media_shelf.dart';
@@ -18,20 +19,24 @@ class HomeShelfSkeleton extends StatelessWidget {
     this.editorial = false,
   });
 
+  Widget _placeholder(BuildContext context, int index) => ClipRRect(
+    borderRadius: BorderRadius.circular(12),
+    child: const MediaArtworkPlaceholder(loading: true),
+  );
+
   @override
   Widget build(BuildContext context) => HomeSection(
     title: title,
     editorial: editorial,
     child: ExcludeFocus(
       child: IgnorePointer(
-        child: MediaShelf(
+        child: orientation == Orientation.portrait
+            ? PosterCardShelf(itemCount: 6, itemBuilder: _placeholder)
+            : MediaShelf(
           orientation: orientation,
           cardHeight: cardHeight,
           itemCount: 6,
-          itemBuilder: (_, _) => ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: const MediaArtworkPlaceholder(loading: true),
-          ),
+          itemBuilder: _placeholder,
         ),
       ),
     ),

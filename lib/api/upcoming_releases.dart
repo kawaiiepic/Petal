@@ -1,3 +1,5 @@
+import 'package:petal/api/device_release_alerts.dart';
+import 'package:petal/api/release_notifications.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/backend/backend_cache.dart';
@@ -48,6 +50,7 @@ class UpcomingReleases {
           (title) => title.type == MediaType.movie,
         )) {
       items.value = const [];
+      await DeviceReleaseAlerts.sync(profileKey, const []);
       return;
     }
 
@@ -59,6 +62,7 @@ class UpcomingReleases {
     final cutoff = today.add(const Duration(days: 45));
     final found = <UpcomingItem>[];
 
+    var complete = true;
     await Future.wait(
       ids.take(30).map((id) async {
         try {
@@ -100,7 +104,7 @@ class UpcomingReleases {
               ),
             );
           }
-        } catch (_) {}
+        } catch (_) { complete = false; }
       }),
     );
 
@@ -132,11 +136,14 @@ class UpcomingReleases {
                       : Api.proxyImage('https://image.tmdb.org/t/p/w500$path'),
                 ),
               );
-            } catch (_) {}
+            } catch (_) { complete = false; }
           }),
     );
 
     found.sort((a, b) => a.airDate.compareTo(b.airDate));
-    if (profileKey == BackendApi.profileCacheKey) items.value = found;
+    if (profileKey != BackendApi.profileCacheKey) return;
+    items.value = found;
+    if (complete) await DeviceReleaseAlerts.sync(profileKey, found);
+    await ReleaseNotifications.notify(profileKey, found);
   }
 }

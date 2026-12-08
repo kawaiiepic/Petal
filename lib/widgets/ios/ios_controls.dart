@@ -2,6 +2,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart' as ios;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
+import 'package:petal/widgets/ios/petal_action_menu.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart' as sh;
 
 enum _Variant { primary, outline, ghost, card, destructive, secondary }
@@ -177,10 +178,124 @@ class PetalSwitch extends ios.StatelessWidget {
 class PetalActivityIndicator extends ios.StatelessWidget {
   final double size;
   final ios.Color? color;
+  final double? value;
   final double? strokeWidth;
-  const PetalActivityIndicator({super.key, this.size = 20, this.color, this.strokeWidth});
+  const PetalActivityIndicator({
+    super.key,
+    this.size = 20,
+    this.color,
+    this.value,
+    this.strokeWidth,
+  });
   @override
-  ios.Widget build(ios.BuildContext context) => glass.GlassProgressIndicator.circular(
-    size: size, strokeWidth: strokeWidth ?? 2.5, useOwnLayer: true, color: color ?? sh.Theme.of(context).colorScheme.mutedForeground,
+  ios.Widget build(ios.BuildContext context) =>
+      glass.GlassProgressIndicator.circular(
+        size: size,
+        value: value,
+        strokeWidth: strokeWidth ?? 2.5,
+        useOwnLayer: true,
+        color: color ?? sh.Theme.of(context).colorScheme.mutedForeground,
+      );
+}
+
+class PetalCard extends ios.StatelessWidget {
+  const PetalCard({
+    super.key,
+    required this.child,
+    this.padding = const ios.EdgeInsets.all(12),
+  });
+  final ios.Widget child;
+  final ios.EdgeInsetsGeometry padding;
+
+  @override
+  ios.Widget build(ios.BuildContext context) => glass.GlassContainer(
+    useOwnLayer: true,
+    shape: const glass.LiquidRoundedSuperellipse(borderRadius: 16),
+    child: ios.Padding(padding: padding, child: child),
+  );
+}
+
+class PetalIconButton extends ios.StatelessWidget {
+  const PetalIconButton({
+    super.key,
+    required this.icon,
+    required this.onPressed,
+  });
+  final ios.Widget icon;
+  final ios.VoidCallback? onPressed;
+
+  @override
+  ios.Widget build(ios.BuildContext context) => ios.CupertinoButton(
+    padding: ios.EdgeInsets.zero,
+    onPressed: onPressed,
+    child: icon,
+  );
+}
+
+class PetalCountBadge extends ios.StatelessWidget {
+  const PetalCountBadge({super.key, required this.child});
+  final ios.Widget child;
+
+  @override
+  ios.Widget build(ios.BuildContext context) => ios.DecoratedBox(
+    decoration: ios.BoxDecoration(
+      color: ios.CupertinoDynamicColor.resolve(
+        ios.CupertinoColors.tertiarySystemFill,
+        context,
+      ),
+      borderRadius: ios.BorderRadius.circular(16),
+    ),
+    child: ios.Padding(
+      padding: const ios.EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: ios.DefaultTextStyle.merge(
+        style: const ios.TextStyle(fontSize: 13),
+        child: child,
+      ),
+    ),
+  );
+}
+
+class PetalPicker<T extends Object> extends ios.StatelessWidget {
+  const PetalPicker({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+  final String title;
+  final T value;
+  final Map<T, String> options;
+  final ios.ValueChanged<T>? onChanged;
+
+  @override
+  ios.Widget build(ios.BuildContext context) => PetalButton.outline(
+    trailing: const ios.Icon(ios.CupertinoIcons.chevron_down, size: 14),
+    onPressed: onChanged == null
+        ? null
+        : () async {
+            final selected = await showPetalActionMenu<T>(
+              context,
+              title: title,
+              options: options,
+              selected: value,
+            );
+            if (context.mounted && selected != null) onChanged?.call(selected);
+          },
+    child: ios.Text(options[value] ?? value.toString()),
+  );
+}
+
+class PetalNavigationBar extends ios.StatelessWidget {
+  const PetalNavigationBar({super.key, required this.title, this.leading});
+  final ios.Widget title;
+  final ios.Widget? leading;
+
+  @override
+  ios.Widget build(ios.BuildContext context) => ios.CupertinoNavigationBar(
+    automaticallyImplyLeading: false,
+    transitionBetweenRoutes: false,
+    leading: leading,
+    middle: title,
   );
 }

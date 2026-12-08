@@ -22,6 +22,7 @@ class CatalogItemWidget extends StatelessWidget {
     final subtitle =
         genre ?? (item != null && item.year > 0 ? '${item.year}' : null);
     return MediaCard(
+      showTitleOnArtworkError: true,
       isLoading: item == null,
       imageUrl: poster.isEmpty || poster.contains('blossomvale.dev')
           ? poster

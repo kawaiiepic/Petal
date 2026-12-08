@@ -16,8 +16,8 @@ class ShowRecommendationCard extends StatelessWidget {
       child: GestureDetector(
         onTap: show == null ? null : () => context.push('/series?tmdb=${show!.id}'),
         child: SizedBox(
-          width: 110,
-          height: 155,
+          width: double.infinity,
+          height: double.infinity,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: Stack(

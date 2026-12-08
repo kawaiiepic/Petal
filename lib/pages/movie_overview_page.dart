@@ -1,3 +1,6 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
+import 'package:petal/widgets/home/featured_title.dart';
+import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/widgets/overview/overview_platform_badge.dart';
@@ -114,7 +117,9 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
             .toList();
 
         return Container(
-          color: Theme.of(context).colorScheme.background,
+          color: TvLayout.isCompact(context)
+              ? Theme.of(context).colorScheme.background
+              : null,
           child: CustomScrollView(
             controller: scrollController,
             slivers: [
@@ -141,12 +146,11 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                             maxWidth: 200,
                             maxHeight: 80,
                           ),
-                          child: movie?.images?.preferredLogo?.url == null
-                              ? Text(movie?.title ?? 'Loading title')
-                              : MediaArtwork(
-                                  imageUrl: movie!.images!.preferredLogo!.url,
-                                  fit: BoxFit.contain,
-                                ),
+                          child: movie == null ? const SizedBox.shrink() : FeaturedTitle(
+                            title: movie.title, logo: movie.images?.preferredLogo?.url ?? '',
+                            style: DefaultTextStyle.of(context).style,
+                          ),
+
                         ),
                       ),
                       if (movie != null)
@@ -185,19 +189,12 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                             ),
                           ],
                           child: Skeleton.keep(
-                            child: Button(
+                            child: PetalButton.primary(
                               onPressed: () => movie != null
                                   ? router.push(
                                       '/player?media=${movie.id}&p=$_resumeProgress',
                                     )
                                   : null,
-                              style: const ButtonStyle.primary()
-                                  .withBorderRadius(
-                                    borderRadius: BorderRadius.circular(16),
-                                    hoverBorderRadius: BorderRadius.circular(
-                                      16,
-                                    ),
-                                  ),
                               child: Row(
                                 spacing: 8,
                                 children: [
@@ -314,16 +311,9 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                         ).h4,
                       ),
                       const SizedBox(height: 12),
-                      SizedBox(
-                        height: 155,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: recommendations?.length ?? 10,
-                          separatorBuilder: (_, _) => const SizedBox(width: 12),
-                          itemBuilder: (context, i) => MovieRecommendationCard(
-                            movie: recommendations?[i],
-                          ),
-                        ),
+                      PosterCardShelf(
+                        itemCount: recommendations?.length ?? 10,
+                        itemBuilder: (context, i) => MovieRecommendationCard(movie: recommendations?[i]),
                       ),
                       const SizedBox(height: 20),
                       Skeleton.keep(
