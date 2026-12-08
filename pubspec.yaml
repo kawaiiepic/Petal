@@ -2,7 +2,7 @@ name: petal
 description: "A clean, cross-platform media client built with Flutter — watch your favorite shows on Linux, Windows, Android, and iOS."
 publish_to: 'none'
 
-version: 0.3.5+32
+version: 0.3.6+33
 
 environment:
   sdk: ^3.13.0
@@ -29,11 +29,8 @@ dependencies:
       url: https://github.com/Insight-Timer/media-kit.git
       ref: bb29cdf412a8f16b2b2198b07143990b42ae4db4
       path: media_kit_video
-  media_kit_libs_ios_video:
-    git:
-      url: https://github.com/Insight-Timer/media-kit.git
-      ref: bb29cdf412a8f16b2b2198b07143990b42ae4db4
-      path: libs/ios/media_kit_libs_ios_video
+  # The trimmed iOS fork removes libass, which mpv needs when opening text tracks.
+  media_kit_libs_ios_video: 1.1.4
   media_kit_libs_android_video:
     git:
       url: https://github.com/Insight-Timer/media-kit.git

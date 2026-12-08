@@ -578,6 +578,16 @@ class _PlayerControlsState extends State<PlayerControls> {
               Colors.transparent, Colors.black.withValues(alpha: .82)],
           )),
         )),
+        Center(child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _seekButton(backward: true),
+            const SizedBox(width: 18),
+            PlayPauseButton(player: player),
+            const SizedBox(width: 18),
+            _seekButton(backward: false),
+          ],
+        )),
         SafeArea(
           minimum: const EdgeInsets.fromLTRB(16, 8, 16, 10),
           child: Column(
@@ -589,40 +599,31 @@ class _PlayerControlsState extends State<PlayerControls> {
                       icon: const Icon(LucideIcons.chevronLeft, size: 22)),
                     const SizedBox(width: 12),
                     Expanded(child: _titleHeader()),
-                    if (widget.onParty != null)
-                      Builder(builder: (anchor) => ControlButton(filled: true,
-                        onTap: () => widget.onParty?.call(anchor),
-                        icon: Icon(LucideIcons.users, size: 19, semanticLabel: 'Watch party',
-                          color: widget.partyActive ? Colors.pink : Colors.white))),
-                    if (!_offline && mediaId > 0)
-                      Tooltip(tooltip: (_) => const Text('Timed comments'),
-                        child: Builder(builder: (buttonContext) => ControlButton(filled: true,
-                          onTap: () => _timedCommentsKey.currentState?.openComposer(anchor: playerMenuAnchor(buttonContext)),
-                          icon: const Icon(LucideIcons.messageCircle, size: 19)))),
-                    const SizedBox(width: 6),
-                    Tooltip(tooltip: (_) => Text(_showDebug ? 'Hide playback diagnostics' : 'Playback diagnostics'),
-                      child: ControlButton(filled: true, onTap: _toggleDebug,
-                        icon: Icon(LucideIcons.info, size: 19,
-                          color: _showDebug ? Colors.pink : Colors.white))),
-                  ],
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _seekButton(backward: true),
-                    const SizedBox(width: 18),
-                    PlayPauseButton(player: player),
-                    const SizedBox(width: 18),
-                    _seekButton(backward: false),
+                    Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
+                      if (widget.onParty != null)
+                        Builder(builder: (anchor) => ControlButton(filled: true,
+                          onTap: () => widget.onParty?.call(anchor),
+                          icon: Icon(LucideIcons.users, size: 19, semanticLabel: 'Watch party',
+                            color: widget.partyActive ? Colors.pink : Colors.white))),
+                      if (!_offline && mediaId > 0)
+                        Tooltip(tooltip: (_) => const Text('Timed comments'),
+                          child: Builder(builder: (buttonContext) => ControlButton(filled: true,
+                            onTap: () => _timedCommentsKey.currentState?.openComposer(anchor: playerMenuAnchor(buttonContext)),
+                            icon: const Icon(LucideIcons.messageCircle, size: 19)))),
+                      Tooltip(tooltip: (_) => Text(_showDebug ? 'Hide playback diagnostics' : 'Playback diagnostics'),
+                        child: ControlButton(filled: true, onTap: _toggleDebug,
+                          icon: Icon(LucideIcons.info, size: 19,
+                            color: _showDebug ? Colors.pink : Colors.white))),
+                    ]),
                   ],
                 ),
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    PositionDisplay(player: player, visible: _showControls),
+                    const SizedBox(height: 4),
                     RepaintBoundary(child: SeekSlider(player: player,
                       visible: _showControls, commentMarkers: _commentMarkers)),
-                    const SizedBox(height: 4),
-                    PositionDisplay(player: player, visible: _showControls),
                     const SizedBox(height: 8),
                     LayoutBuilder(builder: (context, constraints) {
                       final controls = [

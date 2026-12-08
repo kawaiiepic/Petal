@@ -7,6 +7,7 @@ import UserNotifications
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var token: String?
   private var registrations = [FlutterResult]()
+  private var registrationTimeout: DispatchWorkItem?
   private var pushChannel: FlutterMethodChannel?
   private let pushDelegate = PartyNotificationDelegate()
 
@@ -22,6 +23,7 @@ import UserNotifications
     let next = deviceToken.map { String(format: "%02x", $0) }.joined()
     let changed = token != next
     token = next
+    registrationTimeout?.cancel()
     let waiting = registrations
     registrations.removeAll()
     waiting.forEach { $0(registration(next)) }
@@ -31,6 +33,7 @@ import UserNotifications
   override func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
     super.application(application, didFailToRegisterForRemoteNotificationsWithError: error)
     token = nil
+    registrationTimeout?.cancel()
     let waiting = registrations
     registrations.removeAll()
     waiting.forEach { $0(FlutterError(code: "registration", message: error.localizedDescription, details: nil)) }
@@ -61,12 +64,28 @@ import UserNotifications
         return
       }
       guard call.method == "register" else { result(FlutterMethodNotImplemented); return }
-      center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+      center.requestAuthorization(options: [.alert, .sound]) { granted, error in
         DispatchQueue.main.async {
-          guard granted else { result(nil); return }
+          if let error {
+            result(FlutterError(code: "authorization", message: error.localizedDescription, details: nil))
+            return
+          }
+          guard granted else {
+            result(FlutterError(code: "denied", message: "Allow notifications for Petal in iOS Settings.", details: nil))
+            return
+          }
           if let token = self.token { result(self.registration(token)); return }
           self.registrations.append(result)
-          if self.registrations.count == 1 { UIApplication.shared.registerForRemoteNotifications() }
+          guard self.registrations.count == 1 else { return }
+          let timeout = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            let waiting = self.registrations
+            self.registrations.removeAll()
+            waiting.forEach { $0(FlutterError(code: "timeout", message: "Apple did not return a device token. Check your connection and try again.", details: nil)) }
+          }
+          self.registrationTimeout = timeout
+          DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: timeout)
+          UIApplication.shared.registerForRemoteNotifications()
         }
       }
     }
@@ -88,13 +107,14 @@ import UserNotifications
         var ids: [String] = []
         let group = DispatchGroup()
         for row in rows {
-          guard let millis = row["time"] as? NSNumber, let body = row["body"] as? String else { continue }
+          guard let millis = row["time"] as? NSNumber, let id = row["id"] as? String,
+                let title = row["title"] as? String, let body = row["body"] as? String else { continue }
           let date = Date(timeIntervalSince1970: millis.doubleValue / 1000)
           guard date > Date() else { continue }
-          let identifier = "petal.release." + millis.stringValue
+          let identifier = "petal.release." + id
           ids.append(identifier)
           let content = UNMutableNotificationContent()
-          content.title = "Released today"
+          content.title = title
           content.body = body
           content.sound = .default
           let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
