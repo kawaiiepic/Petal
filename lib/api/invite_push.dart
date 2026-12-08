@@ -65,8 +65,7 @@ class InvitePush with WidgetsBindingObserver {
         _open?.call();
       if (_bound == key) continue;
       final device = await _channel
-          .invokeMapMethod<String, String>('register')
-          .timeout(const Duration(seconds: 20));
+          .invokeMapMethod<String, String>('register');
       if (device == null || key != BackendApi.profileCacheKey) continue;
       await BackendApi.dio.put(
         '${Api.ServerUrl}/push/device',
@@ -84,6 +83,8 @@ class InvitePush with WidgetsBindingObserver {
       }
       await BackendApi.dio.post('${Api.ServerUrl}/push/test');
       return 'Apple accepted the test notification.';
+    } on PlatformException catch (e) {
+      return e.message ?? 'iOS could not register this device for notifications.';
     } on DioException catch (e) {
       final data = e.response?.data;
       if (data is Map && data['error'] is String)

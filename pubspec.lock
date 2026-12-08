@@ -682,11 +682,10 @@ packages:
   media_kit_libs_ios_video:
     dependency: "direct main"
     description:
-      path: "libs/ios/media_kit_libs_ios_video"
-      ref: bb29cdf412a8f16b2b2198b07143990b42ae4db4
-      resolved-ref: bb29cdf412a8f16b2b2198b07143990b42ae4db4
-      url: "https://github.com/Insight-Timer/media-kit.git"
-    source: git
+      name: media_kit_libs_ios_video
+      sha256: b5382994eb37a4564c368386c154ad70ba0cc78dacdd3fb0cd9f30db6d837991
+      url: "https://pub.dev"
+    source: hosted
     version: "1.1.4"
   media_kit_libs_linux:
     dependency: "direct main"

@@ -589,21 +589,22 @@ class _PlayerControlsState extends State<PlayerControls> {
                       icon: const Icon(LucideIcons.chevronLeft, size: 22)),
                     const SizedBox(width: 12),
                     Expanded(child: _titleHeader()),
-                    if (widget.onParty != null)
-                      Builder(builder: (anchor) => ControlButton(filled: true,
-                        onTap: () => widget.onParty?.call(anchor),
-                        icon: Icon(LucideIcons.users, size: 19, semanticLabel: 'Watch party',
-                          color: widget.partyActive ? Colors.pink : Colors.white))),
-                    if (!_offline && mediaId > 0)
-                      Tooltip(tooltip: (_) => const Text('Timed comments'),
-                        child: Builder(builder: (buttonContext) => ControlButton(filled: true,
-                          onTap: () => _timedCommentsKey.currentState?.openComposer(anchor: playerMenuAnchor(buttonContext)),
-                          icon: const Icon(LucideIcons.messageCircle, size: 19)))),
-                    const SizedBox(width: 6),
-                    Tooltip(tooltip: (_) => Text(_showDebug ? 'Hide playback diagnostics' : 'Playback diagnostics'),
-                      child: ControlButton(filled: true, onTap: _toggleDebug,
-                        icon: Icon(LucideIcons.info, size: 19,
-                          color: _showDebug ? Colors.pink : Colors.white))),
+                    Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
+                      if (widget.onParty != null)
+                        Builder(builder: (anchor) => ControlButton(filled: true,
+                          onTap: () => widget.onParty?.call(anchor),
+                          icon: Icon(LucideIcons.users, size: 19, semanticLabel: 'Watch party',
+                            color: widget.partyActive ? Colors.pink : Colors.white))),
+                      if (!_offline && mediaId > 0)
+                        Tooltip(tooltip: (_) => const Text('Timed comments'),
+                          child: Builder(builder: (buttonContext) => ControlButton(filled: true,
+                            onTap: () => _timedCommentsKey.currentState?.openComposer(anchor: playerMenuAnchor(buttonContext)),
+                            icon: const Icon(LucideIcons.messageCircle, size: 19)))),
+                      Tooltip(tooltip: (_) => Text(_showDebug ? 'Hide playback diagnostics' : 'Playback diagnostics'),
+                        child: ControlButton(filled: true, onTap: _toggleDebug,
+                          icon: Icon(LucideIcons.info, size: 19,
+                            color: _showDebug ? Colors.pink : Colors.white))),
+                    ]),
                   ],
                 ),
                 Row(
