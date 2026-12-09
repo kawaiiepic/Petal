@@ -16,6 +16,12 @@ void main() {
       ..respond = (request) {
         expect(request.method, 'POST');
         expect(request.uri.path, '/media-insights/why-youd-like');
+        if (request.data['profile_id'] == 'secondary') {
+          return jsonBody({
+            'success': true,
+            'result': {'reason': null},
+          });
+        }
         expect(request.data, {
           'profile_id': 'primary',
           'media_type': 'show',
@@ -24,7 +30,6 @@ void main() {
         return jsonBody({
           'success': true,
           'result': {
-            'ai_assisted': true,
             'reason': {
               'genres': ['Sci-Fi'],
               'title': 'A favorite',
@@ -47,7 +52,7 @@ void main() {
     const card = WhyYoudLikeCard(tmdbId: 42, type: MediaType.show);
     await tester.pumpWidget(app(card));
     expect(adapter.requests, isEmpty);
-    expect(find.textContaining('Only genres'), findsOneWidget);
+    expect(find.textContaining('Looks for shared genres'), findsOneWidget);
     await tester.tap(find.text('Find out why'));
     await tester.pumpAndSettle();
     expect(adapter.requests, hasLength(1));
@@ -55,16 +60,21 @@ void main() {
       'It shares Sci-Fi with A favorite, which you loved.',
     );
     expect(reason, findsOneWidget);
-    expect(find.text('AI-assisted · based on your likes'), findsOneWidget);
+    expect(find.text('Based on your likes'), findsOneWidget);
 
     auth.setProfile(profile('secondary'));
     await tester.pump();
     expect(reason, findsNothing);
     expect(find.text('Find out why'), findsOneWidget);
+    await tester.tap(find.text('Find out why'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No strong genre match yet'), findsOneWidget);
+    expect(reason, findsNothing);
+
     auth.setProfile(profile('primary'));
     await tester.pump();
     expect(reason, findsOneWidget);
-    expect(adapter.requests, hasLength(1));
+    expect(adapter.requests, hasLength(2));
 
     auth.setLoggedIn(null);
     await tester.pump();

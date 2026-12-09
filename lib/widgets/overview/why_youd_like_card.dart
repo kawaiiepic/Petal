@@ -33,9 +33,8 @@ class WhyYoudLikeCard extends StatelessWidget {
 }
 
 class _Insight {
-  const _Insight(this.text, this.aiAssisted);
+  const _Insight(this.text);
   final String text;
-  final bool aiAssisted;
 
   static _Insight? fromResponse(Map<String, dynamic>? body) {
     if (body?['success'] != true || body?['result'] is! Map) {
@@ -56,7 +55,6 @@ class _Insight {
       final verb = rating == 'love' ? 'loved' : 'liked';
       return _Insight(
         'It shares ${genres.join(', ')} with $title, which you $verb.',
-        result['ai_assisted'] == true,
       );
     }
     throw const FormatException('Invalid insight reason');
@@ -128,7 +126,7 @@ class _InsightCardState extends State<_InsightCard> {
       setState(() {
         _insight = insight;
         if (insight == null) {
-          _message = 'No genre match yet. Like or love more titles to help Petal find a connection.';
+          _message = 'No strong genre match yet. Like or love more titles to help Petal find a connection.';
         }
       });
     } catch (error) {
@@ -158,14 +156,10 @@ class _InsightCardState extends State<_InsightCard> {
         const Text('Why you’d like it').semiBold(),
         if (_insight case final insight?) ...[
           Text(insight.text),
-          Text(
-            insight.aiAssisted
-                ? 'AI-assisted · based on your likes'
-                : 'Based on your likes',
-          ).muted(),
+          const Text('Based on your likes').muted(),
         ] else ...[
           const Text(
-            'Uses up to four titles you liked or loved. Only genres and like/love signals may be sent to OpenAI.',
+            'Looks for shared genres in up to four titles you recently liked or loved.',
           ).muted(),
           if (_message case final message?) Text(message),
           OutlineButton(
