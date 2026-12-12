@@ -50,7 +50,7 @@ class WatchingNow extends StatelessWidget {
               title: Text(session.title),
               subtitle: Text(details),
               trailing: const Icon(CupertinoIcons.play_circle),
-              additionalInfo: const Text('Continue here'),
+              additionalInfo: const Text('Watch on Device'),
               onTap: () {
                 final uri = Uri(
                   path: '/player',

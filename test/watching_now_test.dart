@@ -59,7 +59,7 @@ void main() {
     BackendCache.sessions.value = [session];
     await tester.pumpAndSettle();
     expect(find.textContaining('1:13'), findsOneWidget);
-    await tester.tap(find.text('Continue here'));
+    await tester.tap(find.text('Watch on Device'));
     await tester.pumpAndSettle();
     expect(find.text('media=17&s=2&e=3 session'), findsOneWidget);
   });
