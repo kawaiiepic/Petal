@@ -1,5 +1,6 @@
 class WatchSession {
   final String profileId;
+  final String? playbackId, device;
   final int tmdbId;
   final String mediaType; // 'movie' | 'show'
   final String title;
@@ -13,6 +14,7 @@ class WatchSession {
 
   const WatchSession({
     required this.profileId,
+    this.playbackId, this.device,
     required this.tmdbId,
     required this.mediaType,
     required this.title,
@@ -27,6 +29,7 @@ class WatchSession {
 
   factory WatchSession.fromJson(Map<String, dynamic> json) {
     return WatchSession(
+      playbackId: json['playbackId'] as String?, device: json['device'] as String?,
       profileId: json['profileId'] as String,
       tmdbId: json['tmdbId'] as int,
       mediaType: json['mediaType'] as String,
@@ -43,6 +46,8 @@ class WatchSession {
 
   Map<String, dynamic> toJson() => {
     'profileId': profileId,
+    if (playbackId != null) 'playbackId': playbackId,
+    if (device != null) 'device': device,
     'tmdbId': tmdbId,
     'mediaType': mediaType,
     'title': title,

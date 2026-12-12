@@ -25,6 +25,7 @@ import 'package:petal/widgets/friend_activity.dart';
 import 'package:petal/widgets/home/because_you_watched_shelf.dart';
 import 'package:petal/widgets/home/desktop_featured_hero.dart';
 import 'package:petal/widgets/home/home_quick_actions.dart';
+import 'package:petal/widgets/home/watching_now.dart';
 import 'package:petal/widgets/home/ios_featured_hero.dart';
 import 'package:petal/widgets/home/liked_shelf.dart';
 import 'package:petal/widgets/home/on_deck_shelf.dart';
@@ -323,6 +324,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           ),
                         ),
                       ),
+                      const SliverToBoxAdapter(child: WatchingNow()),
                       if (!HomeLayout.instance.hidden.contains('deck'))
                         SliverToBoxAdapter(
                           key: ValueKey('home-$_profileKey-deck'),

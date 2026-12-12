@@ -12,6 +12,8 @@ import 'package:petal/models/playback_item.dart';
 import 'package:petal/pages/player/playback_scope.dart';
 
 import 'dart:async';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:uuid/uuid.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:media_kit/media_kit.dart';
@@ -34,6 +36,7 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class StreamPlayer extends StatefulWidget {
   final String? partyCode;
+  final String? handoff;
   final int mediaId;
   final Episode? episode;
   final StreamItem? stream;
@@ -46,6 +49,7 @@ class StreamPlayer extends StatefulWidget {
     this.stream,
     this.progress,
     this.partyCode,
+    this.handoff,
     this.resumeMedia,
   });
 
@@ -110,6 +114,25 @@ class StreamPlayerState extends State<StreamPlayer> {
     showToast(context: context, builder: (_, _) => Text(message));
   }
 
+  String _playbackId = const Uuid().v4();
+  String? _incoming;
+  bool _transferred = false;
+  final _presenceClient = BackendApi.presence;
+
+  Future<int?> _pauseForTransfer(String playbackId) async {
+    if (playbackId != _playbackId || !_ownsPlayer || _switching || _leaving ||
+        _failure != null || _party.code != null || !identical(_item, _presenceItem) ||
+        _profileKey != BackendApi.profileCacheKey) return null;
+    _transferred = true;
+    try {
+      await player.pause();
+      if (!_ownsPlayer || _switching || playbackId != _playbackId || player.state.playing) return null;
+      return player.state.position.inMilliseconds;
+    } finally {
+      if (player.state.playing) _transferred = false;
+    }
+  }
+
   bool _presenceSent = false;
   PlaybackItem? _presenceItem;
   String? _presenceTitle, _presenceEpisodeTitle;
@@ -122,6 +145,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   }
 
   void _publishPresence() {
+    if (_transferred) return;
     if (!mounted || !_ownsPlayer || _profileKey == null ||
         _profileKey != BackendApi.profileCacheKey || _leaving || _switching ||
         _failure != null || isOffline || player.state.completed ||
@@ -131,7 +155,8 @@ class StreamPlayerState extends State<StreamPlayer> {
     }
     final ep = _item.episode;
     if (!identical(_presenceItem, _item) || _presenceTitle == null) return;
-    BackendApi.presence?.sendHeartbeat(tmdbId: _item.mediaId,
+    BackendApi.presence?.sendHeartbeat(playbackId: _party.code == null ? _playbackId : null,
+      device: defaultTargetPlatform.name, tmdbId: _item.mediaId,
       mediaType: ep == null ? 'movie' : 'show', season: ep?.seasonNumber,
       episode: ep?.episodeNumber, position: player.state.position.inSeconds,
       duration: player.state.duration.inSeconds, title: _presenceTitle,
@@ -141,6 +166,7 @@ class StreamPlayerState extends State<StreamPlayer> {
 
   Future<void> _loadPresenceTitle() async {
     final item = _item;
+    if (!identical(_presenceItem, item)) _playbackId = const Uuid().v4();
     _presenceItem = item;
     _presenceTitle = null;
     _presenceEpisodeTitle = null;
@@ -177,6 +203,8 @@ class StreamPlayerState extends State<StreamPlayer> {
         candidate.profileKey == BackendApi.profileCacheKey &&
         identical(_retained.loaded, candidate) ? candidate : null;
     _lease = _retained.acquire();
+    _incoming = widget.handoff;
+    _presenceClient?.pauseForTransfer = _pauseForTransfer;
     _item = retained?.item ?? PlaybackItem(
       mediaId: widget.mediaId,
       episode: widget.episode,
@@ -212,7 +240,8 @@ class StreamPlayerState extends State<StreamPlayer> {
 
     _watchPlayback();
     _presenceTimer = Timer.periodic(const Duration(seconds: 10), (_) => _publishPresence());
-    _subscriptions.add(player.stream.playing.listen((_) {
+    _subscriptions.add(player.stream.playing.listen((playing) {
+      if (playing) _transferred = false;
       _publishPresence();
       if (_party.hosting) unawaited(_party.sync());
     }));
@@ -330,6 +359,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   }
 
   Future<void> _writeProgress(double value) async {
+    if (_transferred) return;
     final completion = WatchProgress.storedCompletion(value);
     if (_lastWrittenProgress == completion) return;
     _lastWrittenProgress = completion;
@@ -602,7 +632,7 @@ class StreamPlayerState extends State<StreamPlayer> {
         return;
       }
       selectedStream = stream;
-      if (!isOffline && _party.code == null &&
+      if (!isOffline && _incoming == null && _party.code == null &&
           _item.stream == null &&
           await ExternalPlayer.openTracked(
             stream: stream,
@@ -630,6 +660,27 @@ class StreamPlayerState extends State<StreamPlayer> {
             throw StateError('Playback opening cancelled');
           await PlaybackPreferences.instance.apply(player);
           if (!mounted || !_ownsPlayer) throw StateError('Playback opening cancelled');
+          if (_incoming case final playbackId?) {
+            final client = _presenceClient;
+            if (client == null || !identical(client, BackendApi.presence)) throw StateError('Profile changed');
+            if (player.state.duration <= Duration.zero) {
+              await player.stream.duration.firstWhere((d) => d > Duration.zero)
+                  .timeout(const Duration(seconds: 15));
+            }
+            if (!mounted || !_ownsPlayer || _leaving || !identical(client, BackendApi.presence)) {
+              throw StateError('Transfer cancelled');
+            }
+            final position = await client.takeOver(playbackId);
+            if (!mounted || !_ownsPlayer || _leaving || !identical(client, BackendApi.presence)) {
+              throw StateError('Transfer cancelled');
+            }
+            await player.seek(Duration(milliseconds: position.clamp(0, player.state.duration.inMilliseconds)));
+            if (!mounted || !_ownsPlayer || _leaving || !identical(client, BackendApi.presence)) {
+              throw StateError('Transfer cancelled');
+            }
+            _resumeApplied = true;
+            _incoming = null;
+          }
           _manualAudio = false;
           _manualSubtitlePreference = null;
           _switching = false;
@@ -796,6 +847,7 @@ class StreamPlayerState extends State<StreamPlayer> {
 
   @override
   void dispose() {
+    if (_presenceClient?.pauseForTransfer == _pauseForTransfer) _presenceClient?.pauseForTransfer = null;
     _party.dispose();
     _presenceTimer?.cancel();
     _stopPresence();
@@ -893,6 +945,7 @@ class StreamPlayerState extends State<StreamPlayer> {
                 if (_failure != null)
                   Positioned.fill(
                     child: PlaybackRecoveryOverlay(
+                      transferring: _incoming != null,
                       offline: isOffline,
                       loading: _loadingSources,
                       sources: _alternateSources,

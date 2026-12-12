@@ -7,6 +7,7 @@ class PlaybackRecoveryOverlay extends StatelessWidget {
   final ValueChanged<StreamItem> choose;
   final List<StreamItem>? sources;
   final bool offline, loading;
+  final bool transferring;
   const PlaybackRecoveryOverlay({
     super.key,
     required this.retry,
@@ -16,6 +17,7 @@ class PlaybackRecoveryOverlay extends StatelessWidget {
     required this.offline,
     required this.loading,
     this.sources,
+    this.transferring = false,
   });
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -31,12 +33,13 @@ class PlaybackRecoveryOverlay extends StatelessWidget {
               spacing: 12,
               children: [
                 const Icon(LucideIcons.triangleAlert, size: 32),
-                const Text(
-                  'Playback interrupted',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                Text(
+                  transferring ? 'Couldn’t continue here' : 'Playback interrupted',
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
                 ),
-                const Text(
-                  'Your position, volume, and playback preferences are kept.',
+                Text(
+                  transferring ? 'Check that the other device still has this title open, then retry.'
+                      : 'Your position, volume, and playback preferences are kept.',
                   textAlign: TextAlign.center,
                 ),
                 Wrap(

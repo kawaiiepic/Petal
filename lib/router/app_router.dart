@@ -1,3 +1,4 @@
+import 'package:petal/models/watch_session.dart';
 import 'package:petal/pages/friends_page.dart';
 import 'package:petal/navigation/navbar_slide.dart';
 import 'package:petal/navigation/tv_layout.dart';
@@ -339,6 +340,7 @@ class AppRouter {
             mediaId: int.parse(mediaId ?? '0'),
             resumeMedia: retained,
             partyCode: state.uri.queryParameters['party'],
+            handoff: extra is WatchSession ? extra.playbackId : null,
             episode: (season != null && episode != null)
                 ? Episode(
                     seasonNumber: int.parse(season),
