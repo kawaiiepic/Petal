@@ -2,6 +2,7 @@ import 'package:petal/api/backend/backend_api.dart';
 import 'package:web_socket_channel/io.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'package:uuid/uuid.dart';
 
 import 'package:petal/models/watch_session.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -21,6 +22,36 @@ class WatchPresenceClient {
   Stream<List<WatchSession>> get sessions => _sessionsController.stream;
 
   WatchPresenceClient({this.profileId});
+
+  Future<int?> Function(String playbackId)? pauseForTransfer;
+  final _requests = <String, Completer<int>>{};
+
+  Future<int> takeOver(String playbackId) async {
+    final channel = _channel;
+    if (_disposed || channel == null) throw StateError('Device disconnected');
+    final request = const Uuid().v4();
+    final result = Completer<int>();
+    _requests[request] = result;
+    try {
+      channel.sink.add(jsonEncode({'type': 'takeover', 'profileId': profileId,
+        'request': request, 'playbackId': playbackId}));
+      return await result.future.timeout(const Duration(seconds: 12));
+    } finally {
+      _requests.remove(request);
+    }
+  }
+
+  Future<void> _pause(WebSocketChannel channel, Map message) async {
+    int? position;
+    try {
+      position = await pauseForTransfer?.call(message['playbackId'] as String);
+    } finally {
+      if (!_disposed && identical(channel, _channel)) {
+        channel.sink.add(jsonEncode({'type': 'paused', 'profileId': profileId,
+          'request': message['request'], 'playbackId': message['playbackId'], 'positionMs': position}));
+      }
+    }
+  }
 
   void connect() { unawaited(_connect()); }
 
@@ -45,7 +76,17 @@ class WatchPresenceClient {
         if (_disposed || generation != _generation) return;
         try {
           final msg = jsonDecode(raw as String);
-          if (msg['type'] == 'sessions') {
+          if (msg['type'] == 'pauseForTransfer') {
+            unawaited(_pause(channel, msg as Map).catchError((Object _) {}));
+          } else if (msg['type'] == 'transferResult') {
+            final result = _requests.remove(msg['request']);
+            final position = msg['positionMs'];
+            if (position is int && position >= 0) {
+              result?.complete(position);
+            } else {
+              result?.completeError(StateError('Playback is no longer available'));
+            }
+          } else if (msg['type'] == 'sessions') {
             _sessionsController.add((msg['sessions'] as List)
                 .map((s) => WatchSession.fromJson(Map<String, dynamic>.from(s as Map))).toList());
           }
@@ -73,6 +114,8 @@ class WatchPresenceClient {
     String? title,
     String? episodeTitle,
     bool playing = true,
+    String? playbackId,
+    String? device,
   }) {
     if (_disposed || _channel == null) return;
     try { _channel?.sink.add(
@@ -88,6 +131,8 @@ class WatchPresenceClient {
         'position': position,
         'duration': duration,
         'playing': playing,
+        'playbackId': playbackId,
+        'device': device,
       }),
     ); } catch (_) {}
   }
