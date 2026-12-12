@@ -154,7 +154,7 @@ class StreamPlayerState extends State<StreamPlayer> {
       return;
     }
     final ep = _item.episode;
-    if (!identical(_presenceItem, _item) || _presenceTitle == null) return;
+    _preparePresence(_item);
     BackendApi.presence?.sendHeartbeat(playbackId: _party.code == null ? _playbackId : null,
       device: defaultTargetPlatform.name, tmdbId: _item.mediaId,
       mediaType: ep == null ? 'movie' : 'show', season: ep?.seasonNumber,
@@ -164,12 +164,18 @@ class StreamPlayerState extends State<StreamPlayer> {
     _presenceSent = true;
   }
 
+  void _preparePresence(PlaybackItem item) {
+    if (identical(_presenceItem, item)) return;
+    _playbackId = const Uuid().v4();
+    _presenceItem = item;
+    _presenceTitle = 'Media ${item.mediaId}';
+    _presenceEpisodeTitle = null;
+  }
+
   Future<void> _loadPresenceTitle() async {
     final item = _item;
-    if (!identical(_presenceItem, item)) _playbackId = const Uuid().v4();
-    _presenceItem = item;
-    _presenceTitle = null;
-    _presenceEpisodeTitle = null;
+    _preparePresence(item);
+    _publishPresence(); // Don't wait for metadata to announce playback.
     try {
       final ep = item.episode;
       if (ep == null) {
@@ -180,6 +186,7 @@ class StreamPlayerState extends State<StreamPlayer> {
         final show = await TMDB.tvShow(item.mediaId);
         if (!mounted || !_ownsPlayer || !identical(item, _item)) return;
         _presenceTitle = show.name;
+        _publishPresence();
         try {
           final episode = await TMDB.tvEpisode(item.mediaId, ep.seasonNumber, ep.episodeNumber);
           if (!mounted || !_ownsPlayer || !identical(item, _item)) return;
@@ -239,7 +246,7 @@ class StreamPlayerState extends State<StreamPlayer> {
     );
 
     _watchPlayback();
-    _presenceTimer = Timer.periodic(const Duration(seconds: 10), (_) => _publishPresence());
+    _presenceTimer = Timer.periodic(const Duration(seconds: 5), (_) => _publishPresence());
     _subscriptions.add(player.stream.playing.listen((playing) {
       if (playing) _transferred = false;
       _publishPresence();
@@ -446,7 +453,10 @@ class StreamPlayerState extends State<StreamPlayer> {
         }
       }),
     );
-    _subscriptions.add(player.stream.duration.listen((_) => _applyResume()));
+    _subscriptions.add(player.stream.duration.listen((_) {
+      _applyResume();
+      _publishPresence();
+    }));
     _subscriptions.add(
       player.stream.tracks.listen((tracks) {
         if (!_ownsPlayer || _switching || _failure != null) return;
