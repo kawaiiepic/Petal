@@ -1,7 +1,5 @@
 import 'package:petal/api/offline_progress_sync.dart';
 
-import 'dart:async';
-
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/catalog_api.dart';
 import 'package:petal/app/petal_app.dart';
@@ -22,42 +20,22 @@ class Api {
       : 'https://petal-backend.blossomvale.dev';
   static final ProfileUrl = 'https://profiles.blossomvale.dev';
 
-  static ValueNotifier<bool> healthy = ValueNotifier(false);
-  static Timer? healthyTimer;
+  static final restoreFailed = ValueNotifier(false);
 
   static Future<void> initApi() async {
     await BackendApi.init();
-    // initial check
-    healthyTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      healthCheck();
-
-      healthyTimer?.cancel();
-    });
-
-    healthy.addListener(() {});
+    await restoreSession();
   }
 
-  static Future<void> _onBackendRecovered() async {
-    healthy.value = true;
+  static Future<void> restoreSession() async {
+    restoreFailed.value = false;
     if (await BackendApi.verifySession()) {
       await OfflineProgressSync.instance.sync();
+    } else if (BackendApi.authState.initializing) {
+      restoreFailed.value = true;
+      return;
     }
     CatalogApi.clearCache();
-  }
-
-  static Future<bool> healthCheck() async {
-    print("Health check./..");
-    try {
-      final res = await BackendApi.dio
-          .get("$ServerUrl/health")
-          .timeout(const Duration(seconds: 3));
-
-      _onBackendRecovered();
-
-      return res.statusCode == 200;
-    } catch (_) {
-      return false;
-    }
   }
 
   static bool isMobile() {

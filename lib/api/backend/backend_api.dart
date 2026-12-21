@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+import 'package:petal/api/backend/session_restore.dart';
 import 'package:petal/api/device_release_alerts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:petal/api/retryable_write.dart';
@@ -74,10 +76,10 @@ class BackendApi {
         sendTimeout: const Duration(seconds: 20),
       ),
     );
-    final directory = await getApplicationCacheDirectory();
-    print(directory.path);
-    cookieJar = PersistCookieJar(
-      storage: FileStorage("${directory.path}/.cookies/"),
+    final cache = await getApplicationCacheDirectory();
+    cookieJar = await openSessionJar(
+      cache,
+      Platform.isIOS ? await getApplicationSupportDirectory() : cache,
     );
     dio.interceptors.add(CookieManager(cookieJar));
     // Runs after CookieManager: inspect presence, never cookie/token contents.
@@ -163,24 +165,23 @@ class BackendApi {
 
     try {
       await debugAuthCookies("before verification");
-      final response = await dio.get("${Api.ServerUrl}/users/verify");
-
-      if (response.data["success"] == true) {
-        final user = Map<String, dynamic>.from(response.data["user"]);
-
-        authState.setLoggedIn(user);
+      final user = await verifiedUser(dio, Api.ServerUrl);
+      if (user == null) {
         authState.setInitializing(false);
-
-        stage = 'profiles';
-        authDebug('Token verified; loading profiles');
-        final profiles = await BackendApi.profiles();
-        authDebug('Profile load succeeded: count=${profiles.length}');
-        if (profiles.isNotEmpty) {
-          authState.setProfile(profiles.first);
-        }
-
-        return true;
+        return false;
       }
+
+      authState.setLoggedIn(user);
+      authState.setInitializing(false);
+
+      stage = 'profiles';
+      authDebug('Token verified; loading profiles');
+      final profiles = await BackendApi.profiles();
+      authDebug('Profile load succeeded: count=${profiles.length}');
+      if (profiles.isNotEmpty) {
+        authState.setProfile(profiles.first);
+      }
+      return true;
     } on DioException catch (e) {
       authDebug('$stage failed: status=${e.response?.statusCode} '
           'type=${e.type.name} reason=${_authReason(e.response?.data)}');
@@ -188,8 +189,7 @@ class BackendApi {
       authDebug('$stage failed: ${e.runtimeType}');
     }
 
-    // Clear logged-in state here using your authState API.
-    authState.setInitializing(false);
+    // Keep startup pending on transport errors so the user can retry.
     return false;
   }
 
