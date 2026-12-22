@@ -16,7 +16,7 @@ class _DashboardStatsState extends State<DashboardStats> {
   @override
   void initState() {
     super.initState();
-    BackendCache.fetchWatchHistory();
+    BackendCache.fetchWatchHistory().catchError((Object _) {});
   }
 
   @override
@@ -26,6 +26,7 @@ class _DashboardStatsState extends State<DashboardStats> {
       builder: (context, history, _) {
         if (history.isEmpty) return const SizedBox.shrink();
         final stats = WatchStatsSnapshot.fromHistory(history);
+        if (stats.plays == 0) return const SizedBox.shrink();
         final cards = [
           StatCard(
             icon: LucideIcons.flame,

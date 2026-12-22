@@ -26,76 +26,87 @@ class WatchCalendar extends StatelessWidget {
     final cells = lead + daysInMonth;
     final rows = ((cells + 6) / 7).floor();
     const labels = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-    final max = stats.activityByDay.values.fold<int>(
-      1,
-      (a, b) => a > b ? a : b,
-    );
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final canAdvance = month.isBefore(DateTime(now.year, now.month));
+    final max = stats.activityByDay.entries
+        .where((e) => e.key.year == month.year && e.key.month == month.month)
+        .map((e) => e.value)
+        .fold<int>(1, (a, b) => a > b ? a : b);
 
-    return glass.GlassContainer(
-      useOwnLayer: true,
-      shape: const glass.LiquidRoundedSuperellipse(borderRadius: 16),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                PetalButton.ghost(
-                  child: const Icon(
-                    LucideIcons.chevronLeft,
-                    semanticLabel: 'Previous month',
-                  ),
-                  onPressed: onMonthChanged == null
-                      ? null
-                      : () => onMonthChanged!(
-                          DateTime(month.year, month.month - 1),
-                        ),
-                ),
-                Expanded(
-                  child: Text(
-                    '${monthName(month.month)} ${month.year}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
+    return GestureDetector(
+      onHorizontalDragEnd: onMonthChanged == null
+          ? null
+          : (details) {
+              final velocity = details.primaryVelocity ?? 0;
+              if (velocity > 120)
+                onMonthChanged!(DateTime(month.year, month.month - 1));
+              if (velocity < -120 && canAdvance)
+                onMonthChanged!(DateTime(month.year, month.month + 1));
+            },
+      child: glass.GlassContainer(
+        useOwnLayer: true,
+        shape: const glass.LiquidRoundedSuperellipse(borderRadius: 16),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  PetalButton.ghost(
+                    child: const Icon(
+                      LucideIcons.chevronLeft,
+                      semanticLabel: 'Previous month',
                     ),
+                    onPressed: onMonthChanged == null
+                        ? null
+                        : () => onMonthChanged!(
+                            DateTime(month.year, month.month - 1),
+                          ),
                   ),
-                ),
-                PetalButton.ghost(
-                  child: const Icon(
-                    LucideIcons.chevronRight,
-                    semanticLabel: 'Next month',
-                  ),
-                  onPressed: onMonthChanged == null
-                      ? null
-                      : () => onMonthChanged!(
-                          DateTime(month.year, month.month + 1),
-                        ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                for (final label in labels)
                   Expanded(
                     child: Text(
-                      label,
+                      '${monthName(month.month)} ${month.year}',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Theme.of(context).colorScheme.mutedForeground,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            for (var row = 0; row < rows; row++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
+                  PetalButton.ghost(
+                    child: const Icon(
+                      LucideIcons.chevronRight,
+                      semanticLabel: 'Next month',
+                    ),
+                    onPressed: onMonthChanged == null || !canAdvance
+                        ? null
+                        : () => onMonthChanged!(
+                            DateTime(month.year, month.month + 1),
+                          ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (final label in labels)
+                    Expanded(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Theme.of(context).colorScheme.mutedForeground,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              for (var row = 0; row < rows; row++)
+                Row(
                   children: [
                     for (var col = 0; col < 7; col++)
                       Expanded(
@@ -106,12 +117,13 @@ class WatchCalendar extends StatelessWidget {
                           daysInMonth: daysInMonth,
                           month: month,
                           max: max,
+                          today: today,
                         ),
                       ),
                   ],
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -124,6 +136,7 @@ class WatchCalendar extends StatelessWidget {
     required int daysInMonth,
     required DateTime month,
     required int max,
+    required DateTime today,
   }) {
     final dayNum = index - lead + 1;
     if (dayNum < 1 || dayNum > daysInMonth) return const SizedBox(height: 32);
@@ -135,39 +148,49 @@ class WatchCalendar extends StatelessWidget {
         selectedDay!.month == day.month &&
         selectedDay!.day == day.day;
     final colors = Theme.of(context).colorScheme;
+    final enabled = onDaySelected != null && !day.isAfter(today);
     final fill = selected
         ? colors.primary
         : count == 0
-        ? colors.foreground.withValues(alpha: .045)
+        ? Colors.transparent
         : colors.primary.withValues(alpha: .12 + .24 * count / max);
     void select() => onDaySelected?.call(day);
     return Semantics(
       selected: selected,
-      button: onDaySelected != null,
-      onTap: onDaySelected == null ? null : select,
+      button: enabled,
+      onTap: enabled ? select : null,
       excludeSemantics: true,
       label:
           '${monthName(day.month)} $dayNum, ${day.year}, $count ${count == 1 ? 'play' : 'plays'}',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onDaySelected == null ? null : select,
-        child: Padding(
+      child: PetalIconButton(
+        onPressed: enabled ? select : null,
+        icon: Padding(
           padding: const EdgeInsets.all(2),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 36),
+            constraints: const BoxConstraints(minHeight: 40),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: fill,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(14),
+              border: day == today && !selected
+                  ? Border.all(color: colors.primary)
+                  : null,
             ),
-            child: Text(
-              '$dayNum',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: count > 0 || selected
-                    ? FontWeight.w700
-                    : FontWeight.w400,
-                color: selected ? colors.primaryForeground : colors.foreground,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '$dayNum',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: count > 0 || selected
+                      ? FontWeight.w700
+                      : FontWeight.w400,
+                  color: selected
+                      ? colors.primaryForeground
+                      : day.isAfter(today)
+                      ? colors.mutedForeground.withValues(alpha: .65)
+                      : colors.foreground,
+                ),
               ),
             ),
           ),

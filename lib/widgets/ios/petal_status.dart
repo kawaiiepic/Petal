@@ -1,5 +1,3 @@
-import 'package:flutter/cupertino.dart'
-    show CupertinoDynamicColor, CupertinoColors;
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -20,14 +18,8 @@ class PetalStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = CupertinoDynamicColor.resolve(
-      CupertinoColors.label,
-      context,
-    );
-    final muted = CupertinoDynamicColor.resolve(
-      CupertinoColors.secondaryLabel,
-      context,
-    );
+    final colors = Theme.of(context).colorScheme;
+    final muted = Color.lerp(colors.mutedForeground, colors.foreground, .15);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400),
@@ -39,7 +31,7 @@ class PetalStatus extends StatelessWidget {
               ExcludeSemantics(
                 child: PetalCard(
                   padding: const EdgeInsets.all(15),
-                  child: Icon(icon, size: 30, color: foreground),
+                  child: Icon(icon, size: 30, color: colors.primary),
                 ),
               ),
               const SizedBox(height: 16),

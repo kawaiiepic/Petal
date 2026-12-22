@@ -116,7 +116,8 @@ class WatchStatsSnapshot {
         for (final ep in watchedEps) {
           episodes++;
           final dates = datesFor(ep.watches, ep.watchedAt ?? item.updatedAt);
-          plays += dates.isEmpty ? 1 : dates.length;
+          plays += dates.length;
+          var episodeInMonth = false;
           for (final when in dates) {
             addEvent(
               when,
@@ -128,16 +129,21 @@ class WatchStatsSnapshot {
                 episode: ep.episode,
               ),
             );
-            if (inMonth(when)) {
-              episodesThisMonth++;
-              monthHit = true;
-            }
+            if (inMonth(when)) episodeInMonth = true;
+          }
+          if (episodeInMonth) {
+            episodesThisMonth++;
+            monthHit = true;
           }
         }
         if (monthHit) showsThisMonth++;
       }
     }
 
+    // Replays belong on the timeline, but each episode counts only once.
+    for (final day in titles.values) {
+      day.sort((a, b) => b.at.compareTo(a.at));
+    }
     final spanDays = first == null
         ? 1
         : now.difference(first!).inDays.clamp(1, 36500);
