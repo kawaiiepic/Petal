@@ -1,3 +1,4 @@
+import 'package:petal/pages/player/playback_error_guard.dart';
 import 'package:petal/api/watch_party.dart';
 import 'package:petal/widgets/watch_party_dialog.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
@@ -63,6 +64,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   bool _manualAudio = false;
   (String, bool)? _manualSubtitlePreference;
   bool _syncSuspended = false;
+  final _errorGuard = PlaybackErrorGuard();
   String? _failure;
   double _lastGoodProgress = 0;
   List<StreamItem>? _alternateSources;
@@ -234,7 +236,14 @@ class StreamPlayerState extends State<StreamPlayer> {
 
     _subscriptions.add(
       player.stream.error.listen((event) {
-        if (mounted && _ownsPlayer && !_switching) _handleFailure();
+        if (!mounted || !_ownsPlayer || _switching || _leaving || _failure != null) return;
+        final item = _item;
+        _errorGuard.check(
+          position: () => player.state.position,
+          completed: () => !mounted || !_ownsPlayer || _switching || _leaving ||
+              !identical(item, _item) || player.state.completed,
+          onStalled: _handleFailure,
+        );
       }),
     );
 
@@ -478,6 +487,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   }
 
   void _handleFailure() {
+    _errorGuard.cancel();
     if (!mounted || !_ownsPlayer || _failure != null) return;
     if (!_switching && _ratio() > 0) _lastGoodProgress = _ratio();
     _discordSub?.cancel();
@@ -585,6 +595,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   Future<void> _playEpisode(Episode next) async {
     if (_switching || isOffline || !mounted || _party.code != null) return;
     _party.leave();
+    _errorGuard.cancel();
     setState(() => _switching = true);
     try {
       await player.pause();
@@ -847,6 +858,7 @@ class StreamPlayerState extends State<StreamPlayer> {
 
   @override
   void dispose() {
+    _errorGuard.cancel();
     if (_presenceClient?.pauseForTransfer == _pauseForTransfer) _presenceClient?.pauseForTransfer = null;
     _party.dispose();
     _presenceTimer?.cancel();

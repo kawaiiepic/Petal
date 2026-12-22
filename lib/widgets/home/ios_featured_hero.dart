@@ -188,7 +188,7 @@ class _IosFeaturedHeroState extends State<IosFeaturedHero> {
                 const Color(0xD9090A0C),
                 background,
               ],
-              stops: const [0, .32, .88, 1],
+              stops: const [0, .32, .96, 1],
             ),
           ),
         ),
