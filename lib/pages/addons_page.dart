@@ -1,3 +1,4 @@
+import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/api/builtin_addons.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/api_cache.dart';
@@ -37,7 +38,9 @@ class _AddonsPageState extends State<AddonsPage> {
     if (_installing) return;
     final url = _textController.text.trim();
     final uri = Uri.tryParse(url);
-    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+    if (uri == null ||
+        !{'https', 'http'}.contains(uri.scheme) ||
+        uri.host.isEmpty) {
       setState(() => _installError = 'Enter the full add-on manifest URL.');
       return;
     }
@@ -151,6 +154,9 @@ class _AddonsPageState extends State<AddonsPage> {
     return AddonTile(
       key: ValueKey(addon),
       name: addon.label,
+      description: addon == BuiltinAddon.openSubtitles
+          ? 'Find subtitles while you watch.'
+          : 'Read dialogue and jump to a line.',
       builtIn: true,
       actionLabel: installed ? 'Remove' : 'Install',
       onAction: () async {
@@ -180,7 +186,12 @@ class _AddonsPageState extends State<AddonsPage> {
         icon: LucideIcons.puzzle,
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + DockClearance.of(context),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 24,
@@ -189,7 +200,7 @@ class _AddonsPageState extends State<AddonsPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
               children: [
-                _sectionTitle('Add-on URL'),
+                _sectionTitle('Install from a URL'),
                 Row(
                   children: [
                     Expanded(
@@ -202,9 +213,7 @@ class _AddonsPageState extends State<AddonsPage> {
                           if (_installError != null)
                             setState(() => _installError = null);
                         },
-                        placeholder: const Text(
-                          'https://example.com/manifest.json',
-                        ),
+                        placeholder: const Text('Paste a manifest URL'),
                       ),
                     ),
                     if (_installing)
@@ -214,8 +223,9 @@ class _AddonsPageState extends State<AddonsPage> {
                       )
                     else
                       PetalIconButton(
-                        icon: const Icon(
-                          LucideIcons.plus,
+                        icon: Icon(
+                          LucideIcons.circlePlus,
+                          color: Theme.of(context).colorScheme.primary,
                           semanticLabel: 'Install add-on',
                         ),
                         onPressed: _install,
@@ -241,6 +251,7 @@ class _AddonsPageState extends State<AddonsPage> {
                   listenable: HomeLayout.instance,
                   builder: (context, _) => AddonTile(
                     name: 'Petal Catalog',
+                    description: 'Choose which shelves appear on Home.',
                     builtIn: true,
                     features: [
                       for (final feed in CatalogFeed.values)

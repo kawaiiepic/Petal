@@ -20,7 +20,7 @@ class HomeLayout extends ChangeNotifier {
     'stalled': 'Stalled',
     'rewatched': 'Most rewatched',
     'because': 'Because you watched',
-    'catalogs': 'Addon catalogs',
+    'catalogs': 'Add-on catalogs',
     'downloads': 'Downloads',
     for (final feed in CatalogFeed.values) feed.id: feed.label,
     'friends': 'Friends',
@@ -88,19 +88,30 @@ class HomeLayout extends ChangeNotifier {
     return _save();
   }
 
+  static const pinned = ['surprise', 'deck'];
+  List<String> get movable =>
+      order.where((id) => !pinned.contains(id)).toList();
+
   Future<void> move(String id, int delta) {
-    final index = order.indexOf(id);
-    var next = index + delta;
-    // Surprise and On Deck stay pinned below Featured.
-    if (id == 'surprise' || id == 'deck' || index < 0 || delta == 0)
+    final index = movable.indexOf(id);
+    return reorder(index, index + delta);
+  }
+
+  // Drag indices refer only to the editable rows. Keep pinned slots intact
+  // when saving, including for existing layouts with interleaved pins.
+  Future<void> reorder(int from, int to) {
+    final sections = movable;
+    if (from == to ||
+        from < 0 ||
+        from >= sections.length ||
+        to < 0 ||
+        to >= sections.length)
       return Future.value();
-    while (next >= 0 && next < order.length &&
-        (order[next] == 'surprise' || order[next] == 'deck')) {
-      next += delta.sign;
-    }
-    if (next < 0 || next >= order.length) return Future.value();
-    order[index] = order[next];
-    order[next] = id;
+    sections.insert(to, sections.removeAt(from));
+    var index = 0;
+    order = [
+      for (final id in order) pinned.contains(id) ? id : sections[index++],
+    ];
     return _save();
   }
 

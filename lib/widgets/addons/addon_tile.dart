@@ -13,13 +13,14 @@ class AddonTile extends StatefulWidget {
     super.key,
     required this.name,
     this.logo,
+    this.description,
     this.builtIn = false,
     this.features = const [],
     this.actionLabel,
     this.onAction,
   });
   final String name;
-  final String? logo, actionLabel;
+  final String? logo, actionLabel, description;
   final bool builtIn;
   final List<AddonFeature> features;
   final Future<void> Function()? onAction;
@@ -71,11 +72,26 @@ class _AddonTileState extends State<AddonTile> {
               const Icon(LucideIcons.puzzle),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                widget.name,
-                style: const TextStyle(fontSize: 15),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 3,
+                children: [
+                  Text(
+                    widget.name,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (widget.description != null)
+                    Text(
+                      widget.description!,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(context).colorScheme.mutedForeground,
+                      ),
+                    ),
+                ],
               ),
             ),
             if (widget.features.isNotEmpty)
@@ -84,7 +100,12 @@ class _AddonTileState extends State<AddonTile> {
                 'Features for ${widget.name}',
                 () => setState(() => _expanded = !_expanded),
               ),
-            if (widget.onAction != null)
+            if (_saving)
+              const Padding(
+                padding: EdgeInsets.all(10),
+                child: PetalActivityIndicator(),
+              )
+            else if (widget.onAction != null)
               if (widget.actionLabel == 'Remove')
                 _iconAction(
                   LucideIcons.trash2,
@@ -102,29 +123,47 @@ class _AddonTileState extends State<AddonTile> {
           ],
         ),
         if (_expanded)
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final feature in widget.features)
-                Semantics(
-                  toggled: feature.enabled,
-                  child: PetalButton.secondary(
-                    leading: Icon(
-                      feature.enabled ? LucideIcons.check : LucideIcons.minus,
-                      size: 12,
-                    ),
-                    onPressed: _saving
-                        ? null
-                        : () => _save(() => feature.change(!feature.enabled)),
-                    child: Text(
-                      feature.label,
-                      style: const TextStyle(fontSize: 14),
-                    ),
+          for (final feature in widget.features)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(
+                    width: .5,
+                    color: Theme.of(context).colorScheme.mutedForeground
+                        .withValues(alpha: .2),
                   ),
                 ),
-            ],
-          ),
+              ),
+              child: Row(
+                spacing: 10,
+                children: [
+                  Expanded(
+                    child: PetalButton.ghost(
+                      alignment: Alignment.centerLeft,
+                      onPressed: _saving
+                          ? null
+                          : () => _save(() => feature.change(!feature.enabled)),
+                      child: Text(
+                        feature.label,
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: Theme.of(context).colorScheme.foreground,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Semantics(
+                    label: feature.label,
+                    child: PetalSwitch(
+                      value: feature.enabled,
+                      onChanged: _saving
+                          ? null
+                          : (value) => _save(() => feature.change(value)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         if (_error != null) Text(_error!, style: const TextStyle(fontSize: 14)),
       ],
     ),

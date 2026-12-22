@@ -17,12 +17,19 @@ class CommentsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      headers: [
-        PetalNavigationBar(dismissible: true, title: Text(title)),
-      ],
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [TitleComments(mediaType: mediaType, tmdbId: tmdbId)],
+      headers: [PetalNavigationBar(dismissible: true, title: Text(title))],
+      child: SafeArea(
+        top: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [TitleComments(mediaType: mediaType, tmdbId: tmdbId)],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -1,3 +1,6 @@
+import 'package:petal/widgets/profile/social_avatar.dart';
+import 'package:petal/utils/watch_meta.dart';
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:flutter/services.dart' show TextInputAction;
 import 'package:petal/widgets/ios/ios_controls.dart';
@@ -28,6 +31,7 @@ class _TitleCommentsState extends State<TitleComments> {
   bool _loadFailed = false;
   String? _postError;
   int _revision = 0;
+  int _visible = 20;
 
   @override
   void initState() {
@@ -41,6 +45,7 @@ class _TitleCommentsState extends State<TitleComments> {
     if (oldWidget.mediaType != widget.mediaType ||
         oldWidget.tmdbId != widget.tmdbId) {
       _controller.clear();
+      _visible = 20;
       _comments = const [];
       _posting = false;
       _postError = null;
@@ -109,52 +114,10 @@ class _TitleCommentsState extends State<TitleComments> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_loading)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: Center(child: PetalActivityIndicator()),
-          )
-        else if (_loadFailed)
-          PetalButton.outline(
-            leading: const Icon(LucideIcons.refreshCw, size: 16),
-            onPressed: _posting ? null : _load,
-            child: const Text('Retry loading comments'),
-          )
-        else if (_comments.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 12),
-            child: Text('No comments yet'),
-          )
-        else
-          for (final comment in _comments.take(20))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: PetalButton.ghost(
-                alignment: Alignment.centerLeft,
-                onPressed: () => context.push('/profile/${comment.profileId}'),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      comment.name,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.foreground,
-                      ),
-                    ),
-                    Text(
-                      comment.body,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.foreground,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
         if (_postError != null)
           Semantics(liveRegion: true, child: Text(_postError!)),
         const SizedBox(height: 8),
@@ -172,15 +135,134 @@ class _TitleCommentsState extends State<TitleComments> {
             const SizedBox(width: 8),
             ValueListenableBuilder(
               valueListenable: _controller,
-              builder: (_, value, _) => PetalButton.primary(
-                onPressed: _posting || value.text.trim().isEmpty ? null : _post,
-                child: _posting
-                    ? const PetalActivityIndicator(size: 18)
-                    : const Text('Post'),
-              ),
+              builder: (_, value, _) => value.text.trim().isEmpty
+                  ? PetalButton.secondary(
+                      child: Text(
+                        'Post',
+                        style: TextStyle(color: colors.foreground),
+                      ),
+                    )
+                  : PetalButton.primary(
+                      onPressed: _posting ? null : _post,
+                      child: _posting
+                          ? const PetalActivityIndicator(size: 18)
+                          : const Text('Post'),
+                    ),
             ),
           ],
         ),
+
+        const SizedBox(height: 16),
+        if (_loading)
+          const Center(child: PetalActivityIndicator())
+        else if (_loadFailed)
+          PetalButton.outline(
+            leading: const Icon(LucideIcons.refreshCw, size: 16),
+            onPressed: _posting ? null : _load,
+            child: const Text('Retry loading comments'),
+          )
+        else if (_comments.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              'No comments yet',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, color: colors.mutedForeground),
+            ),
+          )
+        else ...[
+          PetalCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            child: Column(
+              children: [
+                for (final (index, comment)
+                    in _comments.take(_visible).indexed) ...[
+                  if (index > 0)
+                    Container(
+                      height: .5,
+                      color: colors.mutedForeground.withValues(alpha: .25),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 10,
+                      children: [
+                        ExcludeSemantics(
+                          child: ios.CupertinoButton(
+                            padding: EdgeInsets.zero,
+                            onPressed: () => context.push(
+                              '/profile/${Uri.encodeComponent(comment.profileId)}',
+                            ),
+                            child: SocialAvatar(
+                              name: comment.name,
+                              avatar: comment.avatar,
+                              size: 40,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 5,
+                            children: [
+                              ios.CupertinoButton(
+                                padding: EdgeInsets.zero,
+                                alignment: Alignment.centerLeft,
+                                minimumSize: const Size(44, 44),
+                                onPressed: () => context.push(
+                                  '/profile/${Uri.encodeComponent(comment.profileId)}',
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      comment.name,
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.foreground,
+                                      ),
+                                    ),
+                                    if (comment
+                                            .createdAt
+                                            .millisecondsSinceEpoch >
+                                        0)
+                                      Text(
+                                        WatchMeta.relative(comment.createdAt),
+                                        style: TextStyle(
+                                          color: colors.mutedForeground,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                comment.body,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  height: 1.35,
+                                  fontWeight: FontWeight.w400,
+                                  color: colors.foreground,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (_comments.length > _visible)
+            PetalButton.ghost(
+              onPressed: () => setState(() => _visible += 20),
+              child: const Text('Show more comments'),
+            ),
+        ],
       ],
     );
   }
