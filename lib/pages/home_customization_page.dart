@@ -34,41 +34,68 @@ class _HomeCustomizationPageState extends State<HomeCustomizationPage> {
       headers: widget.popup
           ? const []
           : const [
-              PetalNavigationBar(leading: const BackButton(), title: Text('Customize Home')),
+              PetalNavigationBar(
+                leading: const BackButton(),
+                title: Text('Customize Home'),
+              ),
             ],
       child: ListenableBuilder(
         listenable: layout,
         builder: (context, _) {
           final sections = layout.order
-              .where((id) => id != 'surprise')
+              .where((id) => id != 'surprise' && id != 'deck')
               .toList();
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
               const Text(
-                'Show, hide, and reorder Home sections. Start now is hidden by default because On Deck includes watchlist suggestions.',
+                'Pinned below Featured',
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
-              Row(
-                children: [
-                  const Expanded(child: Text('Surprise me (below Featured)')),
-                  PetalSwitch(
-                    value: !layout.hidden.contains('surprise'),
-                    onChanged: (v) => _save(layout.setVisible('surprise', v)),
+              const SizedBox(height: 8),
+              for (final id in ['surprise', 'deck'])
+                SizedBox(
+                  height: 48,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          id == 'surprise'
+                              ? 'Watchlist shortcut'
+                              : HomeLayout.labels[id]!,
+                        ),
+                      ),
+                      PetalSwitch(
+                        value: !layout.hidden.contains(id),
+                        onChanged: (v) => _save(layout.setVisible(id, v)),
+                      ),
+                    ],
                   ),
-                ],
+                ),
+              const SizedBox(height: 20),
+              const Text(
+                'Reorder sections',
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
+              const SizedBox(height: 8),
               for (final id in sections)
                 Row(
                   children: [
                     Expanded(child: Text(HomeLayout.labels[id]!)),
                     PetalIconButton(
-                      icon: const Icon(LucideIcons.arrowUp),
+                      icon: Icon(
+                        LucideIcons.arrowUp,
+                        semanticLabel: 'Move ${HomeLayout.labels[id]} up',
+                      ),
                       onPressed: sections.first == id
                           ? null
                           : () => _save(layout.move(id, -1)),
                     ),
                     PetalIconButton(
-                      icon: const Icon(LucideIcons.arrowDown),
+                      icon: Icon(
+                        LucideIcons.arrowDown,
+                        semanticLabel: 'Move ${HomeLayout.labels[id]} down',
+                      ),
                       onPressed: sections.last == id
                           ? null
                           : () => _save(layout.move(id, 1)),

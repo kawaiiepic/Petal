@@ -8,6 +8,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   final feeds = CatalogFeed.values.map((feed) => feed.id).toList();
 
+  test('one move skips adjacent pinned sections', () async {
+    SharedPreferences.setMockInitialValues({});
+    final layout = HomeLayout()..order = ['stats', 'deck', 'surprise', 'start'];
+    await layout.move('stats', 1);
+    expect(layout.order.where((id) => ['stats', 'start'].contains(id)), [
+      'start',
+      'stats',
+    ]);
+    await layout.move('stats', -1);
+    expect(layout.order, ['stats', 'deck', 'surprise', 'start']);
+  });
+
   test('default Petal Catalog shelves sit above friends and the calendar', () {
     final layout = HomeLayout();
     final friends = layout.order.indexOf('friends');

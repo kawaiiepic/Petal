@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:petal/api/backend/backend_cache.dart';
+import 'package:petal/api/download_manager.dart';
 import 'package:petal/models/downloads/download_entry.dart';
 import 'package:petal/models/downloads/download_status.dart';
 import 'package:petal/models/media_card_target.dart';
@@ -142,17 +144,108 @@ void main() {
       );
       expect(
         labels,
-        containsAll(['Play download', 'View show', 'Delete download']),
+        containsAll([
+          'Resume playback',
+          'Play from start',
+          'View show',
+          'Delete download',
+        ]),
       );
-      await tester.tap(find.text('Play'));
+      expect(find.textContaining('40% watched'), findsOneWidget);
+      await tester.tap(find.text('Resume'));
       await tester.pumpAndSettle();
       expect(opened!.isLocal, isTrue);
       expect(opened!.download, entry);
       expect(Uri.parse(opened!.url).toFilePath(), entry.path);
       expect(openedUri!.queryParameters['p'], '0.4');
+      router.pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Play from start'));
+      await tester.pumpAndSettle();
+      expect(openedUri!.queryParameters['p'], '0');
+      expect(entry.playbackProgress, 0.4);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       router.dispose();
     },
   );
+
+  testWidgets('deletion confirms the exact episode and can be canceled', (
+    tester,
+  ) async {
+    final entry = DownloadEntry(
+      id: 'show-42-1-2',
+      tmdbId: 42,
+      title: 'Example Show',
+      season: 1,
+      episode: 2,
+      status: DownloadStatus.done,
+      path: '/tmp/example.mp4',
+      playbackProgress: 1,
+    );
+    final previous = DownloadManager.items.value;
+    addTearDown(() => DownloadManager.items.value = previous);
+    DownloadManager.items.value = [entry];
+    await tester.pumpWidget(
+      ShadcnApp(
+        localizationsDelegates: const [
+          ios.DefaultCupertinoLocalizations.delegate,
+        ],
+        home: Scaffold(child: DownloadTile(entry: entry)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Play'), findsOneWidget);
+    expect(find.text('Play from start'), findsNothing);
+    await tester.tap(find.byIcon(LucideIcons.trash));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete download?'), findsOneWidget);
+    expect(find.textContaining(entry.displayName), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete download?'), findsNothing);
+    expect(DownloadManager.items.value, [entry]);
+    expect(find.text('Play'), findsOneWidget);
+  });
+
+  testWidgets('an unknown total never implies a stalled transfer', (
+    tester,
+  ) async {
+    final entry = DownloadEntry(
+      id: 'movie-1',
+      tmdbId: 1,
+      title: 'Example',
+      downloadedBytes: 4096,
+      status: DownloadStatus.running,
+    );
+    await tester.pumpWidget(
+      ShadcnApp(
+        home: Scaffold(child: DownloadTile(entry: entry)),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Downloading…'), findsOneWidget);
+    expect(find.text('Downloading 0%'), findsNothing);
+    expect(find.text('Pause'), findsOneWidget);
+  });
+
+  testWidgets('only queued items behind another item can move earlier', (
+    tester,
+  ) async {
+    final entry = DownloadEntry(id: 'movie-1', tmdbId: 1, title: 'Example');
+    for (final canMove in [false, true]) {
+      await tester.pumpWidget(
+        ShadcnApp(
+          home: Scaffold(
+            child: DownloadTile(entry: entry, canMoveEarlier: canMove),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Move earlier'),
+        canMove ? findsOneWidget : findsNothing,
+      );
+    }
+  });
 }

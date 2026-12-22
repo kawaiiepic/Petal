@@ -42,6 +42,9 @@ void main() {
       ..httpClientAdapter = (RecordingAdapter()
         ..respond = (request) {
           final uri = request.uri.toString();
+          if (request.uri.path.endsWith('/tmdb/proxy')) {
+            return jsonBody({'results': [], 'genres': []});
+          }
           if (request.uri.path == '/addons') {
             return jsonBody({
               'result': [
@@ -136,8 +139,7 @@ void main() {
     await draw();
     await tester.pump(const Duration(milliseconds: 450));
     expect(carousel.controller!.page, closeTo(0, .01));
-    expect(find.text('Chat with AI'), findsOneWidget);
-    expect(find.text('Surprise me'), findsNothing);
+    expect(find.text('Find titles for your watchlist'), findsNothing);
     await tester.drag(hero, const Offset(0, -230));
     await draw();
     expect(find.text('Popular Movies'), findsOneWidget);
@@ -206,13 +208,24 @@ void main() {
     await tester.enterText(find.byType(EditableText), 'Example');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await draw();
-    expect(find.text('No results found.'), findsOneWidget);
+    expect(find.text('No results found'), findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
     expect(selected(), DockDestination.search);
     await tester.tap(tab('Search'));
     await draw();
-    expect(find.text('No results found.'), findsNothing);
+    expect(find.text('No results found'), findsNothing);
+    expect(router.state.uri.toString(), '/search');
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      isEmpty,
+    );
+    expect(find.text('Drama').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Drama'));
+    await draw();
     expect(find.text('All categories').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('All categories'));
+    await draw();
+    expect(find.text('Comedy').hitTestable(), findsOneWidget);
     await tester.tap(tab('Home'));
     await draw();
     expect(hero, findsOneWidget);

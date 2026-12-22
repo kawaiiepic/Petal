@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,6 +41,9 @@ void main() {
     final adapter = RecordingAdapter()
       ..respond = (request) {
         final uri = request.uri.toString();
+        if (request.uri.path.endsWith('/tmdb/proxy')) {
+          return jsonBody({'results': [], 'genres': []});
+        }
         if (request.uri.path == '/addons') {
           return jsonBody({
             'result': [
@@ -128,32 +132,20 @@ void main() {
     final bounds = tester.getRect(shell);
     final hero = tester.getRect(find.byType(DesktopFeaturedHero));
     expect(hero.top, bounds.top);
-    expect(hero.left, bounds.left + tvDesktopSidebarWidth);
+    expect(hero.left, bounds.left);
     expect(hero.right, bounds.right);
     expect(hero.height, closeTo(bounds.height * .55, .1));
-    final surprise = tester.getRect(find.text('Surprise me'));
-    final chat = find.text('Chat with AI');
-    final chatBounds = tester.getRect(chat);
-    expect(surprise.top, greaterThan(hero.bottom));
-    expect(chatBounds.left, greaterThan(surprise.right));
-    expect(chatBounds.center.dy, closeTo(surprise.center.dy, .1));
-    final surpriseButton = tester.getSize(
-      find.widgetWithText(PetalButton, 'Surprise me'),
-    );
-    final chatButton = tester.getSize(
-      find.widgetWithText(PetalButton, 'Chat with AI'),
-    );
-    expect(surpriseButton.width, closeTo(chatButton.width, .1));
-    expect(surpriseButton.height, closeTo(chatButton.height, .1));
-    expect(surpriseButton.height, 48);
     expect(
-      chatBounds.bottom,
-      lessThan(tester.getTopLeft(find.text('Popular Movies')).dy),
+      tester.getCenter(find.byIcon(LucideIcons.bell)).dx,
+      lessThan(tvDesktopSidebarWidth),
     );
-    expect(
-      tester.getTopLeft(find.text('Popular Movies')).dx,
-      greaterThan(tvDesktopSidebarWidth),
+    final discover = find.widgetWithText(
+      PetalButton,
+      'Find titles for your watchlist',
     );
+    expect(tester.getTopLeft(discover).dy, greaterThan(hero.bottom));
+    expect(tester.getTopLeft(discover).dx, greaterThan(tvDesktopSidebarWidth));
+    expect(tester.getSize(discover).height, 48);
     final shellElement = tester.element(shell);
     expect(tester.widget<glass.GlassButton>(button('Home')).isSelected, isTrue);
     FeaturedPagination pager() =>
@@ -166,7 +158,10 @@ void main() {
     final nextBounds = tester.getRect(next.hitTestable());
     expect(previousBounds.center.dy, closeTo(hero.center.dy, .1));
     expect(nextBounds.center.dy, closeTo(hero.center.dy, .1));
-    expect(previousBounds.left, closeTo(hero.left + 8, .1));
+    expect(
+      previousBounds.left,
+      closeTo(hero.left + tvDesktopSidebarWidth + 8, .1),
+    );
     expect(nextBounds.right, closeTo(hero.right - 8, .1));
     await tester.tap(previous.hitTestable());
     await drawFrames();
@@ -174,6 +169,13 @@ void main() {
     await tester.tap(next.hitTestable());
     await drawFrames();
     expect(pager().selectedIndex, 0);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(find.text('Play Now')));
+    await drawFrames();
+    await tester.pump(FeaturedAutoplay.interval);
+    expect(pager().selectedIndex, 0);
+    await mouse.removePointer();
+    await drawFrames();
     await tester.pump(FeaturedAutoplay.interval);
     await drawFrames();
     expect(pager().selectedIndex, 1);
@@ -191,13 +193,9 @@ void main() {
     await drawFrames();
     expect(pager().selectedIndex, 0);
 
-    await tester.tap(chat);
+    await tester.tap(discover);
     await drawFrames();
-    final unavailable = find.text('AI chat isn’t available in Petal yet.');
-    expect(unavailable, findsOneWidget);
-    await tester.tap(find.text('Close'));
-    await drawFrames();
-    expect(unavailable, findsNothing);
+    expect(find.byType(SearchDiscovery), findsOneWidget);
 
     await tester.tap(button('History'));
     await drawFrames();
@@ -235,7 +233,7 @@ void main() {
     await tester.enterText(find.byType(EditableText), 'Example');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await drawFrames();
-    expect(find.text('No results found.'), findsOneWidget);
+    expect(find.text('No results found'), findsOneWidget);
     expect(
       tester.widget<glass.GlassButton>(button('Home')).isSelected,
       isFalse,

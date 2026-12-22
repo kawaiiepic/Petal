@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:flutter/cupertino.dart' as ios;
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -92,7 +93,7 @@ void main() {
       expect(find.text('Drama'), findsOneWidget);
       await tester.tap(find.byIcon(ios.CupertinoIcons.slider_horizontal_3));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.widgetWithText(PetalCard, 'Search filters'), findsOneWidget);
       expect(find.byType(ios.CupertinoActionSheet), findsNothing);
       await tester.tap(find.text('All genres'));
       await tester.pumpAndSettle();

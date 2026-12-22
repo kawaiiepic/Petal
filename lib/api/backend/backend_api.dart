@@ -318,15 +318,6 @@ class BackendApi {
         .map((e) => ContinueWatchingItem.fromJson(e as Map<String, dynamic>))
         .toList();
 
-    for (final item in items) {
-      if (item is ShowItem) {
-        print(
-          'Show ${item.tmdbId}, next up: ${item.nextEpisode?.season}x${item.nextEpisode?.episode}',
-        );
-      } else if (item is MovieItem) {
-        print('Movie ${item.tmdbId}, completion: ${item.completion}');
-      }
-    }
     return items;
   }
 

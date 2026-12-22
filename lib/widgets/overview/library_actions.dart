@@ -33,6 +33,7 @@ class LibraryActions extends StatelessWidget {
           builder: (context, _) {
             final watched = UserLibrary.isWatched(tmdbId, mediaType, totalEpisodes: show?.numberOfEpisodes);
             return LibraryActionButton(
+              label: watched ? 'Mark as unwatched' : 'Mark as watched',
               icon: LucideIcons.check,
               active: watched,
               busy: UserLibrary.isChangingWatched(tmdbId, mediaType),
@@ -46,6 +47,7 @@ class LibraryActions extends StatelessWidget {
           builder: (context, _, __) {
             final saved = UserLibrary.isInWatchlist(tmdbId, mediaType);
             return LibraryActionButton(
+              label: saved ? 'Remove from watchlist' : 'Add to watchlist',
               icon: LucideIcons.bookmark,
               active: saved,
               onTap: () => UserLibrary.toggleWatchlist(tmdbId, mediaType),
@@ -62,6 +64,11 @@ class LibraryActions extends StatelessWidget {
               TitleRating.love => LucideIcons.heart,
             };
             return LibraryActionButton(
+              label: switch (rating) {
+                TitleRating.none => 'Like',
+                TitleRating.like => 'Change like to love',
+                TitleRating.love => 'Clear rating',
+              },
               icon: icon,
               active: rating != TitleRating.none,
               onTap: () => UserLibrary.cycleRating(tmdbId, mediaType),

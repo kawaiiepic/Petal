@@ -182,7 +182,11 @@ class _UserProfileState extends State<UserProfile> {
       profile?.name ?? (widget.horizontal ? 'Account' : ''),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+      style: TextStyle(
+        color: Theme.of(context).colorScheme.foreground,
+        fontSize: widget.horizontal ? 14 : 12,
+        fontWeight: FontWeight.w600,
+      ),
     );
 
     return FutureBuilder<List<Profile>>(
@@ -210,6 +214,12 @@ class _UserProfileState extends State<UserProfile> {
                   children: [
                     avatar,
                     Expanded(child: name),
+                    Icon(
+                      LucideIcons.chevronsUpDown,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.mutedForeground,
+                      semanticLabel: 'Account menu',
+                    ),
                   ],
                 )
               : Column(

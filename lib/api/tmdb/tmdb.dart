@@ -128,7 +128,6 @@ class TMDB {
   // Fetch functions
 
   static Future<TmdbSearchResult> search(String searchedId) async {
-    print("Searching $searchedId");
     final response = await tmdbApi('/find/$searchedId?external_source=imdb_id');
 
     if (response.statusCode != 200) throw Exception('Search failed');

@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart' as ios;
+
 import 'dart:async';
 
 import 'package:dio/dio.dart';
@@ -16,8 +18,7 @@ import 'package:petal/utils/group_watch_history.dart';
 import 'package:petal/utils/watch_progress.dart';
 import 'package:petal/widgets/catalog/hoverable_item.dart';
 import 'package:petal/widgets/collection/collection_card.dart';
-import 'package:petal/widgets/home_section.dart';
-import 'package:petal/widgets/library/history_title_card.dart';
+import 'package:petal/widgets/library/history_play_card.dart';
 import 'package:petal/widgets/library/history_title_dialog.dart';
 import 'package:petal/widgets/media/media_artwork_placeholder.dart';
 import 'package:petal/widgets/media/media_card.dart';
@@ -43,7 +44,10 @@ WatchHistoryItem history(
       {'season': 1, 'episode': i + 1, 'completion': episodes[i]},
   ],
 });
-Widget harness(Widget child) => ShadcnApp(home: Scaffold(child: child));
+Widget harness(Widget child) => ShadcnApp(
+  localizationsDelegates: const [ios.DefaultCupertinoLocalizations.delegate],
+  home: Scaffold(child: child),
+);
 void main() {
   final adapter = RecordingAdapter();
   setUpAll(() {
@@ -203,7 +207,7 @@ void main() {
   });
 
   testWidgets(
-    'history opens one show card with season-grouped episode controls',
+    'a completed play opens history controls for every season of the show',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
@@ -220,11 +224,19 @@ void main() {
       BackendCache.watchHistory.value = splitHistory();
       await tester.pumpAndSettle();
 
-      final showCard = find.byKey(const ValueKey((MediaType.show, 42)));
+      // Only the completed episode belongs on the timeline. The management
+      // dialog must also include partial progress from the other season.
+      final showCard = find.byType(HistoryPlayCard);
       expect(showCard, findsOneWidget);
-      expect(find.byType(HistoryTitleCard), findsNWidgets(2));
+      final play = tester.widget<HistoryPlayCard>(showCard).play;
+      expect(play.item.mediaType, MediaType.show);
+      expect(play.item.tmdbId, 42);
+      expect(play.episode?.season, 2);
+      expect(play.episode?.episode, 2);
       expect(find.text('Reset progress'), findsNothing);
-      await tester.tap(showCard);
+      await tester.longPress(find.byType(HoverableItem));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Manage history'));
       await tester.pumpAndSettle();
       final dialog = find.byType(HistoryTitleDialog);
       expect(dialog, findsOneWidget);
@@ -236,7 +248,7 @@ void main() {
         find.text('Episode 2').hitTestable(),
         120,
         scrollable: find.descendant(
-          of: dialog,
+          of: find.descendant(of: dialog, matching: find.byType(ListView)),
           matching: find.byType(Scrollable),
         ),
       );
@@ -250,29 +262,33 @@ void main() {
     'collection partitions finished shows before layout and keeps missing posters visible',
     (tester) async {
       BackendCache.watchHistory.value = [
-        history(42, episodes: [1, 1]),
-        history(42, type: 'movie', completion: .5),
+        history(142, episodes: [1, 1]),
+        history(142, type: 'movie', completion: .5),
         history(7, episodes: [.5]),
       ];
-      final pending = Completer<ResponseBody>();
-      adapter.respond = (_) => pending.future;
-      await tester.pumpWidget(harness(const CollectionHomePage()));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Watching'), findsOneWidget);
-      pending.complete(
-        jsonBody({
-          'id': 42,
+      // Gate all requests, but give each one its own single-use Dio body.
+      final pending = Completer<void>();
+      adapter.respond = (request) async {
+        await pending.future;
+        final path = Uri.parse(request.queryParameters['url'] as String);
+        return jsonBody({
+          'id': int.tryParse(path.pathSegments.last) ?? 142,
           'name': 'Title',
           'title': 'Title',
           'number_of_episodes': 2,
           'images': {'logos': []},
-        }),
-      );
+        });
+      };
+      await tester.pumpWidget(harness(const CollectionHomePage()));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Watching'), findsOneWidget);
+      pending.complete();
       await tester.pumpAndSettle();
-      final watching = find.ancestor(
-        of: find.text('Watching'),
-        matching: find.byType(HomeSection),
-      );
+      // Let CollectionMetadata flush its debounced preference write.
+      await tester.pump(const Duration(milliseconds: 250));
+      final watching = find
+          .ancestor(of: find.text('Watching'), matching: find.byType(Column))
+          .first;
       final cards = tester
           .widgetList<CollectionCard>(
             find.descendant(
@@ -290,7 +306,7 @@ void main() {
       expect(
         cards.any(
           (card) =>
-              card.item.tmdbId == 42 && card.item.mediaType == MediaType.movie,
+              card.item.tmdbId == 142 && card.item.mediaType == MediaType.movie,
         ),
         isTrue,
       );
@@ -298,7 +314,7 @@ void main() {
       expect(
         cards.any(
           (card) =>
-              card.item.tmdbId == 42 && card.item.mediaType == MediaType.show,
+              card.item.tmdbId == 142 && card.item.mediaType == MediaType.show,
         ),
         isFalse,
       );
@@ -310,18 +326,21 @@ void main() {
         findsNWidgets(2),
       );
       await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('collection-show-42')).hitTestable(),
+        find.byKey(const ValueKey('collection-show-142')).hitTestable(),
         200,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .first,
       );
-      final watched = find.ancestor(
-        of: find.text('Watched'),
-        matching: find.byType(HomeSection),
-      );
+      final watched = find
+          .ancestor(of: find.text('Watched'), matching: find.byType(Column))
+          .first;
       expect(
         find.descendant(
           of: watched,
-          matching: find.byKey(const ValueKey('collection-show-42')),
+          matching: find.byKey(const ValueKey('collection-show-142')),
         ),
         findsOneWidget,
       );

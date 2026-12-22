@@ -131,12 +131,14 @@ class _DownloadsPageState extends State<DownloadsPage> {
         ),
       ),
     );
+    var hasQueued = false;
     for (final entry in entries) {
       yield Padding(
         key: ValueKey(entry.id),
         padding: const EdgeInsets.only(bottom: 8),
-        child: DownloadTile(entry: entry),
+        child: DownloadTile(entry: entry, canMoveEarlier: hasQueued),
       );
+      if (entry.status == DownloadStatus.queued) hasQueued = true;
     }
   }
 }

@@ -9,12 +9,7 @@ class Discord {
       return;
     }
 
-    final discordRPC = _rpc = DiscordRPC();
-
-    // Listen for connection
-    discordRPC.onReady.listen((event) {
-      print('Connected as ${event.user.username}');
-    });
+    _rpc = DiscordRPC();
 
     // Initialize with your Discord Application ID
     await connect();

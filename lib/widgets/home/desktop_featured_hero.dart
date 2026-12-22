@@ -25,11 +25,13 @@ class DesktopFeaturedHero extends StatefulWidget {
 }
 
 class _DesktopFeaturedHeroState extends State<DesktopFeaturedHero> {
+  bool _overActions = false;
   late int _index = FeaturedPosition.restore(widget.items);
 
   @override
   void didUpdateWidget(covariant DesktopFeaturedHero oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.loading || widget.items.isEmpty) _overActions = false;
     if (oldWidget.items != widget.items && widget.items.isNotEmpty) {
       _index = FeaturedPosition.restore(widget.items);
     }
@@ -54,7 +56,7 @@ class _DesktopFeaturedHeroState extends State<DesktopFeaturedHero> {
     }
     if (widget.items.isEmpty) return const SizedBox.shrink();
     return FeaturedAutoplay(
-      enabled: widget.items.length > 1,
+      enabled: widget.items.length > 1 && !_overActions,
       onAdvance: () => _move(1),
       child: _banner(context),
     );
@@ -173,7 +175,11 @@ class _DesktopFeaturedHeroState extends State<DesktopFeaturedHero> {
                       ),
                     ],
                     const SizedBox(height: 14),
-                    FeaturedDetailsButton(item: item),
+                    MouseRegion(
+                      onEnter: (_) => setState(() => _overActions = true),
+                      onExit: (_) => setState(() => _overActions = false),
+                      child: FeaturedDetailsButton(item: item),
+                    ),
                   ],
                 ),
               ),

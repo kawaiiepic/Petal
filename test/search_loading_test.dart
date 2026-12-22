@@ -4,10 +4,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/backend/backend_api.dart';
+import 'package:petal/models/catalog_item.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/pages/dashboard/search_results_page.dart';
+import 'package:petal/widgets/catalog/catalog_item_widget.dart';
 import 'package:petal/widgets/home/featured_title.dart';
+import 'package:petal/widgets/search/search_discovery.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'package:sizer/sizer.dart';
 
@@ -16,6 +19,23 @@ import 'support/recording_adapter.dart';
 void main() {
   final adapter = RecordingAdapter();
   setUpAll(() => BackendApi.dio = Dio()..httpClientAdapter = adapter);
+
+  test('category covers reserve scarce artwork and fall back gracefully', () {
+    CatalogItem item(String poster) =>
+        CatalogItem.fromJson({'id': poster, 'name': poster, 'poster': poster});
+    final covers = categoryPosters({
+      'Movies': [item(''), item('one'), item('two')],
+      'Drama': [item('one')],
+      'Crime': [item('one')],
+      'Fantasy': [item('')],
+    });
+    expect(covers, {
+      'Movies': 'two',
+      'Drama': 'one',
+      'Crime': 'one',
+      'Fantasy': null,
+    });
+  });
 
   testWidgets(
     'Search accepts input while addon and provider requests are pending',
@@ -61,6 +81,81 @@ void main() {
     },
   );
 
+  testWidgets('typing and clearing keep focus across discovery and results', (
+    tester,
+  ) async {
+    adapter.respond = (_) =>
+        jsonBody({'result': [], 'results': [], 'genres': []});
+    final router = GoRouter(
+      initialLocation: '/search',
+      routes: [
+        GoRoute(
+          path: '/search',
+          builder: (_, state) =>
+              SearchResultsPage(query: state.uri.queryParameters['q'] ?? ''),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      Sizer(
+        builder: (_, _, screen) => TvLayout(
+          screenType: screen,
+          child: ShadcnApp.router(routerConfig: router),
+        ),
+      ),
+    );
+    final field = find.byType(EditableText);
+    await tester.enterText(field, 'Arrival');
+    await tester.pump(const Duration(milliseconds: 349));
+    expect(find.byType(SearchDiscovery), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(router.state.uri.queryParameters['q'], 'Arrival');
+    expect(find.byType(SearchDiscovery), findsNothing);
+    expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+
+    await tester.enterText(field, '');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(SearchDiscovery), findsOneWidget);
+    expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 9));
+  });
+
+  testWidgets('top matches appear once and remain available by type', (
+    tester,
+  ) async {
+    adapter.respond = (request) {
+      final path = request.queryParameters['url'] as String? ?? '';
+      final movie = path.startsWith('/search/movie');
+      return jsonBody({
+        'result': [],
+        'results': [
+          if (movie || path.startsWith('/search/tv'))
+            {'id': 21, 'name': movie ? 'Film' : 'Show'},
+        ],
+      });
+    };
+    await tester.pumpWidget(
+      Sizer(
+        builder: (_, _, screen) => TvLayout(
+          screenType: screen,
+          child: const ShadcnApp(home: SearchResultsPage(query: 'Two titles')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final cards = find.byType(CatalogItemWidget);
+    expect(cards, findsNWidgets(2));
+    await tester.tap(find.text('Movies').first);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CatalogItemWidget>(cards).catalogItem?.name, 'Film');
+  });
+
   testWidgets('All results shows retry when profile lookup fails', (
     tester,
   ) async {
@@ -86,7 +181,7 @@ void main() {
     expect(find.text('No results found'), findsOneWidget);
   });
 
-  testWidgets('slow title artwork gets two seconds before falling back', (
+  testWidgets('title stays visible while slow artwork loads and times out', (
     tester,
   ) async {
     final pending = Completer<ResponseBody>();
@@ -105,9 +200,9 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Arrival'), findsNothing);
+    expect(find.text('Arrival'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1999));
-    expect(find.text('Arrival'), findsNothing);
+    expect(find.text('Arrival'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1));
     expect(find.text('Arrival'), findsOneWidget);
     pending.complete(jsonBody({'id': 329865}));

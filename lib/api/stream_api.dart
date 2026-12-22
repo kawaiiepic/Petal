@@ -58,8 +58,6 @@ class StreamApi {
     try {
       final url = '${addon.baseUrl}/stream/$type/$id.json';
 
-      print(url);
-
       final res = await BackendApi.dio.get(QueryProxy.wrap(url));
 
       if (res.statusCode != 200) return [];

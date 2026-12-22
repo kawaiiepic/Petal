@@ -92,7 +92,7 @@ class _FeaturedTitleState extends State<FeaturedTitle> {
           future: _lookup,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done)
-              return const SizedBox.shrink();
+              return fallback;
             final art = snapshot.data;
             if (art == null) return fallback;
             Widget error(
@@ -103,12 +103,14 @@ class _FeaturedTitleState extends State<FeaturedTitle> {
             return art.svg
                 ? SvgPicture.memory(
                     art.bytes,
+                    placeholderBuilder: (_) => fallback,
                     fit: BoxFit.contain,
                     alignment: alignment,
                     errorBuilder: error,
                   )
                 : Image.memory(
                     art.bytes,
+                    frameBuilder: (_, child, frame, _) => frame == null ? fallback : child,
                     fit: BoxFit.contain,
                     alignment: alignment,
                     errorBuilder: error,

@@ -36,11 +36,15 @@ class PosterGridDelegate extends SliverGridDelegate {
   final Size size;
   final double caption;
 
+  static const gap = 12.0;
+
+  int columnsFor(double extent) =>
+      math.max(1, ((extent + gap) / (size.width + gap)).floor());
+
   @override
   SliverGridLayout getLayout(SliverConstraints constraints) {
-    const gap = 12.0;
     final width = math.min(constraints.crossAxisExtent, size.width);
-    final columns = math.max(1, ((constraints.crossAxisExtent + gap) / (width + gap)).floor());
+    final columns = columnsFor(constraints.crossAxisExtent);
     final height = width * 1.5 + caption;
     return SliverGridRegularTileLayout(crossAxisCount: columns, mainAxisStride: height + gap,
       crossAxisStride: width + gap, childMainAxisExtent: height, childCrossAxisExtent: width,

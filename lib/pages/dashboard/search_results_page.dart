@@ -78,6 +78,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
     if (oldWidget.query.trim() != _query ||
         oldWidget.filters != widget.filters) {
       if (_scroll.hasClients) _scroll.jumpTo(0);
+      if (_query.isEmpty || _filtered) _filter = _ResultFilter.all;
       _startSearch();
     }
   }
@@ -330,7 +331,6 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
   @override
   Widget build(BuildContext context) {
     final compact = TvLayout.isCompact(context);
-    if (_query.trim().isEmpty && !_filtered) return SearchDiscovery(onSearch: _changeQuery, filterButton: _filtersButton());
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SafeArea(bottom: false, child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
@@ -338,18 +338,28 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
           Row(children: [
             const Expanded(child: Text('Search',
               style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800))),
+            if (_filtered)
+              PetalButton.ghost(
+                onPressed: () => context.go(_route(_query, noCatalogFilters).toString()),
+                child: const Text('Clear filters'),
+              ),
             _filtersButton(),
           ]),
           SearchField(initialQuery: _query, onQueryChanged: _changeQuery,
-            placeholder: 'Shows, Movies, Actors, and More'),
+            placeholder: _filtered ? 'Movies and TV shows' : 'Movies, shows, actors, profiles'),
         ]),
       )),
       if (_filtered)
         Expanded(child: FilteredCatalogResults(key: ValueKey((_query, widget.filters, _region)),
           query: _query, filters: widget.filters, region: _region))
+      else if (_query.isEmpty)
+        const Expanded(child: SearchDiscovery())
       else ...[
       _filterBar(),
-      Expanded(child: FutureBuilder<List<CatalogItem>>(
+      Expanded(child: LayoutBuilder(builder: (context, bounds) {
+        final columns = PosterGridDelegate(context).columnsFor(bounds.maxWidth - 40);
+        final previewCount = columns < 4 ? columns * 2 : columns;
+        return FutureBuilder<List<CatalogItem>>(
         future: _future,
         builder: (context, mediaSnap) => FutureBuilder<List<SocialProfile>>(
           future: _profiles,
@@ -377,18 +387,22 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                 slivers.add(_message(LucideIcons.search, 'Could not load titles',
                   'Check your connection or search addons.', retry: _reload));
               } else if (all) {
-                // Preserve addon search order in the top results, then allow drilling into each type.
+                // Keep the first matches in addon order, then show fresh titles
+                // in each preview. The category tabs still show every match.
+                final remaining = items.skip(previewCount);
+                final moreMovies = remaining.where((item) => item.type == 'movie');
+                final moreShows = remaining.where((item) => item.type == 'series');
                 if (items.isNotEmpty) slivers.addAll([
-                  _heading('Top results', count: items.length),
-                  _grid(items.take(6).toList()),
+                  _heading('Top results'),
+                  _grid(items.take(previewCount).toList()),
                 ]);
-                if (movies.isNotEmpty) slivers.addAll([
-                  _heading('Movies', count: movies.length, more: _ResultFilter.movies),
-                  _grid(movies.take(6).toList()),
+                if (moreMovies.isNotEmpty) slivers.addAll([
+                  _heading('More movies', more: _ResultFilter.movies),
+                  _grid(moreMovies.take(previewCount).toList()),
                 ]);
-                if (series.isNotEmpty) slivers.addAll([
-                  _heading('TV Shows', count: series.length, more: _ResultFilter.series),
-                  _grid(series.take(6).toList()),
+                if (moreShows.isNotEmpty) slivers.addAll([
+                  _heading('More TV shows', more: _ResultFilter.series),
+                  _grid(moreShows.take(previewCount).toList()),
                 ]);
               } else if (filtered.isNotEmpty) {
                 slivers.addAll([
@@ -456,7 +470,8 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
             },
           ),
         ),
-      )),
+      );
+      })),
       ],
     ]);
   }

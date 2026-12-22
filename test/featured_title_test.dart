@@ -36,6 +36,7 @@ void main() {
             ),
           ),
         );
+        expect(find.text(title), findsOneWidget);
         await tester.pumpAndSettle();
 
         final paragraph = tester.renderObject<RenderParagraph>(

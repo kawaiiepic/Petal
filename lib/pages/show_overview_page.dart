@@ -1,3 +1,4 @@
+import 'package:petal/widgets/overview/overview_hero_shade.dart';
 import 'package:petal/widgets/home/featured_title.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
@@ -280,6 +281,7 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                         imageUrl: show?.backdropUrl,
                         isLoading: loading,
                       ),
+                      const OverviewHeroShade(),
                       if (show != null)
                         OverviewPlatformBadge(tmdbId: show.id, type: MediaType.show),
                       Positioned(
@@ -292,7 +294,8 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                           ),
                           child: show == null ? const SizedBox.shrink() : FeaturedTitle(
                             title: show.name, logo: show.images?.preferredLogo?.url ?? '',
-                            style: DefaultTextStyle.of(context).style,
+                            style: const TextStyle(color: Colors.white,
+                              fontSize: 30, height: 1.06, fontWeight: FontWeight.w800),
                           ),
 
                         ),

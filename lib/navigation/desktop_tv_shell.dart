@@ -55,31 +55,36 @@ class DesktopTvShell extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8, bottom: 8),
+                        child: Row(
+                          spacing: 8,
+                          children: [
+                            SvgPicture.asset(
+                              'assets/images/logo-clean.svg',
+                              width: 24,
+                              height: 24,
+                            ),
+                            const Expanded(
+                              child: Text(
+                                'Petal',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const DesktopNotifications(),
+                          ],
+                        ),
+                      ),
                       Expanded(
                         child: ListView(
                           primary: false,
                           padding: EdgeInsets.zero,
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
-                              child: Row(
-                                spacing: 8,
-                                children: [
-                                  SvgPicture.asset(
-                                    'assets/images/logo-clean.svg',
-                                    width: 24,
-                                    height: 24,
-                                  ),
-                                  const Text(
-                                    'Petal',
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
                             _destination(
                               context,
                               '/search',
@@ -148,7 +153,6 @@ class DesktopTvShell extends StatelessWidget {
             ),
           ),
         ),
-        const Positioned(top: 18, right: 24, child: DesktopNotifications()),
       ],
     );
   }

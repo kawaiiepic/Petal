@@ -1,3 +1,4 @@
+import 'package:petal/widgets/overview/overview_hero_shade.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/home/featured_title.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
@@ -136,6 +137,7 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                             : 'https://image.tmdb.org/t/p/original${movie!.backdropPath}',
                         isLoading: loading,
                       ),
+                      const OverviewHeroShade(),
                       if (movie != null)
                         OverviewPlatformBadge(tmdbId: movie.id, type: MediaType.movie),
                       Positioned(
@@ -148,7 +150,8 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                           ),
                           child: movie == null ? const SizedBox.shrink() : FeaturedTitle(
                             title: movie.title, logo: movie.images?.preferredLogo?.url ?? '',
-                            style: DefaultTextStyle.of(context).style,
+                            style: const TextStyle(color: Colors.white,
+                              fontSize: 30, height: 1.06, fontWeight: FontWeight.w800),
                           ),
 
                         ),

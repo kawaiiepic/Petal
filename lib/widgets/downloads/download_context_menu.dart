@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/download_manager.dart';
 import 'package:petal/models/downloads/download_entry.dart';
@@ -16,9 +17,54 @@ class DownloadContextMenu extends StatelessWidget {
     required this.child,
   });
 
-  static void play(BuildContext context, DownloadEntry entry) {
+  static Future<void> confirmRemoval(
+    BuildContext context,
+    DownloadEntry entry,
+  ) async {
+    final saved = entry.status == DownloadStatus.done;
+    final confirmed = await ios.showCupertinoDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialog) => ios.CupertinoAlertDialog(
+        title: Text(saved ? 'Delete download?' : 'Remove download?'),
+        content: Text(
+          saved
+              ? '“${entry.displayName}” will no longer be available offline on this device.'
+              : 'This removes “${entry.displayName}” from the queue and deletes any partial file.',
+        ),
+        actions: [
+          ios.CupertinoDialogAction(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ios.CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: Text(saved ? 'Delete' : 'Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await DownloadManager.remove(entry.id);
+    } catch (_) {
+      if (context.mounted) {
+        showToast(
+          context: context,
+          builder: (_, _) => const Text('Could not remove the download.'),
+        );
+      }
+    }
+  }
+
+  static void play(
+    BuildContext context,
+    DownloadEntry entry, {
+    bool restart = false,
+  }) {
     if (entry.path == null || entry.status != DownloadStatus.done) return;
-    final progress = WatchProgress.isWatched(entry.playbackProgress)
+    final progress = restart || !WatchProgress.isPartial(entry.playbackProgress)
         ? 0
         : entry.playbackProgress;
     final route =
@@ -39,8 +85,20 @@ class DownloadContextMenu extends StatelessWidget {
       if (entry.status == DownloadStatus.done && entry.path != null)
         MenuButton(
           leading: const Icon(LucideIcons.play),
-          child: const Text('Play download'),
+          child: Text(
+            WatchProgress.isPartial(entry.playbackProgress)
+                ? 'Resume playback'
+                : 'Play download',
+          ),
           onPressed: (_) => play(context, entry),
+        ),
+      if (entry.status == DownloadStatus.done &&
+          entry.path != null &&
+          WatchProgress.isPartial(entry.playbackProgress))
+        MenuButton(
+          leading: const Icon(LucideIcons.rotateCcw),
+          child: const Text('Play from start'),
+          onPressed: (_) => play(context, entry, restart: true),
         ),
       MenuButton(
         leading: const Icon(LucideIcons.info),
@@ -53,18 +111,7 @@ class DownloadContextMenu extends StatelessWidget {
       MenuButton(
         leading: const Icon(LucideIcons.trash),
         child: const Text('Delete download'),
-        onPressed: (_) async {
-          try {
-            await DownloadManager.remove(entry.id);
-          } catch (_) {
-            if (context.mounted)
-              showToast(
-                context: context,
-                builder: (_, _) =>
-                    const Text('Could not delete the downloaded file.'),
-              );
-          }
-        },
+        onPressed: (_) => confirmRemoval(context, entry),
       ),
     ],
     child: child,

@@ -106,7 +106,7 @@ class _DownloadsShelfState extends State<DownloadsShelf> {
                           Text(
                             _label(entry),
                             style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.6),
+                              color: Theme.of(context).colorScheme.mutedForeground,
                             ),
                           ),
                         ],
@@ -124,6 +124,7 @@ class _DownloadsShelfState extends State<DownloadsShelf> {
   String _label(DownloadEntry entry) {
     switch (entry.status) {
       case DownloadStatus.running:
+        if (entry.totalBytes <= 0) return 'Downloading…';
         return '${(entry.progress * 100).clamp(0, 100).round()}%';
       case DownloadStatus.done:
         return 'Ready';

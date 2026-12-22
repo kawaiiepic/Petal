@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/petal_catalog.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:petal/widgets/ios/petal_action_menu.dart';
@@ -93,14 +94,38 @@ class _FilterDialogState extends State<_FilterDialog> {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CupertinoButton(
-              onPressed: () => _edit(true),
-              child: Text(genres[_genre] ?? 'All genres'),
-            ),
-            CupertinoButton(
-              onPressed: () => _edit(false),
-              child: Text(providers[_provider] ?? 'All providers'),
-            ),
+            for (final genre in [true, false])
+              if (widget.desktop)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: PetalButton.card(
+                    leading: Icon(
+                      genre ? sh.LucideIcons.tags : sh.LucideIcons.tv,
+                      size: 18,
+                    ),
+                    trailing: Icon(
+                      editing == genre
+                          ? sh.LucideIcons.chevronUp
+                          : sh.LucideIcons.chevronDown,
+                      size: 16,
+                    ),
+                    onPressed: () => _edit(genre),
+                    child: Text(
+                      genre
+                          ? genres[_genre] ?? 'All genres'
+                          : providers[_provider] ?? 'All providers',
+                    ),
+                  ),
+                )
+              else
+                CupertinoButton(
+                  onPressed: () => _edit(genre),
+                  child: Text(
+                    genre
+                        ? genres[_genre] ?? 'All genres'
+                        : providers[_provider] ?? 'All providers',
+                  ),
+                ),
             if (editing != null) ...[
               CupertinoSearchTextField(
                 key: ValueKey(editing),
@@ -135,14 +160,48 @@ class _FilterDialogState extends State<_FilterDialog> {
     void clear() => Navigator.pop(context, noCatalogFilters);
     void cancel() => Navigator.pop(context);
     if (widget.desktop) {
-      return sh.AlertDialog(
-        title: const Text('Search filters'),
-        content: SizedBox(width: 320, child: content),
-        actions: [
-          sh.OutlineButton(onPressed: cancel, child: const Text('Cancel')),
-          sh.OutlineButton(onPressed: clear, child: const Text('Clear')),
-          sh.PrimaryButton(onPressed: apply, child: const Text('Apply')),
-        ],
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: SizedBox(
+            width: 380,
+            child: PetalCard(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Search filters',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 16),
+                  content,
+                  const SizedBox(height: 12),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      PetalButton.text(
+                        onPressed: cancel,
+                        child: const Text('Cancel'),
+                      ),
+                      PetalButton.outline(
+                        onPressed: clear,
+                        child: const Text('Clear'),
+                      ),
+                      PetalButton.primary(
+                        onPressed: apply,
+                        child: const Text('Apply'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       );
     }
     return Padding(

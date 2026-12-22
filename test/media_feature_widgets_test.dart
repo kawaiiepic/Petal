@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:petal/pages/player/overlay/playback_recovery_overlay.dart';
 import 'package:petal/pages/home_customization_page.dart';
@@ -64,7 +65,7 @@ void main() {
       app(const SingleChildScrollView(child: PlaybackPreferencesCard())),
     );
     await tester.pumpAndSettle();
-    final fields = find.byType(TextField);
+    final fields = find.byType(PetalTextField);
     await tester.enterText(fields.at(0), 'ja');
     await tester.enterText(fields.at(1), 'de');
     await tester.enterText(fields.at(2), '1.5');
@@ -92,16 +93,22 @@ void main() {
       final row = find
           .ancestor(of: find.text('On Deck'), matching: find.byType(Row))
           .first;
-      final toggle = find.descendant(of: row, matching: find.byType(Switch));
+      expect(find.descendant(of: row, matching: find.byType(PetalIconButton)), findsNothing);
+      final toggle = find.descendant(of: row, matching: find.byType(PetalSwitch));
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(HomeLayout.instance.hidden, contains('deck'));
-      final before = HomeLayout.instance.order.indexOf('deck');
+      // On Deck is pinned, so exercise reordering with a movable section.
+      final upcoming = find
+          .ancestor(of: find.text('Upcoming'), matching: find.byType(Row))
+          .first;
+      final before = HomeLayout.instance.order.indexOf('upcoming');
       await tester.tap(
-        find.descendant(of: row, matching: find.byIcon(LucideIcons.arrowUp)),
+        find.descendant(of: upcoming, matching: find.byIcon(LucideIcons.arrowUp)),
       );
       await tester.pumpAndSettle();
-      expect(HomeLayout.instance.order.indexOf('deck'), before - 1);
+      expect(HomeLayout.instance.order.indexOf('upcoming'), before - 1);
+      expect(find.text('On Deck'), findsOneWidget);
     },
   );
 }

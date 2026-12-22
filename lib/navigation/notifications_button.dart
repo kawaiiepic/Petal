@@ -156,7 +156,7 @@ class _BellState extends State<_Bell> {
         pageBuilder: (overlay, _, _) => SafeArea(
           minimum: const EdgeInsets.fromLTRB(16, 74, 24, 16),
           child: Align(
-            alignment: Alignment.topRight,
+            alignment: Alignment.topLeft,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 382, maxHeight: 454),
               child: panel(overlay),

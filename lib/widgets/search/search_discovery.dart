@@ -9,16 +9,28 @@ import 'package:petal/widgets/catalog/catalog_item_widget.dart';
 import 'package:petal/widgets/catalog/hoverable_item.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/media/media_artwork.dart';
-import 'package:petal/widgets/search/search_field.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'package:sizer/sizer.dart';
 
+/// Give narrower categories first choice so broad ones can use other artwork.
+Map<String, String?> categoryPosters(Map<String, List<CatalogItem>> groups) {
+  final categories = groups.entries.toList()
+    ..sort((a, b) {
+      final bySize = a.value.length.compareTo(b.value.length);
+      return bySize != 0 ? bySize : a.key.compareTo(b.key);
+    });
+  final used = <String>{};
+  final covers = <String, String?>{};
+  for (final category in categories) {
+    final posters = category.value.map((item) => item.poster).where((p) => p.isNotEmpty);
+    covers[category.key] = posters.where(used.add).firstOrNull ?? posters.firstOrNull;
+  }
+  return covers;
+}
+
 /// Browse the titles available from the user's addons before entering a query.
 class SearchDiscovery extends StatefulWidget {
-  const SearchDiscovery({super.key, this.onSearch, required this.filterButton});
-  final Widget filterButton;
-
-  final ValueChanged<String>? onSearch;
+  const SearchDiscovery({super.key});
 
   @override
   State<SearchDiscovery> createState() => _SearchDiscoveryState();
@@ -112,30 +124,11 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
         final groups = snapshot.data ?? const {};
         final names = groups.keys.toList();
         final selected = groups[_selected];
+        final posters = categoryPosters(groups);
         return CustomScrollView(
           primary: false,
           controller: _scroll,
           slivers: [
-            SliverToBoxAdapter(
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 14,
-                    children: [
-                      Row(children: [
-                        const Expanded(child: Text('Search', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800))),
-                        widget.filterButton,
-                      ]),
-                      SearchField(placeholder: 'Shows, Movies, Actors, and More',
-                        onSubmitted: widget.onSearch),
-                    ],
-                  ),
-                ),
-              ),
-            ),
             if (selected != null)
               SliverToBoxAdapter(
                 child: Padding(
@@ -164,11 +157,21 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
                 child: Center(child: PetalActivityIndicator()),
               )
             else if (names.isEmpty)
-              const SliverToBoxAdapter(
+              SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: Text(
-                    'No categories available right now.',
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    spacing: 12,
+                    children: [
+                      const Text(
+                        'Categories are unavailable. You can still search above.',
+                        textAlign: TextAlign.center,
+                      ),
+                      PetalButton.secondary(
+                        onPressed: () => setState(() => _groups = null),
+                        child: const Text('Try again'),
+                      ),
+                    ],
                   ),
                 ),
               )
@@ -194,7 +197,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
                     if (selected != null)
                       return CatalogItemWidget(catalogItem: selected[index]);
                     final name = names[index];
-                    return _tile(name, groups[name]!, index);
+                    return _tile(name, posters[name], index);
                   },
                 ),
               ),
@@ -205,7 +208,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
     );
   }
 
-  Widget _tile(String name, List<CatalogItem> items, int index) {
+  Widget _tile(String name, String? poster, int index) {
     const colors = [
       Color(0xFF1E536B),
       Color(0xFF73402D),
@@ -215,10 +218,6 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
       Color(0xFF254677),
     ];
     final tint = colors[index % colors.length];
-    final poster = items
-        .where((item) => item.poster.isNotEmpty)
-        .firstOrNull
-        ?.poster;
     return Semantics(
       button: true,
       child: HoverableItem(

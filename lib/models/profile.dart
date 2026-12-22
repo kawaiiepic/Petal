@@ -14,7 +14,6 @@ class Profile {
   });
 
   factory Profile.fromJson(Map<String, dynamic> json) {
-    print(json);
     return Profile(
       id: json['id'],
       userId: json['user_id'],

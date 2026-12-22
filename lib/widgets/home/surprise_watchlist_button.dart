@@ -16,8 +16,12 @@ class SurpriseWatchlistButton extends StatelessWidget {
       builder: (context, _, __) {
         final titles = UserLibrary.watchlistTitles();
         return PetalButton.secondary(
+          leading: Icon(
+            titles.isEmpty ? LucideIcons.search : LucideIcons.shuffle,
+            size: 17,
+          ),
           onPressed: titles.isEmpty
-              ? null
+              ? () => context.go('/search')
               : () {
                   final pick = titles[Random().nextInt(titles.length)];
                   context.push(
@@ -26,8 +30,10 @@ class SurpriseWatchlistButton extends StatelessWidget {
                         : '/movie?tmdb=${pick.tmdbId}',
                   );
                 },
-          child: const Text(
-            'Surprise me',
+          child: Text(
+            titles.isEmpty
+                ? 'Find titles for your watchlist'
+                : 'Pick from my watchlist',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,

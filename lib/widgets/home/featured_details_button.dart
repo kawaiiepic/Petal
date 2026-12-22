@@ -110,8 +110,8 @@ class _FeaturedDetailsButtonState extends State<FeaturedDetailsButton> {
       enabled: onTap != null, onTap: onTap ?? () {},
       useOwnLayer: true,
       shape: const glass.LiquidRoundedSuperellipse(borderRadius: 22),
-      surfaceStyle: glass.GlassSurfaceStyle.solid,
-      color: primary ? const Color(0xFFF7F7F8) : const Color(0x66333333),
+      surfaceStyle: primary ? glass.GlassSurfaceStyle.solid : glass.GlassSurfaceStyle.glass,
+      color: primary ? const Color(0xFFF7F7F8) : null,
       style: glass.GlassButtonStyle.filled,
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: iconOnly ? 0 : 12),
@@ -133,7 +133,10 @@ class _FeaturedDetailsButtonState extends State<FeaturedDetailsButton> {
         _button(label: 'Play Now', icon: LucideIcons.play, primary: true,
           loading: _busy, onTap: _busy ? null : _play),
         FutureBuilder(future: _identity, builder: (context, snapshot) {
-          final id = snapshot.data;
+          // A changed future retains the previous title's ID while waiting.
+          final id = snapshot.connectionState == ConnectionState.done
+              ? snapshot.data
+              : null;
           return ValueListenableBuilder(valueListenable: UserLibrary.watchlist,
             builder: (context, _, _) {
               final saved = id != null && UserLibrary.isInWatchlist(id, _type);

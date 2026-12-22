@@ -158,6 +158,8 @@ class UserLibrary {
     MediaType type, {
     String? name,
   }) async {
+    final profile = BackendApi.profileCacheKey;
+    if (profile == null) return;
     _revision++;
     final key = _id(tmdbId, type);
     final next = {...watchlist.value};
@@ -175,8 +177,23 @@ class UserLibrary {
         watchlisted: adding,
       );
     } catch (_) {
-      await load(force: true);
+      if (profile != BackendApi.profileCacheKey) return;
+      if (watchlist.value.contains(key) == adding) {
+        final restored = {...watchlist.value};
+        if (adding) {
+          restored.remove(key);
+        } else {
+          restored.add(key);
+        }
+        watchlist.value = restored;
+      }
+      AppNotifications.sendNotification(
+        const Text('Watchlist change couldn’t be saved'),
+        const Text('Check your connection and try again.'),
+      );
+      return;
     }
+    if (profile != BackendApi.profileCacheKey) return;
     AppNotifications.sendNotification(
       Text(adding ? 'Watchlist' : 'Removed'),
       Text(
@@ -188,6 +205,8 @@ class UserLibrary {
   }
 
   static Future<void> cycleRating(int tmdbId, MediaType type) async {
+    final profile = BackendApi.profileCacheKey;
+    if (profile == null) return;
     _revision++;
     final key = _id(tmdbId, type);
     final current = ratings.value[key] ?? TitleRating.none;
@@ -204,8 +223,23 @@ class UserLibrary {
         rating: nextRating.name,
       );
     } catch (_) {
-      await load(force: true);
+      if (profile != BackendApi.profileCacheKey) return;
+      if (ratings.value[key] == nextRating) {
+        final restored = {...ratings.value};
+        if (current == TitleRating.none) {
+          restored.remove(key);
+        } else {
+          restored[key] = current;
+        }
+        ratings.value = restored;
+      }
+      AppNotifications.sendNotification(
+        const Text('Rating couldn’t be saved'),
+        const Text('Check your connection and try again.'),
+      );
+      return;
     }
+    if (profile != BackendApi.profileCacheKey) return;
     final label = switch (nextRating) {
       TitleRating.like => 'Liked',
       TitleRating.love => 'Loved',
@@ -223,7 +257,9 @@ class UserLibrary {
     final key = _watchKey(tmdbId, type);
     return _watchWrites.putIfAbsent(key, () =>
       _changeWatched(tmdbId, type, profile, profileId, key, show, watched)
-        .whenComplete(() => _watchWrites.remove(key)));
+        .whenComplete(() {
+          _watchWrites.remove(key);
+        }));
   }
 
   static Future<void> _changeWatched(int id, MediaType type, String profile,

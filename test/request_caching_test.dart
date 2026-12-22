@@ -4,11 +4,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/backend/backend_cache.dart';
+import 'package:petal/api/backend/cache_versions.dart';
 import 'package:petal/api/backend/library_api.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/api/user_library.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/profile.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/recording_adapter.dart';
 
@@ -16,7 +18,11 @@ Profile profile(String id) =>
     Profile(id: id, userId: 'user', name: id, createdAt: '');
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final adapter = RecordingAdapter();
+  var account = 0;
+  var version = 1;
+  late FutureOr<ResponseBody> Function(RequestOptions) respond;
   setUpAll(() {
     BackendApi.dio = Dio()..httpClientAdapter = adapter;
   });
@@ -26,15 +32,30 @@ void main() {
     await LibraryApi.fetch();
     TMDB.clearCache();
     adapter.requests.clear();
-    adapter.respond = null;
-    BackendApi.authState.setLoggedIn({'id': 'user'});
+    SharedPreferences.setMockInitialValues({});
+    version = 1;
+    respond = (_) => jsonBody({'result': []});
+    adapter.respond = (request) {
+      if (request.path.endsWith('/versions')) {
+        return jsonBody({
+          'result': {
+            'generation': 'test',
+            'progress_version': version,
+            'library_version': version,
+          },
+        });
+      }
+      return respond(request);
+    };
+    // Cached datasets survive logout, so isolate test accounts.
+    BackendApi.authState.setLoggedIn({'id': 'user-${++account}'});
     BackendApi.authState.setProfile(profile('a'));
   });
 
   test(
     'repeated title/logo lookups share one encoded metadata request',
     () async {
-      adapter.respond = (_) => jsonBody({
+      respond = (_) => jsonBody({
         'id': 42,
         'images': {
           'logos': [
@@ -63,28 +84,35 @@ void main() {
   test(
     'failed metadata lookup is retried instead of cached permanently',
     () async {
-      adapter.respond = (_) => jsonBody({}, status: 503);
+      respond = (_) => jsonBody({}, status: 503);
       await expectLater(TMDB.tvShow(43), throwsA(isA<DioException>()));
-      adapter.respond = (_) => jsonBody({'id': 43});
+      respond = (_) => jsonBody({'id': 43});
       expect((await TMDB.tvShow(43)).id, 43);
       expect(adapter.requests.length, 2);
     },
   );
 
-  test('history and next-up share reads until explicitly refreshed', () async {
-    await Future.wait([
-      BackendCache.fetchWatchHistory(),
-      BackendCache.fetchWatchHistory(),
-      BackendCache.fetchContinueWatching(),
-      BackendCache.fetchContinueWatching(),
-    ]);
-    await BackendCache.fetchWatchHistory();
-    await BackendCache.fetchContinueWatching();
-    expect(adapter.count('/track/states/'), 1);
-    expect(adapter.count('/track/continue/'), 1);
-    await BackendCache.fetchWatchHistory(force: true);
-    expect(adapter.count('/track/states/'), 2);
-  });
+  test(
+    'history and next-up reuse reads until the progress version changes',
+    () async {
+      await Future.wait([
+        BackendCache.fetchWatchHistory(),
+        BackendCache.fetchWatchHistory(),
+        BackendCache.fetchContinueWatching(),
+        BackendCache.fetchContinueWatching(),
+      ]);
+      await BackendCache.fetchWatchHistory();
+      await BackendCache.fetchContinueWatching();
+      expect(adapter.count('/track/states/'), 1);
+      expect(adapter.count('/track/continue/'), 1);
+      await BackendCache.fetchWatchHistory(force: true);
+      expect(adapter.count('/track/states/'), 1);
+      version++;
+      CacheVersions.invalidate(BackendApi.profileCacheKey!);
+      await BackendCache.fetchWatchHistory(force: true);
+      expect(adapter.count('/track/states/'), 2);
+    },
+  );
 
   test('progress writes invalidate history without refreshing every imported episode', () async {
     await BackendCache.fetchWatchHistory();
@@ -115,14 +143,23 @@ void main() {
     'late profile response cannot overwrite the newly selected profile',
     () async {
       final old = Completer<ResponseBody>();
-      adapter.respond = (request) => request.path.endsWith('/a')
-          ? old.future
-          : jsonBody({
-              'result': [
-                {'tmdb_id': 20, 'media_type': 'movie', 'completion': 0.5},
-              ],
-            });
-      final first = BackendCache.fetchWatchHistory();
+      final started = Completer<void>();
+      respond = (request) {
+        if (request.path.endsWith('/a')) {
+          started.complete();
+          return old.future;
+        }
+        return jsonBody({
+          'result': [
+            {'tmdb_id': 20, 'media_type': 'movie', 'completion': 0.5},
+          ],
+        });
+      };
+      final first = expectLater(
+        BackendCache.fetchWatchHistory(),
+        throwsStateError,
+      );
+      await started.future;
       BackendApi.authState.setProfile(profile('b'));
       await BackendCache.fetchWatchHistory();
       old.complete(
@@ -143,10 +180,15 @@ void main() {
 
   test('a profile switch during metadata lookup cannot write progress into the new profile', () async {
     final pending = Completer<ResponseBody>();
-    adapter.respond = (request) => request.path.contains('/tmdb/proxy')
-        ? pending.future
-        : jsonBody({'result': []});
+    final started = Completer<void>();
+    respond = (request) {
+      if (!request.path.contains('/tmdb/proxy'))
+        return jsonBody({'result': []});
+      started.complete();
+      return pending.future;
+    };
     final update = UserLibrary.toggleWatched(99, MediaType.show);
+    await started.future;
     BackendApi.authState.setProfile(profile('b'));
     pending.complete(
       jsonBody({
@@ -158,7 +200,9 @@ void main() {
     );
     await update;
     expect(
-      adapter.requests.where((request) => request.method == 'PUT'),
+      adapter.requests.where(
+        (request) => request.method == 'PUT' || request.method == 'POST',
+      ),
       isEmpty,
     );
   });
@@ -166,7 +210,7 @@ void main() {
   test(
     'library reads are cached, invalidated by writes, and cleared on logout',
     () async {
-      adapter.respond = (_) => jsonBody({
+      respond = (_) => jsonBody({
         'result': [
           {'tmdb_id': 42, 'media_type': 'movie', 'watchlisted': true},
         ],
@@ -180,7 +224,7 @@ void main() {
         mediaType: MediaType.movie,
         watchlisted: false,
       );
-      adapter.respond = (_) => jsonBody({'result': []});
+      respond = (_) => jsonBody({'result': []});
       await UserLibrary.load();
       expect(
         adapter.requests
@@ -193,14 +237,22 @@ void main() {
       expect(UserLibrary.watchlist.value, isEmpty);
 
       final old = Completer<ResponseBody>();
-      adapter.respond = (request) => request.path.endsWith('/a')
-          ? old.future
-          : jsonBody({
-              'result': [
-                {'tmdb_id': 20, 'media_type': 'movie', 'watchlisted': true},
-              ],
-            });
+      final started = Completer<void>();
+      respond = (request) {
+        if (request.path.endsWith('/a')) {
+          started.complete();
+          return old.future;
+        }
+        return jsonBody({
+          'result': [
+            {'tmdb_id': 20, 'media_type': 'movie', 'watchlisted': true},
+          ],
+        });
+      };
+      version++;
+      CacheVersions.invalidate(BackendApi.profileCacheKey!);
       final stale = UserLibrary.load(force: true);
+      await started.future;
       BackendApi.authState.setProfile(profile('b'));
       await UserLibrary.load();
       old.complete(

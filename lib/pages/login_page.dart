@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart' show TextInputAction;
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:petal/router/petal_links.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:dio/dio.dart';
@@ -22,23 +24,47 @@ class _LoginPageState extends State<LoginPage> {
   bool register = false;
   String? error;
 
-  Future<void> handleLogin() async {
+  final _emailFocus = FocusNode();
+  final _passwordFocus = FocusNode();
+
+  Future<void> _submit() async {
+    if (loading) return;
+    final username = usernameController.text.trim();
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+    if (register && username.isEmpty) {
+      setState(() => error = 'Enter a username.');
+      return;
+    }
+    if (!RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(email)) {
+      setState(() => error = 'Enter a valid email address.');
+      _emailFocus.requestFocus();
+      return;
+    }
+    if (password.isEmpty) {
+      setState(() => error = 'Enter your password.');
+      _passwordFocus.requestFocus();
+      return;
+    }
     setState(() {
       loading = true;
       error = null;
     });
+    final action = register ? 'register' : 'login';
     try {
-      final email = emailController.text;
-      final password = passwordController.text;
-      BackendApi.authDebug('Starting login');
       final response = await BackendApi.dio.post(
-        "${Api.ServerUrl}/users/login",
-        data: {"email": email, "password": password},
+        '${Api.ServerUrl}/users/$action',
+        data: {
+          if (register) ...{'username': username, 'full_name': username},
+          'email': email,
+          'password': password,
+        },
       );
-
-      await BackendApi.debugAuthCookies('after login');
-      if (response.data["success"] != true) {
-        if (mounted) setState(() => error = 'Invalid email or password.');
+      await BackendApi.debugAuthCookies('after $action');
+      if (!mounted) return;
+      final data = response.data;
+      if (data is! Map || data['success'] != true) {
+        setState(() => error = _failure(data, response.statusCode));
         return;
       }
       final verified = await BackendApi.verifySession();
@@ -46,72 +72,51 @@ class _LoginPageState extends State<LoginPage> {
       if (verified) {
         context.go(PetalLinks.takePending() ?? '/');
       } else {
-        setState(() => error =
-            'Session verification failed. See [Petal auth] debug messages.');
+        setState(
+          () => error = 'Couldn’t verify your session. Please sign in again.',
+        );
       }
     } on DioException catch (e) {
       if (!mounted) return;
-      setState(() {
-        final d = e.response?.data;
-        error = d is Map
-            ? (d['errors']?[0]?['message'] ?? d['error'] ?? d['message'])
-                  ?.toString()
-            : e.message;
-      });
+      setState(
+        () => error = _failure(e.response?.data, e.response?.statusCode),
+      );
+    } catch (_) {
+      if (mounted)
+        setState(
+          () => error = 'Couldn’t complete your request. Please try again.',
+        );
     } finally {
       if (mounted) setState(() => loading = false);
     }
   }
 
-  Future<void> handleRegister() async {
-    setState(() {
-      loading = true;
-      error = null;
-    });
-    try {
-      final username = usernameController.text;
-      final email = emailController.text;
-      final password = passwordController.text;
-      final response = await BackendApi.dio.post(
-        "${Api.ServerUrl}/users/register",
-        data: {
-          "username": username,
-          "email": email,
-          "full_name": username,
-          "password": password,
-        },
-      );
-
-      await BackendApi.debugAuthCookies('after registration');
-
-      if (response.data["status"] == "already-exist")
-        throw Exception("Account already exist");
-      if (response.data["success"] != true) {
-        throw Exception(response.data["error"] ?? "Registration failed");
-      }
-      final verified = await BackendApi.verifySession();
-      if (!mounted) return;
-      if (verified) {
-        context.go(PetalLinks.takePending() ?? '/');
-      } else {
-        setState(() => error =
-            'Session verification failed. See [Petal auth] debug messages.');
-      }
-    } on DioException catch (e) {
-      if (!mounted) return;
-      final data = e.response?.data;
-      setState(() => error = data is Map && data['error'] is String
-          ? data['error'] as String : 'Registration failed. Check your details.');
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => error = 'Registration failed. Check your details.');
-    } finally {
-      if (mounted) setState(() => loading = false);
+  String _failure(dynamic data, int? status) {
+    if (status == null)
+      return 'Can’t reach Petal. Check your connection and try again.';
+    if (status == 429) return 'Too many attempts. Wait a moment and try again.';
+    if (status >= 500)
+      return 'Petal is temporarily unavailable. Please try again later.';
+    if (!register) return 'Check your email and password and try again.';
+    if (status == 409 || (data is Map && data['status'] == 'already-exist')) {
+      return 'This account already exists. Try signing in.';
     }
+    if (data is Map) {
+      final errors = data['errors'];
+      final first = errors is List && errors.isNotEmpty ? errors.first : null;
+      final message = first is Map ? first['message'] : data['error'];
+      if (message is String &&
+          message.trim().isNotEmpty &&
+          message.length <= 180)
+        return message;
+    }
+    return 'Couldn’t create your account. Check your details and try again.';
   }
 
   @override
   void dispose() {
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
     usernameController.dispose();
     emailController.dispose();
     passwordController.dispose();
@@ -120,93 +125,133 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  register ? "Register" : "Login",
-                  style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(-.35, -.4),
+            radius: .95,
+            colors: [
+              Color.alphaBlend(const Color(0x30ed537c), colors.background),
+              Color.alphaBlend(
+                colors.primary.withValues(alpha: .10),
+                colors.background,
+              ),
+              colors.background,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 416),
+                child: PetalCard(
+                  padding: EdgeInsets.all(
+                    MediaQuery.sizeOf(context).width < 400 ? 16 : 28,
                   ),
-                ),
-                const SizedBox(height: 24),
-                if (register) ...[
-                  PetalTextField(
-                    controller: usernameController,
-                    placeholder: Text('Username'),
-                    onSubmitted: (value) => loading
-                        ? null
-                        : (register ? handleRegister() : handleLogin()),
-                    // decoration: const InputDecoration(labelText: "Username", border: OutlineInputBorder()),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                PetalTextField(
-                  controller: emailController,
-                  placeholder: Text('Email'),
-                  keyboardType: TextInputType.emailAddress,
-                  onSubmitted: (value) => loading
-                      ? null
-                      : (register ? handleRegister() : handleLogin()),
-                  // decoration: const InputDecoration(labelText: "Email", border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 16),
-                PetalTextField(
-                  controller: passwordController,
-                  obscureText: true,
-                  placeholder: Text('Password'),
-                  onSubmitted: (value) => loading
-                      ? null
-                      : (register ? handleRegister() : handleLogin()),
-                  // decoration: const InputDecoration(labelText: "Password", border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 16),
-                if (error != null)
-                  Text(error!, style: const TextStyle(color: Colors.red)),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: PetalButton.primary(
-                    onPressed: loading
-                        ? null
-                        : (register ? handleRegister : handleLogin),
-                    child: loading
-                        ? const Center(
-                            child: PetalActivityIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: SvgPicture.asset(
+                          'assets/images/logo-clean.svg',
+                          height: 56,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        register
+                            ? 'Create a Petal account'
+                            : 'Sign in to Petal',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                      if (register) ...[
+                        PetalTextField(
+                          key: const ValueKey('username'),
+                          controller: usernameController,
+                          enabled: !loading,
+                          placeholder: const Text('Username'),
+                          textInputAction: TextInputAction.next,
+                          onSubmitted: (_) => _emailFocus.requestFocus(),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      PetalTextField(
+                        key: const ValueKey('email'),
+                        controller: emailController,
+                        enabled: !loading,
+                        focusNode: _emailFocus,
+                        placeholder: const Text('Email address'),
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        onSubmitted: (_) => _passwordFocus.requestFocus(),
+                      ),
+                      const SizedBox(height: 14),
+                      PetalTextField(
+                        key: ValueKey('password-$register'),
+                        controller: passwordController,
+                        enabled: !loading,
+                        focusNode: _passwordFocus,
+                        obscureText: true,
+                        placeholder: const Text('Password'),
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _submit(),
+                      ),
+                      if (error != null) ...[
+                        const SizedBox(height: 14),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            error!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color:
+                                  Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? const Color(0xffff969e)
+                                  : const Color(0xffab1528),
                             ),
-                          )
-                        : Text(register ? "Register" : "Login"),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 22),
+                      PetalButton.primary(
+                        onPressed: loading ? null : _submit,
+                        child: loading
+                            ? PetalActivityIndicator(
+                                strokeWidth: 2,
+                                color: colors.primaryForeground,
+                              )
+                            : Text(register ? 'Create account' : 'Sign in'),
+                      ),
+                      const SizedBox(height: 10),
+                      PetalButton.text(
+                        onPressed: loading
+                            ? null
+                            : () => setState(() {
+                                register = !register;
+                                error = null;
+                                passwordController.clear();
+                              }),
+                        child: Text(
+                          register
+                              ? 'Already a member? Sign in'
+                              : 'Create an account',
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: PetalButton.text(
-                    onPressed: loading
-                        ? null
-                        : () {
-                            setState(() {
-                              register = !register;
-                              error = null;
-                            });
-                          },
-                    child: Text(
-                      register
-                          ? "Already have an account? Login"
-                          : "No account? Register",
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

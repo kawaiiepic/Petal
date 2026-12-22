@@ -245,6 +245,15 @@ void main() {
     BackendApi.authState.setLoggedIn({'id': 'u'});
     BackendApi.authState.setProfile(Profile(id: 'p', userId: 'u', name: 'p', createdAt: ''));
     adapter.respond = (r) {
+      if (r.path.endsWith('/sync/p/versions')) {
+        return jsonBody({
+          'result': {
+            'generation': 'test',
+            'progress_version': 1,
+            'library_version': 1,
+          },
+        });
+      }
       if (r.path.endsWith('/edit')) return jsonBody({'result': {
         'edit_id': 'edit-token', 'expires_at': 9999999999,
         'state': {'episodes': '[]'},

@@ -94,12 +94,13 @@ class HomeLayout extends ChangeNotifier {
     // Surprise and On Deck stay pinned below Featured.
     if (id == 'surprise' || id == 'deck' || index < 0 || delta == 0)
       return Future.value();
-    if (next >= 0 && next < order.length && order[next] == 'surprise') {
+    while (next >= 0 && next < order.length &&
+        (order[next] == 'surprise' || order[next] == 'deck')) {
       next += delta.sign;
     }
     if (next < 0 || next >= order.length) return Future.value();
-    order.removeAt(index);
-    order.insert(next, id);
+    order[index] = order[next];
+    order[next] = id;
     return _save();
   }
 

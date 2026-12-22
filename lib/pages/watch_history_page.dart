@@ -6,7 +6,6 @@ import 'package:petal/utils/history_timeline.dart';
 import 'package:petal/widgets/home_section.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/library/history_play_card.dart';
-import 'package:petal/widgets/media/media_shelf.dart';
 import 'package:petal/widgets/library/library_page_header.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
