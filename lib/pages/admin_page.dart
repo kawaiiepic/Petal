@@ -1,3 +1,7 @@
+import 'package:flutter/cupertino.dart' as ios;
+import 'package:petal/widgets/admin/admin_scaffold.dart';
+import 'package:petal/widgets/ios/petal_status.dart';
+import 'package:petal/widgets/profile/social_avatar.dart';
 import 'package:petal/widgets/ios/petal_filters.dart';
 import 'package:petal/api/invite_push.dart';
 import 'package:dio/dio.dart';
@@ -16,6 +20,14 @@ class AdminPage extends StatefulWidget {
 
 class _AdminPageState extends State<AdminPage> {
   final _reason = TextEditingController();
+  String? _expanded;
+  void _expand(String? id) {
+    _expanded = id;
+    _moderationId = null;
+    _moderationAction = null;
+    _reason.clear();
+  }
+
   String? _moderationId;
   String? _moderationAction;
   String _status = 'all';
@@ -33,7 +45,11 @@ class _AdminPageState extends State<AdminPage> {
   Future<void> _testPush() async {
     setState(() => _testingPush = true);
     final message = await InvitePush.instance.test();
-    if (mounted) setState(() { _testingPush = false; _notice = message; });
+    if (mounted && _allowed)
+      setState(() {
+        _testingPush = false;
+        if (_registration) _notice = message;
+      });
   }
 
   bool _forbidden = false;
@@ -41,8 +57,10 @@ class _AdminPageState extends State<AdminPage> {
   String? _error;
   String? _notice;
 
-  bool get _allowed => BackendApi.authState.loggedIn &&
-      BackendApi.authState.isAdmin && BackendApi.authState.id == _account;
+  bool get _allowed =>
+      BackendApi.authState.loggedIn &&
+      BackendApi.authState.isAdmin &&
+      BackendApi.authState.id == _account;
   String get _base => '${Api.ServerUrl}/admin';
 
   @override
@@ -75,8 +93,10 @@ class _AdminPageState extends State<AdminPage> {
 
   void _failed(Object error) {
     if (!mounted) return;
-    final denied = error is DioException &&
-        (error.response?.statusCode == 401 || error.response?.statusCode == 403);
+    final denied =
+        error is DioException &&
+        (error.response?.statusCode == 401 ||
+            error.response?.statusCode == 403);
     setState(() {
       if (denied || !_allowed) {
         _forbidden = true;
@@ -94,7 +114,8 @@ class _AdminPageState extends State<AdminPage> {
   Future<void> _fetch({required bool append}) async {
     if (_registration) {
       final response = await BackendApi.dio.get('$_base/registration');
-      if (mounted && _allowed) setState(() => _registrationEnabled = response.data['enabled'] as bool);
+      if (mounted && _allowed)
+        setState(() => _registrationEnabled = response.data['enabled'] as bool);
       return;
     }
     final response = await BackendApi.dio.get(
@@ -108,7 +129,8 @@ class _AdminPageState extends State<AdminPage> {
     final data = response.data as Map;
     if (data['success'] != true) throw StateError('Request failed');
     final rows = (data['items'] as List)
-        .map((row) => Map<String, dynamic>.from(row as Map)).toList();
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
     if (!mounted || !_allowed) return;
     setState(() {
       if (!append) {
@@ -125,6 +147,7 @@ class _AdminPageState extends State<AdminPage> {
     setState(() {
       _busy = true;
       _error = null;
+      if (!append) _cursor = null;
     });
     try {
       await _fetch(append: append);
@@ -138,12 +161,11 @@ class _AdminPageState extends State<AdminPage> {
   void _switch(bool registration, {bool audit = false}) {
     if (_busy || (_registration == registration && _audit == audit)) return;
     setState(() {
+      _expand(null);
+      _notice = null;
       _registration = registration;
       _registrationEnabled = null;
       _audit = audit;
-      _moderationId = null;
-      _moderationAction = null;
-      _reason.clear();
       _items.clear();
       _cursor = null;
       _search.clear();
@@ -156,10 +178,17 @@ class _AdminPageState extends State<AdminPage> {
   Future<void> _toggleRegistration() async {
     final enabled = _registrationEnabled;
     if (enabled == null || _busy || !_allowed) return;
-    setState(() { _busy = true; _error = null; });
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
-      final response = await BackendApi.dio.post('$_base/registration', data: {'enabled': !enabled});
-      if (mounted && _allowed) setState(() => _registrationEnabled = response.data['enabled'] as bool);
+      final response = await BackendApi.dio.post(
+        '$_base/registration',
+        data: {'enabled': !enabled},
+      );
+      if (mounted && _allowed)
+        setState(() => _registrationEnabled = response.data['enabled'] as bool);
     } catch (e) {
       _failed(e);
     } finally {
@@ -170,6 +199,7 @@ class _AdminPageState extends State<AdminPage> {
   void _searchUsers() {
     if (_busy || !_allowed || !_users) return;
     setState(() {
+      _expand(null);
       _userQuery = _search.text.trim();
       _items.clear();
       _cursor = null;
@@ -179,12 +209,10 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   void _filterStatus(String status) {
-    if (_busy || !_users || _status == status) return;
+    if (_busy || !_allowed || !_users || _status == status) return;
     setState(() {
+      _expand(null);
       _status = status;
-      _moderationId = null;
-      _moderationAction = null;
-      _reason.clear();
       _items.clear();
       _cursor = null;
       _userTotal = null;
@@ -212,17 +240,26 @@ class _AdminPageState extends State<AdminPage> {
     final id = _moderationId;
     final action = _moderationAction;
     final reason = _reason.text.trim();
-    if (_busy || !_allowed || id == null || action == null || reason.isEmpty) return;
-    setState(() { _busy = true; _error = null; _notice = null; });
+    if (_busy || !_allowed || id == null || action == null || reason.isEmpty)
+      return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
     try {
-      final res = await BackendApi.dio.post('$_base/users/$id/moderation',
-        data: {'action': action, 'reason': reason});
+      final res = await BackendApi.dio.post(
+        '$_base/users/${Uri.encodeComponent(id)}/moderation',
+        data: {'action': action, 'reason': reason},
+      );
       final data = res.data as Map;
       if (data['success'] != true) throw StateError('Request failed');
       if (!mounted || !_allowed) return;
       setState(() {
-        _notice = action == 'reinstate' ? 'Account reinstated. The user can sign in again.'
-            : action == 'suspend' ? 'Account suspended. Sessions revoked.'
+        _notice = action == 'reinstate'
+            ? 'Account reinstated. The user can sign in again.'
+            : action == 'suspend'
+            ? 'Account suspended. Sessions revoked.'
             : '${data['revoked_sessions'] ?? 0} sessions revoked.';
         _moderationId = null;
         _moderationAction = null;
@@ -236,133 +273,350 @@ class _AdminPageState extends State<AdminPage> {
     }
   }
 
-  String _dateTime(dynamic value) {
-    if (value == null) return 'Unknown';
-    final raw = value.toString();
-    final parsed = value is num ? DateTime.fromMillisecondsSinceEpoch(value.toInt() * 1000, isUtc: true) : DateTime.tryParse(raw);
-    if (parsed == null) return raw;
-    final t = parsed.toLocal();
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}:${two(t.second)} (local)';
-  }
-
   Widget _userCard(Map<String, dynamic> row) {
     final id = row['id'] as String;
     final suspended = row['suspended_at'] != null;
-    final protected = row['is_admin'] == 1 || id == _account;
+    final protected =
+        row['is_admin'] == 1 || row['is_admin'] == true || id == _account;
+    final expanded = _expanded == id;
+    final name = row['username']?.toString() ?? 'Unknown';
+    final profiles = row['profile_count'] ?? 0;
+    final sessions = row['active_sessions'] ?? 0;
+    final colors = Theme.of(context).colorScheme;
     return PetalCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 6,
-      children: [
-        Text('${row['username'] ?? 'Unknown'}${row['is_admin'] == 1 ? ' (Admin)' : ''}',
-            style: const TextStyle(fontWeight: FontWeight.w600)),
-        Text('${row['email'] ?? ''}'),
-        if (row['full_name'] != null) Text('Name: ${row['full_name']}'),
-        Text('Profiles: ${row['profile_count'] ?? 0}'),
-        PetalButton.outline(onPressed: _busy ? null : () => context.push('/settings/admin/profiles?user=$id'), child: const Text('View profiles & activity')),
-        Text('Signed up: ${_dateTime(row['created_at'])}'),
-        Text('Account ID: ${row['id']}'),
-        Text(suspended ? 'Status: Suspended' : 'Status: Active'),
-        Text('Last active: ${_dateTime(row['last_active_at'])}'),
-        Text('Active sessions: ${row['active_sessions'] ?? 0}'),
-        if (suspended) ...[
-          Text('Suspended: ${_dateTime(row['suspended_at'])}'),
-          Text('Reason: ${row['suspension_reason'] ?? 'Not recorded'}'),
-        ],
-        if (protected)
-          const Text('Protected administrator account')
-        else if (_moderationId == id) ...[
-          Text(_actionName(_moderationAction), style: const TextStyle(fontWeight: FontWeight.w600)),
-          Text(_moderationAction == 'suspend'
-              ? 'Blocks sign-ins and revokes sessions. Account data is preserved.'
-              : _moderationAction == 'reinstate'
-                  ? 'Restores sign-in access. Old sessions remain revoked.'
-                  : 'Revokes current sessions. The user can sign in again.'),
-          PetalTextField(controller: _reason, placeholder: const Text('Reason (required)'),
-              maxLength: 500, enabled: !_busy, onChanged: (_) => setState(() {})),
-          PetalButton.destructive(onPressed: _busy || _reason.text.trim().isEmpty ? null : _moderate,
-              child: const Text('Confirm action')),
-          PetalButton.ghost(onPressed: _busy ? null : () => setState(() {
-            _moderationId = null; _moderationAction = null; _reason.clear();
-          }), child: const Text('Cancel')),
-        ] else ...[
-          if (suspended)
-            PetalButton.outline(onPressed: _busy ? null : () => _confirmModeration(id, 'reinstate'), child: const Text('Reinstate account'))
-          else
-            PetalButton.destructive(onPressed: _busy ? null : () => _confirmModeration(id, 'suspend'), child: const Text('Suspend account')),
-          if (!suspended)
-            PetalButton.outline(onPressed: _busy ? null : () => _confirmModeration(id, 'revoke_sessions'), child: const Text('Sign out all devices')),
-        ],
-      ],
-    ),
-  );
-  }
-
-  Widget _auditCard(Map<String, dynamic> row) => PetalCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 6,
-      children: [
-        Text(_actionName(row['action'] as String?), style: const TextStyle(fontWeight: FontWeight.w600)),
-        Text("Account: ${row['target_username'] ?? row['target_id']}"),
-        Text("Administrator: ${row['actor_username'] ?? row['actor_id']}"),
-        if (row['profile_name'] != null) Text("Profile: ${row['profile_name']}"),
-        Text(row['action'] == 'view_profile_activity' ? "Section: ${row['reason']}" : "Reason: ${row['reason']}"),
-        Text(_dateTime(row['created_at'])),
-      ],
-    ),
-  );
-
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      headers: [PetalNavigationBar(title: const Text('Administration'))],
-      child: !_allowed || _forbidden
-          ? const Center(child: Text('Administrator access required.'))
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                spacing: 12,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+      key: ValueKey(id),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          Semantics(
+            expanded: expanded,
+            child: ios.CupertinoButton(
+              padding: EdgeInsets.zero,
+              onPressed: _busy
+                  ? null
+                  : () => setState(() => _expand(expanded ? null : id)),
+              child: Row(
+                spacing: 10,
                 children: [
-                  PetalFilters<int>(
-                    options: const {0: 'Users', 1: 'Registration', 2: 'Audit log'},
-                    value: _users ? 0 : _registration ? 1 : 2,
-                    onChanged: _busy ? null : (index) => _switch(index == 1, audit: index == 2),
+                  SocialAvatar(name: row['full_name']?.toString() ?? name),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 3,
+                      children: [
+                        Text(
+                          name,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 17,
+                            color: colors.foreground,
+                          ),
+                        ),
+                        Text(
+                          [
+                            if (protected) 'Admin',
+                            suspended ? 'Suspended' : 'Active',
+                            '$sessions ${sessions == 1 ? 'session' : 'sessions'}',
+                          ].join(' · '),
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: suspended
+                                ? colors.primary
+                                : colors.mutedForeground,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  PetalButton.outline(onPressed: _testingPush ? null : _testPush,
-                    child: Text(_testingPush ? 'Sending…' : 'Send test notification')),
-                  if (_registration && _registrationEnabled != null) ...[
-                    Text(_registrationEnabled! ? 'Registration is open.' : 'Registration is closed.'),
-                    PetalButton.outline(onPressed: _busy ? null : _toggleRegistration,
-                        child: Text(_registrationEnabled! ? 'Disable registration' : 'Enable registration')),
-                  ],
-                  if (_users) ...[
-                    Text(_userTotal == null ? 'Registered accounts · newest first' : '$_userTotal ${_userQuery.isEmpty ? 'registered accounts' : 'matching accounts'} · newest first'),
-                    PetalTextField(controller: _search, placeholder: const Text('Search all users'),
-                        maxLength: 100, onChanged: (_) => setState(() {}), onSubmitted: (_) => _searchUsers()),
-                    PetalButton.outline(onPressed: _busy ? null : _searchUsers, child: const Text('Search users')),
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      for (final status in ['all', 'active', 'suspended'])
-                        if (_status == status)
-                          PetalButton.primary(onPressed: () {}, child: Text(status))
-                        else
-                          PetalButton.outline(onPressed: _busy ? null : () => _filterStatus(status), child: Text(status)),
-                    ]),
-                  ],
-                  PetalButton.outline(onPressed: _busy ? null : () => _load(), child: const Text('Refresh')),
-                  if (_notice != null) Text(_notice!),
-                  if (_error != null) Text(_error!),
-                  if (_busy) const Center(child: PetalActivityIndicator()),
-                  if (!_registration && !_busy && _items.isEmpty && _error == null) Text(_audit ? 'No moderation actions yet.' : 'No accounts found.'),
-                  for (final row in _items) _audit ? _auditCard(row) : _userCard(row),
-                  if (_cursor != null)
-                    PetalButton.outline(onPressed: _busy ? null : () => _load(append: true), child: const Text('Load more')),
+                  Icon(
+                    expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                    size: 18,
+                    color: colors.primary,
+                  ),
                 ],
               ),
             ),
+          ),
+          if (row['email']?.toString().isNotEmpty == true)
+            Text(row['email'].toString(), style: const TextStyle(fontSize: 15)),
+          PetalButton.outline(
+            onPressed: _busy
+                ? null
+                : () => context.push(
+                    Uri(
+                      path: '/settings/admin/profiles',
+                      queryParameters: {'user': id},
+                    ).toString(),
+                  ),
+            leading: const Icon(LucideIcons.users, size: 17),
+            child: Text(
+              '$profiles ${profiles == 1 ? 'profile' : 'profiles'} · View activity',
+            ),
+          ),
+          if (expanded) ...[
+            if (row['full_name'] != null)
+              Text(
+                row['full_name'].toString(),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            AdminCaption('Account ID · $id'),
+            AdminCaption('Joined · ${adminDate(row['created_at'])}'),
+            AdminCaption('Last active · ${adminDate(row['last_active_at'])}'),
+            if (suspended) ...[
+              AdminCaption('Suspended · ${adminDate(row['suspended_at'])}'),
+              Text(
+                row['suspension_reason']?.toString() ?? 'No reason recorded',
+              ),
+            ],
+            if (protected)
+              const Text('Protected administrator account')
+            else if (_moderationId == id) ...[
+              Text(
+                '${_actionName(_moderationAction)} for $name?',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              Text(
+                _moderationAction == 'suspend'
+                    ? 'Blocks sign-ins and revokes sessions. Account data is preserved.'
+                    : _moderationAction == 'reinstate'
+                    ? 'Restores sign-in access. Old sessions remain revoked.'
+                    : 'Revokes current sessions. The user can sign in again.',
+              ),
+              PetalTextField(
+                controller: _reason,
+                placeholder: const Text('Reason (required)'),
+                maxLength: 500,
+                enabled: !_busy,
+                onChanged: (_) => setState(() {}),
+              ),
+              PetalButton.destructive(
+                onPressed: _busy || _reason.text.trim().isEmpty
+                    ? null
+                    : _moderate,
+                child: Text('Confirm · ${_actionName(_moderationAction)}'),
+              ),
+              PetalButton.ghost(
+                onPressed: _busy
+                    ? null
+                    : () => setState(() {
+                        _moderationId = null;
+                        _moderationAction = null;
+                        _reason.clear();
+                      }),
+                child: const Text('Cancel'),
+              ),
+            ] else ...[
+              if (suspended)
+                PetalButton.outline(
+                  onPressed: _busy
+                      ? null
+                      : () => _confirmModeration(id, 'reinstate'),
+                  child: const Text('Reinstate account'),
+                )
+              else
+                PetalButton.destructive(
+                  onPressed: _busy
+                      ? null
+                      : () => _confirmModeration(id, 'suspend'),
+                  child: const Text('Suspend account'),
+                ),
+              if (!suspended)
+                PetalButton.outline(
+                  onPressed: _busy
+                      ? null
+                      : () => _confirmModeration(id, 'revoke_sessions'),
+                  child: const Text('Sign out all devices'),
+                ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _auditCard(Map<String, dynamic> row) {
+    final view = row['action'] == 'view_profile_activity';
+    final target =
+        row['target_username'] ?? row['target_id'] ?? 'Unknown account';
+    final actor =
+        row['actor_username'] ?? row['actor_id'] ?? 'Unknown administrator';
+    return PetalCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Row(
+            spacing: 10,
+            children: [
+              Icon(
+                view ? LucideIcons.eye : LucideIcons.shield,
+                size: 20,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              Expanded(
+                child: Text(
+                  _actionName(row['action'] as String?),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          Text('Account · $target'),
+          if (row['profile_name'] != null)
+            Text('Profile · ${row['profile_name']}'),
+          if (row['reason'] != null)
+            Text('${view ? 'Section' : 'Reason'} · ${row['reason']}'),
+          AdminCaption('By $actor · ${adminDate(row['created_at'])}'),
+        ],
+      ),
+    );
+  }
+
+  void _resetSearch() {
+    _search.clear();
+    _status = 'all';
+    _searchUsers();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _userQuery.isNotEmpty || _status != 'all';
+    final count = _userTotal == null
+        ? 'Accounts'
+        : '$_userTotal ${_userTotal == 1 ? 'account' : 'accounts'}';
+    return AdminScaffold(
+      title: 'Administration',
+      allowed: _allowed && !_forbidden,
+      section: (_registration, _audit, _status, _userQuery),
+      busy: _busy,
+      error: _error,
+      onRefresh: () => _load(),
+      onMore: _cursor == null ? null : () => _load(append: true),
+      count: _items.length,
+      itemBuilder: (_, index) =>
+          _audit ? _auditCard(_items[index]) : _userCard(_items[index]),
+      empty: _registration
+          ? null
+          : PetalStatus(
+              icon: _audit ? LucideIcons.history : LucideIcons.users,
+              title: _audit ? 'No activity yet' : 'No accounts found',
+              action: !_audit && filtered
+                  ? PetalButton.secondary(
+                      onPressed: _resetSearch,
+                      child: const Text('Clear filters'),
+                    )
+                  : null,
+            ),
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          PetalFilters<int>(
+            options: const {0: 'Users', 2: 'Audit log', 1: 'Settings'},
+            value: _users
+                ? 0
+                : _registration
+                ? 1
+                : 2,
+            onChanged: _busy
+                ? null
+                : (index) => _switch(index == 1, audit: index == 2),
+          ),
+          if (_users) ...[
+            Row(
+              spacing: 6,
+              children: [
+                Expanded(
+                  child: PetalTextField(
+                    controller: _search,
+                    placeholder: const Text('Search accounts'),
+                    maxLength: 100,
+                    enabled: !_busy,
+                    onSubmitted: (_) => _searchUsers(),
+                  ),
+                ),
+                PetalIconButton(
+                  icon: const Icon(
+                    LucideIcons.search,
+                    semanticLabel: 'Search users',
+                  ),
+                  onPressed: _busy ? null : _searchUsers,
+                ),
+              ],
+            ),
+            PetalFilters<String>(
+              options: const {
+                'all': 'All',
+                'active': 'Active',
+                'suspended': 'Suspended',
+              },
+              value: _status,
+              onChanged: _busy ? null : _filterStatus,
+            ),
+            if (_userQuery.isNotEmpty)
+              PetalButton.ghost(
+                onPressed: _busy ? null : _resetSearch,
+                leading: const Icon(LucideIcons.x, size: 16),
+                child: Text('Clear “$_userQuery”'),
+              ),
+          ],
+          AdminHeading(
+            _users
+                ? '$count · Newest first'
+                : _audit
+                ? 'Recent activity'
+                : 'Registration',
+            refresh: _busy ? null : () => _load(),
+          ),
+          if (_registration) ...[
+            if (_registrationEnabled != null)
+              PetalCard(
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 4,
+                        children: [
+                          const Text(
+                            'Allow new accounts',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          AdminCaption(
+                            _registrationEnabled!
+                                ? 'New users can sign up.'
+                                : 'Only existing users can sign in.',
+                          ),
+                        ],
+                      ),
+                    ),
+                    Semantics(
+                      label: 'Allow new accounts',
+                      child: PetalSwitch(
+                        value: _registrationEnabled!,
+                        onChanged: _busy ? null : (_) => _toggleRegistration(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 6),
+            const Text(
+              'Notifications',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            ),
+            PetalButton.outline(
+              onPressed: _testingPush ? null : _testPush,
+              leading: const Icon(LucideIcons.bell, size: 17),
+              child: Text(_testingPush ? 'Sending…' : 'Send test notification'),
+            ),
+          ],
+          if (_notice != null)
+            Semantics(liveRegion: true, child: AdminCaption(_notice!)),
+        ],
+      ),
     );
   }
 }

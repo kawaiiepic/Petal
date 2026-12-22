@@ -1,3 +1,7 @@
+import 'package:petal/widgets/admin/admin_scaffold.dart';
+import 'package:petal/widgets/ios/petal_status.dart';
+import 'package:petal/widgets/profile/social_avatar.dart';
+import 'package:petal/widgets/media/media_artwork.dart';
 import 'package:petal/widgets/ios/petal_filters.dart';
 import 'package:dio/dio.dart';
 import 'package:petal/api/api.dart';
@@ -14,7 +18,8 @@ class AdminProfileActivityPage extends StatefulWidget {
   final String userId;
 
   @override
-  State<AdminProfileActivityPage> createState() => _AdminProfileActivityPageState();
+  State<AdminProfileActivityPage> createState() =>
+      _AdminProfileActivityPageState();
 }
 
 class _AdminProfileActivityPageState extends State<AdminProfileActivityPage> {
@@ -38,8 +43,11 @@ class _AdminProfileActivityPageState extends State<AdminProfileActivityPage> {
     'liked': 'Liked & loved',
     'library': 'Library',
   };
-  bool get _allowed => !_denied && BackendApi.authState.loggedIn &&
-      BackendApi.authState.isAdmin && BackendApi.authState.id == _account;
+  bool get _allowed =>
+      !_denied &&
+      BackendApi.authState.loggedIn &&
+      BackendApi.authState.isAdmin &&
+      BackendApi.authState.id == _account;
   String get _base => '${Api.ServerUrl}/admin';
 
   @override
@@ -47,6 +55,27 @@ class _AdminProfileActivityPageState extends State<AdminProfileActivityPage> {
     super.initState();
     BackendApi.authState.addListener(_authChanged);
     _loadProfiles();
+  }
+
+  @override
+  void didUpdateWidget(covariant AdminProfileActivityPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userId == widget.userId) return;
+    _generation++;
+    _busy = false;
+    _profiles.clear();
+    _profileCursor = null;
+    _clearSelection();
+    _loadProfiles();
+  }
+
+  void _clearSelection() {
+    _profile = null;
+    _profileName = null;
+    _rows.clear();
+    _cursor = null;
+    _error = null;
+    _section = 'history';
   }
 
   @override
@@ -69,11 +98,15 @@ class _AdminProfileActivityPageState extends State<AdminProfileActivityPage> {
     }
   }
 
-  bool _valid(int generation) => mounted && _allowed && generation == _generation;
+  bool _valid(int generation) =>
+      mounted && _allowed && generation == _generation;
 
   List<Map<String, dynamic>> _items(dynamic data) {
-    if (data is! Map || data['success'] != true) throw StateError('Request failed');
-    return (data['items'] as List).map((row) => Map<String, dynamic>.from(row as Map)).toList();
+    if (data is! Map || data['success'] != true)
+      throw StateError('Request failed');
+    return (data['items'] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
   }
 
   void _failure(Object error, int generation) {
@@ -95,11 +128,16 @@ class _AdminProfileActivityPageState extends State<AdminProfileActivityPage> {
   Future<void> _loadProfiles({bool append = false}) async {
     if (!_allowed || _busy || widget.userId.isEmpty) return;
     final generation = ++_generation;
-    setState(() { _busy = true; _error = null; });
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       final response = await BackendApi.dio.get(
         '$_base/users/${Uri.encodeComponent(widget.userId)}/profiles',
-        queryParameters: {if (append && _profileCursor != null) 'cursor': _profileCursor},
+        queryParameters: {
+          if (append && _profileCursor != null) 'cursor': _profileCursor,
+        },
       );
       final rows = _items(response.data);
       if (!_valid(generation)) return;
@@ -129,7 +167,11 @@ class _AdminProfileActivityPageState extends State<AdminProfileActivityPage> {
 
   void _selectSection(String section) {
     if (_busy || !_allowed || _section == section) return;
-    setState(() { _section = section; _rows.clear(); _cursor = null; });
+    setState(() {
+      _section = section;
+      _rows.clear();
+      _cursor = null;
+    });
     _load();
   }
 
@@ -137,7 +179,10 @@ class _AdminProfileActivityPageState extends State<AdminProfileActivityPage> {
     final profile = _profile;
     if (!_allowed || _busy || profile == null) return;
     final generation = ++_generation;
-    setState(() { _busy = true; _error = null; });
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       final response = await BackendApi.dio.get(
         '$_base/profiles/${Uri.encodeComponent(profile)}/activity',
@@ -161,61 +206,115 @@ class _AdminProfileActivityPageState extends State<AdminProfileActivityPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    headers: [PetalNavigationBar(title: Text(_profileName ?? 'Profile activity'))],
-    child: !_allowed
-        ? const Center(child: Text('Administrator access required.'))
-        : SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              spacing: 12,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('Read-only profile records. Administrator access is recorded in the audit log.'),
-                if (_profile == null) ...[
-                  const Text('Choose a profile', style: TextStyle(fontWeight: FontWeight.w600)),
-                  for (final row in _profiles)
-                    PetalButton.card(
-                      onPressed: _busy ? null : () => _selectProfile(row),
-                      child: Text(row['name']?.toString() ?? 'Profile'),
-                      trailing: const Icon(LucideIcons.chevronRight),
-                    ),
-                  if (_profileCursor != null)
-                    PetalButton.outline(onPressed: _busy ? null : () => _loadProfiles(append: true), child: const Text('Load more profiles')),
-                  PetalButton.outline(onPressed: _busy ? null : () => _loadProfiles(), child: const Text('Refresh profiles')),
-                  if (!_busy && _error == null && _profiles.isEmpty) const Text('No profiles found.'),
-                ] else ...[
-                  PetalButton.outline(
-                    onPressed: _busy ? null : () => setState(() {
-                      _generation++;
-                      _profile = null; _profileName = null; _rows.clear(); _cursor = null; _error = null;
-                    }),
-                    child: const Text('Choose another profile'),
-                  ),
-                  PetalFilters<String>(
-                    options: _sections, value: _section,
-                    onChanged: _busy ? null : _selectSection,
-                  ),
-                  if (_section == 'history')
-                    const Text('Recorded completed watches, including manual marks and imports. Dates may be missing for older records.'),
-                  if (_section == 'watchlist' || _section == 'liked' || _section == 'library')
-                    const Text('Current saved titles. The timestamp is the last library update.'),
-                  PetalButton.outline(onPressed: _busy ? null : () => _load(), child: const Text('Refresh activity')),
-                  for (final row in _rows)
-                    _ActivityCard(
-                      key: ValueKey('${_profile}_${_section}_${row['media_type']}_${row['tmdb_id']}_${row['season']}_${row['episode']}'),
-                      row: row, section: _section,
-                    ),
-                  if (_cursor != null)
-                    PetalButton.outline(onPressed: _busy ? null : () => _load(append: true), child: const Text('Load more')),
-                  if (!_busy && _error == null && _rows.isEmpty) const Text('No records in this section.'),
-                ],
-                if (_busy) const Center(child: PetalActivityIndicator()),
-                if (_error != null) Text(_error!),
-              ],
-            ),
+  Widget build(BuildContext context) {
+    final choosing = _profile == null;
+    final more = choosing ? _profileCursor : _cursor;
+    void refresh() => choosing ? _loadProfiles() : _load();
+    return AdminScaffold(
+      title: 'Profile activity',
+      allowed: _allowed,
+      section: (widget.userId, _profile, _section),
+      onRefresh: refresh,
+      onMore: more == null
+          ? null
+          : () => choosing ? _loadProfiles(append: true) : _load(append: true),
+      busy: _busy,
+      error: _error,
+      header: Column(
+        spacing: 10,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AdminCaption(
+            'Read only. Opening a profile’s activity is recorded in the audit log.',
           ),
-  );
+          if (!choosing) ...[
+            PetalButton.card(
+              onPressed: _busy ? null : () => setState(_clearSelection),
+              leading: SocialAvatar(name: _profileName!, size: 40),
+              trailing: const Icon(LucideIcons.chevronDown, size: 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _profileName!,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const AdminCaption('Choose another profile'),
+                ],
+              ),
+            ),
+            PetalFilters<String>(
+              options: _sections,
+              value: _section,
+              onChanged: _busy ? null : _selectSection,
+            ),
+            if (_section == 'history')
+              const AdminCaption(
+                'Includes manual marks and imports. Older watches may have no date.',
+              )
+            else if (_section != 'progress')
+              const AdminCaption('Dates show the most recent library update.'),
+          ],
+          AdminHeading(
+            choosing ? 'Choose a profile' : _sections[_section]!,
+            refresh: _busy || widget.userId.isEmpty ? null : refresh,
+          ),
+        ],
+      ),
+      count: choosing ? _profiles.length : _rows.length,
+      itemBuilder: (context, index) {
+        if (choosing) {
+          final row = _profiles[index];
+          final name = row['name']?.toString() ?? 'Profile';
+          return PetalButton.card(
+            onPressed: _busy ? null : () => _selectProfile(row),
+            leading: SocialAvatar(
+              name: name,
+              avatar: row['avatar'] as String?,
+              size: 40,
+            ),
+            trailing: Icon(
+              LucideIcons.chevronRight,
+              size: 18,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            child: Text(name, style: const TextStyle(fontSize: 16)),
+          );
+        }
+        final row = _rows[index];
+        return _ActivityCard(
+          key: ValueKey((
+            row['media_type'],
+            row['tmdb_id'],
+            row['season'],
+            row['episode'],
+            index,
+          )),
+          row: row,
+          section: _section,
+        );
+      },
+      empty: PetalStatus(
+        icon: choosing
+            ? LucideIcons.users
+            : switch (_section) {
+                'watchlist' => LucideIcons.bookmark,
+                'liked' => LucideIcons.heart,
+                'library' => LucideIcons.library,
+                _ => LucideIcons.history,
+              },
+        title: choosing
+            ? 'No profiles found'
+            : switch (_section) {
+                'watchlist' => 'Empty watchlist',
+                'history' => 'No recorded watches',
+                'progress' => 'Nothing in progress',
+                'liked' => 'No liked or loved titles',
+                _ => 'No saved titles',
+              },
+      ),
+    );
+  }
 }
 
 class _ActivityCard extends StatefulWidget {
@@ -228,25 +327,17 @@ class _ActivityCard extends StatefulWidget {
 }
 
 class _ActivityCardState extends State<_ActivityCard> {
-  late final Future<Object> _metadata;
+  late final Future<Object>? _metadata;
   bool _expanded = false;
 
   @override
   void initState() {
     super.initState();
-    final id = (widget.row['tmdb_id'] as num).toInt();
-    final type = widget.row['media_type'] == 'movie' ? MediaType.movie : MediaType.show;
-    _metadata = CollectionMetadata.get(id, type);
-  }
-
-  String _date(dynamic value) {
-    if (value == null) return 'Unknown';
-    final time = value is num
-        ? DateTime.fromMillisecondsSinceEpoch(value.toInt() * 1000, isUtc: true).toLocal()
-        : DateTime.tryParse(value.toString())?.toLocal();
-    if (time == null) return 'Unknown';
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${time.year}-${two(time.month)}-${two(time.day)} ${two(time.hour)}:${two(time.minute)}:${two(time.second)}';
+    final id = int.tryParse(widget.row['tmdb_id'].toString());
+    final type = widget.row['media_type'] == 'movie'
+        ? MediaType.movie
+        : MediaType.show;
+    _metadata = id == null || id <= 0 ? null : CollectionMetadata.get(id, type);
   }
 
   @override
@@ -255,37 +346,134 @@ class _ActivityCardState extends State<_ActivityCard> {
     final episode = row['media_type'] == 'episode';
     final completion = (row['completion'] as num?)?.toDouble();
     final watches = (row['watches'] as List?) ?? const [];
-    final count = (row['recorded_watch_count'] as num?)?.toInt() ?? watches.length;
+    final count =
+        (row['recorded_watch_count'] as num?)?.toInt() ?? watches.length;
+    final colors = Theme.of(context).colorScheme;
+    final progress = completion?.clamp(0.0, 1.0).toDouble();
+    final details = [
+      if (episode && row['season'] != null) 'S${row['season']}',
+      if (episode && row['episode'] != null) 'E${row['episode']}',
+      if (row['watchlisted'] == 1 || row['watchlisted'] == true) 'Watchlisted',
+      if (row['rating'] == 'like') 'Liked',
+      if (row['rating'] == 'love') 'Loved',
+      if (widget.section == 'history')
+        '${row['plays'] ?? count} ${(row['plays'] ?? count) == 1 ? 'play' : 'plays'}',
+    ];
+    final lastWatch = watches.isNotEmpty ? watches.first : row['watched_at'];
     return PetalCard(
       child: Column(
-        spacing: 6,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
         children: [
           FutureBuilder<Object>(
             future: _metadata,
             builder: (context, snapshot) {
               final data = snapshot.data;
-              final title = data is TmdbMovie ? data.title : data is TmdbShow ? data.name : 'TMDB #${row['tmdb_id']}';
-              return Text(episode ? '$title · S${row['season']} E${row['episode']}' : title,
-                style: const TextStyle(fontWeight: FontWeight.w600));
+              final title =
+                  [
+                        if (data is TmdbMovie) data.title,
+                        if (data is TmdbShow) data.name,
+                        if (row['title'] is String) row['title'] as String,
+                        if (row['name'] is String) row['name'] as String,
+                      ]
+                      .map((s) => s.trim())
+                      .firstWhere(
+                        (s) => s.isNotEmpty,
+                        orElse: () => row['tmdb_id'] == null
+                            ? 'Unknown title'
+                            : 'TMDB #${row['tmdb_id']}',
+                      );
+              final poster = data is TmdbMovie
+                  ? data.posterPath
+                  : data is TmdbShow
+                  ? data.posterPath
+                  : null;
+              return Row(
+                spacing: 12,
+                children: [
+                  if (poster != null && poster.isNotEmpty)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: SizedBox(
+                        width: 50,
+                        height: 75,
+                        child: MediaArtwork(
+                          imageUrl: Api.proxyImage(
+                            poster.startsWith('http')
+                                ? poster
+                                : 'https://image.tmdb.org/t/p/w185$poster',
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    Icon(
+                      row['media_type'] == 'movie'
+                          ? LucideIcons.film
+                          : LucideIcons.tv,
+                      color: colors.primary,
+                      size: 24,
+                    ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 4,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 17,
+                          ),
+                        ),
+                        if (details.isNotEmpty)
+                          AdminCaption(details.join(' · ')),
+                      ],
+                    ),
+                  ),
+                ],
+              );
             },
           ),
-          if (completion != null) Text('Progress: ${(completion * 100).round()}%'),
+          if (progress != null)
+            Row(
+              spacing: 10,
+              children: [
+                Expanded(child: LinearProgressIndicator(value: progress)),
+                Text(
+                  '${(progress * 100).round()}%',
+                  style: const TextStyle(fontSize: 14),
+                ),
+              ],
+            ),
           if (widget.section == 'history') ...[
-            Text('Recorded plays: ${row['plays'] ?? 0}'),
-            Text('Last recorded watch: ${_date(watches.isNotEmpty ? watches.first : row['watched_at'])}'),
+            AdminCaption(
+              lastWatch == null
+                  ? 'No watch date recorded'
+                  : 'Last watched · ${adminDate(lastWatch)}',
+            ),
             if (watches.isNotEmpty)
-              PetalButton.outline(onPressed: () => setState(() => _expanded = !_expanded),
-                child: Text(_expanded ? 'Hide watch dates' : 'View watch dates ($count)')),
+              PetalButton.outline(
+                trailing: Icon(
+                  _expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                  size: 14,
+                ),
+                onPressed: () => setState(() => _expanded = !_expanded),
+                child: Text(
+                  _expanded ? 'Hide watch dates' : 'View watch dates ($count)',
+                ),
+              ),
             if (_expanded) ...[
-              for (final date in watches) Text(_date(date)),
-              if (count > watches.length) Text('Showing latest ${watches.length} of $count recorded dates.'),
+              for (final date in watches)
+                Text(adminDate(date), style: const TextStyle(fontSize: 14)),
+              if (count > watches.length)
+                AdminCaption(
+                  'Showing the latest ${watches.length} of $count dates.',
+                ),
             ],
           ],
-          if (row['watchlisted'] == 1) const Text('Watchlisted'),
-          if (row['rating'] == 'like') const Text('Liked'),
-          if (row['rating'] == 'love') const Text('Loved'),
-          Text('Last updated: ${_date(row['updated_at'])}'),
+          if (row['updated_at'] != null)
+            AdminCaption('Updated · ${adminDate(row['updated_at'])}'),
         ],
       ),
     );
