@@ -10,13 +10,14 @@ class OverviewDetails extends StatelessWidget {
     required this.rating,
     required this.affinity,
     this.onSource,
+    this.sourceLabel = 'Source',
     this.onDownload,
     this.tagline,
     this.director,
     this.downloading = false,
   });
   final List<String> facts, genres;
-  final String overview;
+  final String overview, sourceLabel;
   final String? tagline, director;
   final double rating;
   final Widget affinity;
@@ -65,7 +66,7 @@ class OverviewDetails extends StatelessWidget {
                 PetalButton.secondary(
                   leading: const Icon(LucideIcons.server, size: 17),
                   onPressed: onSource,
-                  child: const Text('Source'),
+                  child: Text(sourceLabel),
                 ),
               if (onDownload != null)
                 PetalButton.secondary(

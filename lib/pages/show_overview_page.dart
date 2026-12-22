@@ -132,7 +132,13 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
     }
   }
 
-  Future<void> _playShow(TmdbShow show, {bool selectSource = false}) async {
+  // Browsing sources must not reset a finished show's history or downloads.
+  void _selectSource(TmdbShow show) {
+    if (_startingPlayback || !_playbackReady || !_hasAiredEpisode) return;
+    context.push('/streams?show=${show.id}&s=${episode.seasonNumber}&e=${episode.episodeNumber}');
+  }
+
+  Future<void> _playShow(TmdbShow show) async {
     if (_startingPlayback) return;
     final profile = BackendApi.profileCacheKey;
     final target = episode;
@@ -143,9 +149,7 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
         await HistoryActions.startTitleRewatch(show.id, MediaType.show);
       if (!mounted || profile != BackendApi.profileCacheKey) return;
       await context.push(
-        selectSource
-            ? '/streams?show=${show.id}&s=${target.seasonNumber}&e=${target.episodeNumber}'
-            : '/player?media=${show.id}&s=${target.seasonNumber}&e=${target.episodeNumber}',
+        '/player?media=${show.id}&s=${target.seasonNumber}&e=${target.episodeNumber}',
       );
     } catch (error) {
       if (mounted)
@@ -339,11 +343,7 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                             ),
                           ),
                           onPressed: (_) {
-                            if (show != null &&
-                                _playbackReady &&
-                                _hasAiredEpisode) {
-                              _playShow(show, selectSource: true);
-                            }
+                            if (show != null) _selectSource(show);
                           },
                           child: const Text('Select Source'),
                         ),
@@ -419,8 +419,9 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                           affinity: TitleAffinity(
                             target: TasteTitle.show(show),
                           ),
+                          sourceLabel: 'Source · S${episode.seasonNumber} E${episode.episodeNumber}',
                           onSource: _playbackReady && _hasAiredEpisode
-                              ? () => _playShow(show, selectSource: true)
+                              ? () => _selectSource(show)
                               : null,
                           onDownload: show.seasons.isEmpty
                               ? null

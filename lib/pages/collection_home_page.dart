@@ -37,10 +37,11 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
   MediaType? _mediaFilter;
   final _scroll = ScrollController();
 
-  // Keep titles reachable when a lookup fails without guessing they finished.
+  // Keep titles reachable when a lookup returns no episode total without guessing they finished.
   bool _inProgress(CollectionHistoryEntry entry) =>
       isWatching(entry.item, tmdbEpisodeCount: entry.episodeCount) ||
-      (entry.metadataUnavailable && entry.episodeCount == null &&
+      ((entry.metadataUnavailable || entry.metadata != null) &&
+          entry.episodeCount == null &&
           entry.item.mediaType == MediaType.show && !isPlanned(entry.item));
 
   bool _matches(MediaType type) => _mediaFilter == null || _mediaFilter == type;

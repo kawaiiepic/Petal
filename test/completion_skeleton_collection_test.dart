@@ -350,6 +350,17 @@ void main() {
     },
   );
 
+  testWidgets('a show with missing episode totals stays in Watching', (tester) async {
+    BackendCache.watchHistory.value = [history(78, episodes: [1])];
+    adapter.respond = (_) => jsonBody({'id': 78, 'name': 'Missing totals'});
+    await tester.pumpWidget(harness(const CollectionHomePage()));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(CollectionCard), findsOneWidget);
+    expect(tester.widget<PosterMonogram>(find.byType(PosterMonogram)).title, 'Missing totals');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'failed collection metadata leaves visible cards instead of skeletons or holes',
     (tester) async {
