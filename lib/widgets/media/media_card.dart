@@ -545,6 +545,7 @@ class _MediaCardState extends State<MediaCard> {
                   MediaArtwork(
                     imageUrl: widget.imageUrl,
                     fallbackTitle: widget.showTitleOnArtworkError ? widget.label : null,
+                    monogramTitle: widget.showTitleOnArtworkError ? null : widget.label,
                     cacheWidth: 780,
                   ),
       ),

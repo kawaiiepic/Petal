@@ -12,14 +12,30 @@ class NotificationGlassSurface extends StatelessWidget {
   final double radius;
 
   @override
-  Widget build(BuildContext context) => glass.GlassContainer(
-    useOwnLayer: true,
-    clipBehavior: Clip.antiAlias,
-    shape: glass.LiquidRoundedSuperellipse(borderRadius: radius),
-    settings: glass.LiquidGlassSettings(
-      glassColor: Theme.of(context).colorScheme.popover.withValues(alpha: .72),
-      blur: 22,
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final light = colors.brightness == Brightness.light;
+    return glass.GlassContainer(
+      useOwnLayer: true,
+      clipBehavior: Clip.antiAlias,
+      shape: glass.LiquidRoundedSuperellipse(borderRadius: radius),
+      settings: glass.LiquidGlassSettings(
+        glassColor: colors.popover.withValues(alpha: light ? .92 : .78),
+        blur: 22,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              colors.primary.withValues(alpha: light ? .045 : .065),
+              colors.popover.withValues(alpha: .15),
+            ],
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
 }

@@ -47,6 +47,7 @@ class FriendsPage extends StatelessWidget {
       return CupertinoPageScaffold(
         backgroundColor: partyCode == null ? CupertinoColors.transparent : null,
         navigationBar: CupertinoNavigationBar(
+          brightness: CupertinoTheme.brightnessOf(context),
           automaticallyImplyLeading: false,
           border: null,
           backgroundColor: CupertinoColors.transparent,
