@@ -8,6 +8,7 @@ import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/widgets/catalog/catalog_item_widget.dart';
 import 'package:petal/widgets/catalog/hoverable_item.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
+import 'package:petal/widgets/ios/petal_status.dart';
 import 'package:petal/widgets/media/media_artwork.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'package:sizer/sizer.dart';
@@ -125,7 +126,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
     final screen = TvLayout.of(context);
     final compact = screen != ScreenType.desktop;
     final bottom = compact
-        ? IosNavigationDock.clearance + MediaQuery.viewPaddingOf(context).bottom
+        ? DockClearance.of(context)
         : 24.0;
     final width = MediaQuery.sizeOf(context).width;
     final columns = (width / MediaQuery.textScalerOf(context).scale(120))
@@ -171,20 +172,13 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
               )
             else if (names.isEmpty)
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    spacing: 12,
-                    children: [
-                      const Text(
-                        'Categories are unavailable. You can still search above.',
-                        textAlign: TextAlign.center,
-                      ),
-                      PetalButton.secondary(
-                        onPressed: () => setState(() => _groups = null),
-                        child: const Text('Try again'),
-                      ),
-                    ],
+                child: PetalStatus(
+                  icon: LucideIcons.layoutGrid,
+                  title: 'Categories are unavailable',
+                  message: 'You can still search by name.',
+                  action: PetalButton.secondary(
+                    onPressed: () => setState(() => _groups = null),
+                    child: const Text('Try again'),
                   ),
                 ),
               )

@@ -15,10 +15,12 @@ class UserProfile extends StatefulWidget {
     super.key,
     this.horizontal = false,
     this.avatarOnly = false,
+    this.iconColor,
   });
 
   final bool horizontal;
   final bool avatarOnly;
+  final Color? iconColor;
 
   @override
   State<UserProfile> createState() => _UserProfileState();
@@ -154,9 +156,9 @@ class _UserProfileState extends State<UserProfile> {
     final fallback = Icon(
       RadixIcons.avatar,
       size: avatarSize,
-      color: widget.avatarOnly ? Colors.white : null,
+      color: widget.iconColor ?? Theme.of(context).colorScheme.foreground,
     );
-    final avatar = profile?.avatar != null
+    final avatar = profile?.avatar?.trim().isNotEmpty == true
         ? CachedNetworkImage(
             imageUrl: '${Api.ProfileUrl}/${profile?.avatar}',
             placeholder: (_, _) => fallback,

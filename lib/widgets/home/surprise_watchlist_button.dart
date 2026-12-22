@@ -34,7 +34,7 @@ class SurpriseWatchlistButton extends StatelessWidget {
             titles.isEmpty
                 ? 'Find titles for your watchlist'
                 : 'Pick from my watchlist',
-            maxLines: 1,
+            maxLines: MediaQuery.textScalerOf(context).scale(15) > 16 ? 4 : 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
           ),

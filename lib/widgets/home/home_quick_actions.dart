@@ -14,8 +14,11 @@ class HomeQuickActions extends StatelessWidget {
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: const SizedBox(height: 48, width: double.infinity, child: SurpriseWatchlistButton()),
+          constraints: const BoxConstraints(maxWidth: 360, minHeight: 48),
+          child: const SizedBox(
+            width: double.infinity,
+            child: SurpriseWatchlistButton(),
+          ),
         ),
       ),
     );

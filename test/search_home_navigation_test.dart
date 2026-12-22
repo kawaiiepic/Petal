@@ -100,10 +100,25 @@ void main() {
     }
 
     expect(discoveryRequests, 0);
+    expect(find.text('Featured titles are unavailable'), findsOneWidget);
+    expect(find.bySemanticsLabel('Account'), findsOneWidget);
     await tester.tap(tab('Search'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(discoveryRequests, 1);
+
+    final input = find.byType(EditableText);
+    await tester.enterText(input, 'Eleanor');
+    final focus = tester.widget<EditableText>(input).focusNode;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 330);
+    await tester.pump();
+    expect(find.byType(IosNavigationDock), findsNothing);
+    expect(focus.hasFocus, isTrue);
+    expect(tester.widget<EditableText>(input).controller.text, 'Eleanor');
+    tester.view.resetViewInsets();
+    await tester.pump();
+    expect(tab('Search'), findsOneWidget);
+    expect(tester.widget<EditableText>(input).focusNode, same(focus));
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 3));

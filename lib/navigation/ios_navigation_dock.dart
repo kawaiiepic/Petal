@@ -37,31 +37,44 @@ class IosNavigationDock extends StatelessWidget {
     final selected = scheme.primary;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 440),
-      child: glass.GlassTabBar.bottom(
-        tabs: [
-          for (final destination in DockDestination.values)
-            glass.GlassTab(
-              icon: Icon(destination.icon),
-              label: destination.label,
+      // GlassTabBar fits each icon and caption as one unit. A shared limit
+      // keeps longer captions from shrinking only their own icon.
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final large = MediaQuery.textScalerOf(context).scale(11) > 14;
+          final maxScale = (constraints.maxWidth / 350).clamp(1.0, 1.25);
+          return MediaQuery.withClampedTextScaling(
+            maxScaleFactor: maxScale,
+            child: glass.GlassTabBar.bottom(
+              tabs: [
+                for (final destination in DockDestination.values)
+                  glass.GlassTab(
+                    icon: Icon(destination.icon),
+                    label: destination.label,
+                  ),
+              ],
+              selectedIndex: selectedDestination.index,
+              onTabSelected: (index) =>
+                  onSelected(DockDestination.values[index]),
+              barHeight: 60,
+              iconSize: large ? 25 : 22,
+              iconLabelSpacing: 2,
+              labelFontSize: constraints.maxWidth < 330 ? 10 : 11,
+              horizontalPadding: 0,
+              verticalPadding: 0,
+              selectedIconColor: selected,
+              selectedLabelColor: selected,
+              unselectedIconColor: scheme.foreground,
+              unselectedLabelColor: scheme.foreground,
+              indicatorColor: selected.withValues(alpha: .15),
             ),
-        ],
-        selectedIndex: selectedDestination.index,
-        onTabSelected: (index) => onSelected(DockDestination.values[index]),
-        barHeight: 60,
-        iconSize: 21,
-        horizontalPadding: 0,
-        verticalPadding: 0,
-        selectedIconColor: selected,
-        selectedLabelColor: selected,
-        unselectedIconColor: scheme.foreground,
-        unselectedLabelColor: scheme.foreground,
-        indicatorColor: selected.withValues(alpha: .15),
+          );
+        },
       ),
     );
   }
 }
 
- 
 /// A single source of truth for the floating dock's scroll clearance.
 class DockClearance extends InheritedWidget {
   const DockClearance({super.key, required this.bottom, required super.child});
@@ -70,12 +83,17 @@ class DockClearance extends InheritedWidget {
   static double of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<DockClearance>()?.bottom ?? 0;
 
-  static double calculate({required bool visible, required double safeBottom,
-    required bool miniExpanded}) => visible
-      ? safeBottom + IosNavigationDock.clearance +
-          (miniExpanded ? IosNavigationDock.miniPlayerClearance : 0)
+  static double calculate({
+    required bool visible,
+    required double safeBottom,
+    required bool miniExpanded,
+  }) => visible
+      ? safeBottom +
+            IosNavigationDock.clearance +
+            (miniExpanded ? IosNavigationDock.miniPlayerClearance : 0)
       : 0;
 
   @override
-  bool updateShouldNotify(DockClearance oldWidget) => bottom != oldWidget.bottom;
+  bool updateShouldNotify(DockClearance oldWidget) =>
+      bottom != oldWidget.bottom;
 }

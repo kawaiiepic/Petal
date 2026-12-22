@@ -306,7 +306,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         final items = featured.data ?? const <CatalogItem>[];
                         final heroLoading = items.isEmpty && featured.connectionState != ConnectionState.done;
                         if (featured.connectionState == ConnectionState.done && items.isEmpty) {
-                          return ConnectionErrorView(title: 'Featured titles are unavailable', message: 'Try loading Featured again.', onRetry: _reload);
+                          return Column(
+                            children: [
+                              if (compact) const IosFeaturedHero(items: []),
+                              ConnectionErrorView(
+                                title: 'Featured titles are unavailable',
+                                message: 'You can still browse your library.',
+                                onRetry: _reload,
+                              ),
+                            ],
+                          );
                         }
                         return compact
                             ? IosFeaturedHero(items: items, loading: heroLoading)

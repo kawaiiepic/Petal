@@ -1,3 +1,4 @@
+import 'package:petal/navigation/compact_page_title.dart';
 import 'package:flutter/cupertino.dart' as ios;
 import 'package:petal/widgets/search/catalog_filter_dialog.dart';
 import 'package:petal/widgets/search/filtered_catalog_results.dart';
@@ -314,22 +315,31 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
   @override
   Widget build(BuildContext context) {
     final compact = TvLayout.isCompact(context);
+    final largeType = MediaQuery.textScalerOf(context).scale(15) > 21;
+    final typing = compact && MediaQuery.viewInsetsOf(context).bottom > 0;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SafeArea(bottom: false, child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
-          Row(children: [
-            const Expanded(child: Text('Search',
-              style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800))),
-            if (_filtered)
-              PetalButton.ghost(
-                onPressed: () => context.go(_route(_query, noCatalogFilters).toString()),
-                child: const Text('Clear filters'),
-              ),
-            _filtersButton(),
-          ]),
-          SearchField(initialQuery: _query, onQueryChanged: _changeQuery,
-            placeholder: _filtered ? 'Movies and TV shows' : 'Movies, shows, actors, profiles'),
+          if (!typing)
+            Row(children: [
+              const Expanded(child: CompactHeading('Search')),
+              if (_filtered)
+                PetalButton.ghost(
+                  onPressed: () => context.go(_route(_query, noCatalogFilters).toString()),
+                  child: largeType && compact
+                      ? const Icon(LucideIcons.circleX, semanticLabel: 'Clear filters')
+                      : const Text('Clear filters'),
+                ),
+              _filtersButton(),
+            ]),
+          SearchField(
+            key: const ValueKey('search-field'),
+            initialQuery: _query,
+            onQueryChanged: _changeQuery,
+            placeholder: largeType && compact ? 'Search' :
+                _filtered ? 'Movies and TV shows' : 'Movies, shows, actors, profiles',
+          ),
         ]),
       )),
       if (_filtered)

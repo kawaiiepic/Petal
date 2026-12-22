@@ -21,6 +21,12 @@ class LibraryPageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final compact = TvLayout.isCompact(context);
     final colors = Theme.of(context).colorScheme;
+    // The header stays pinned. Keep room for the list in landscape and
+    // when accessibility text would fill most of a phone screen.
+    final showDescription =
+        !compact ||
+        (MediaQuery.sizeOf(context).height >= 600 &&
+            MediaQuery.textScalerOf(context).scale(15) <= 22);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         compact ? 20 : 24,
@@ -57,14 +63,15 @@ class LibraryPageHeader extends StatelessWidget {
               ],
             ),
           ],
-          Text(
-            description,
-            style: TextStyle(
-              fontSize: 15,
-              height: 1.35,
-              color: colors.mutedForeground,
+          if (showDescription)
+            Text(
+              description,
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.35,
+                color: colors.mutedForeground,
+              ),
             ),
-          ),
         ],
       ),
     );

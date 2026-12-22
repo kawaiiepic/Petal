@@ -73,8 +73,9 @@ class _AppNavigationState extends State<AppNavigation> {
     }
   }
 
-  Widget _compactDockAction(IconData icon, {VoidCallback? onTap}) => glass.GlassButton(
-    icon: Icon(icon, size: 24, color: Theme.of(context).colorScheme.foreground),
+  Widget _compactDockAction(IconData icon, String label, {VoidCallback? onTap}) => glass.GlassButton(
+    label: label,
+    icon: Icon(icon, size: 24, color: Theme.of(context).colorScheme.primary),
     onTap: onTap ?? () => setState(() {
       _miniCollapsed = false;
       _scrollTravel = 0;
@@ -229,12 +230,16 @@ class _AppNavigationState extends State<AppNavigation> {
                                 ),
                                 child: collapsed
                                   ? Row(key: const ValueKey('compact-dock'), children: [
-                                      _compactDockAction(selectedDestination.icon, onTap: home ? () => navigate('/') : null),
+                                      _compactDockAction(
+                                        home ? selectedDestination.icon : LucideIcons.chevronUp,
+                                        home ? 'Scroll Home to top' : 'Show navigation tabs',
+                                        onTap: home ? () => navigate('/') : null,
+                                      ),
                                       const SizedBox(width: 8),
                                       Expanded(child: RetainedPlayerButton(
                                         media: retained, mobile: true, collapsed: true)),
                                       const SizedBox(width: 8),
-                                      _compactDockAction(DockDestination.search.icon, onTap: () {
+                                      _compactDockAction(DockDestination.search.icon, 'Search', onTap: () {
                                         setState(() => _miniCollapsed = false);
                                         navigate('/search');
                                       }),

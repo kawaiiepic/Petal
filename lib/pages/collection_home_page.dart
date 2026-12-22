@@ -171,15 +171,18 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
                     spacing: 6,
                     children: [
                       Flexible(
-                        child: Text(
-                          section.label,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.foreground,
-                            fontSize: 21,
-                            fontWeight: FontWeight.w700,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            section.label,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.foreground,
+                              fontSize: 21,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),

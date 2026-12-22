@@ -19,25 +19,41 @@ class CompactPageTitle extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     spacing: 8,
     children: [
-      Expanded(
-        child: Semantics(
-          header: true,
-          child: Text(
-            title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: color,
-              fontSize: MediaQuery.sizeOf(context).width < 360 ? 29 : 34,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.9,
-            ),
+      Expanded(child: CompactHeading(title, color: color)),
+      if (action != null) action!,
+      NotificationsButton(color: color),
+      UserProfile(avatarOnly: true, iconColor: color),
+    ],
+  );
+}
+
+/// Keep the page name on one line beside its controls. Limit display type
+/// independently from body text so the header leaves space for the list.
+class CompactHeading extends StatelessWidget {
+  const CompactHeading(this.title, {super.key, this.color});
+  final String title;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          title,
+          textScaler: MediaQuery.textScalerOf(context)
+              .clamp(maxScaleFactor: 1.5),
+          maxLines: 1,
+          style: TextStyle(
+            color: color,
+            fontSize: MediaQuery.sizeOf(context).width < 360 ? 29 : 34,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -.9,
           ),
         ),
       ),
-      if (action != null) action!,
-      NotificationsButton(color: color),
-      const UserProfile(avatarOnly: true),
-    ],
+    ),
   );
 }

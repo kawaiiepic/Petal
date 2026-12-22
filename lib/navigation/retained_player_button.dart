@@ -25,7 +25,11 @@ class _RetainedPlayerButtonState extends State<RetainedPlayerButton> {
   }
   Future<({String title, String? art})> _load() async {
     final item = widget.media.item;
-    final download = widget.media.source.download;
+    final source = widget.media.source;
+    final download = source.download;
+    if (source.isLocal) {
+      return (title: download?.displayTitle ?? source.title, art: null);
+    }
     try {
       if (item.episode != null) {
         final show = await TMDB.tvShow(item.mediaId);
@@ -117,12 +121,22 @@ class _RetainedPlayerButtonState extends State<RetainedPlayerButton> {
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     artwork(widget.collapsed ? 34 : 42, widget.collapsed ? 38 : 42),
                     SizedBox(width: widget.collapsed ? 6 : 10),
-                    Flexible(fit: FlexFit.loose, child: labels(1)),
+                    Flexible(
+                      child: Semantics(
+                        label: '$title, $subtitle',
+                        excludeSemantics: true,
+                        child: MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: 1.25,
+                          child: labels(1),
+                        ),
+                      ),
+                    ),
                   ]))),
               const SizedBox(width: 4), play,
               if (!widget.collapsed) close,
             ]));
       return Align(
+        heightFactor: widget.mobile ? 1 : null,
         widthFactor: widget.mobile && !widget.collapsed ? 1 : null,
         child: glass.GlassContainer(
           useOwnLayer: true,
