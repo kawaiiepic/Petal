@@ -238,13 +238,9 @@ class StreamPlayerState extends State<StreamPlayer> {
     _subscriptions.add(
       player.stream.error.listen((event) {
         if (!mounted || !_ownsPlayer || _switching || _leaving || _failure != null) return;
-        if (!_warnedAudio && event.toLowerCase().contains('audio device -> no sound')) {
-          _warnedAudio = true;
-          showToast(
-            context: context,
-            location: ToastLocation.topCenter,
-            builder: (_, _) => const Text('Sound unavailable. Check your audio output.'),
-          );
+        if (PlaybackErrorGuard.isAudioOutputWarning(event)) {
+          if (!_warnedAudio) setState(() => _warnedAudio = true);
+          return;
         }
         final item = _item;
         _errorGuard.check(
@@ -951,6 +947,7 @@ class StreamPlayerState extends State<StreamPlayer> {
                     child: PlayerTheme(
                       child: PlayerControls(
                         state: state,
+                        audioUnavailable: _warnedAudio,
                         partyActive: _party.code != null,
                         onParty: isOffline || _profileKey == null ? null : _openParty,
                         onAudioSelected: () => _manualAudio = true,
