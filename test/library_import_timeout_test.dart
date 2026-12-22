@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:petal/api/backend/backend_api.dart';
@@ -54,6 +55,47 @@ void main() {
     name: 'watchlist.json',
     read: () async => Uint8List.fromList(utf8.encode('[{"tmdb_id":42}]')),
   );
+
+  test(
+    'ZIP imports ignore Finder metadata and read nested export files',
+    () async {
+      final archive = Archive()
+        ..addFile(ArchiveFile.string('README.txt', 'Export notes'))
+        ..addFile(ArchiveFile.string('__MACOSX/._watchlist.json', 'ignored'))
+        ..addFile(ArchiveFile.string('archive/._ratings.csv', 'ignored'))
+        ..addFile(ArchiveFile.string('archive/user-settings.json', 'ignored'))
+        ..addFile(
+          ArchiveFile.string('./archive/WATCHLIST.JSON', '[{"tmdb_id":42}]'),
+        )
+        ..addFile(
+          ArchiveFile.string(
+            'archive/simkl.json',
+            '{"tv":[{"tmdb_id":43,"status":"plantowatch"}]}',
+          ),
+        );
+      final totals = <int?>[];
+      final report = await LibraryImport.importFile(
+        name: 'export.zip',
+        bytes: Uint8List.fromList(ZipEncoder().encode(archive)),
+        onProgress: (count, total) => totals.add(total),
+      );
+      expect(report.watchlisted, 2);
+      expect(writes(), hasLength(2));
+      expect(writes().last.uri.path, endsWith('/show/43'));
+      expect(totals.toSet(), {2});
+    },
+  );
+
+  test('ZIP without supported files leaves the library untouched', () async {
+    final archive = Archive()
+      ..addFile(ArchiveFile.string('README.txt', 'Notes'));
+    final report = await LibraryImport.importFile(
+      name: 'export.zip',
+      bytes: Uint8List.fromList(ZipEncoder().encode(archive)),
+    );
+    expect(report.summary, contains('No supported entries'));
+    expect(writes(), isEmpty);
+  });
 
   test(
     'retrying a preflight timeout and then refreshing never repeats a write',

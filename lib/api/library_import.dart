@@ -149,7 +149,10 @@ class LibraryImport {
     final lower = name.toLowerCase();
 
     final detected = source == ImportSource.auto
-        ? ImportFileParser.detectSource(lower, bytes)
+        ? ImportFileParser.detectSource(
+            lower,
+            lower.endsWith('.zip') ? Uint8List(0) : bytes,
+          )
         : source;
 
     report.source = detected.name;
@@ -157,22 +160,35 @@ class LibraryImport {
     if (lower.endsWith('.zip')) {
       final archive = ZipDecoder().decodeBytes(bytes);
 
-      final relevantFiles = archive.files.where((file) {
-        if (!file.isFile) return false;
-        return !ImportFileParser.shouldSkipFile(file.name.toLowerCase());
-      }).toList();
-
       final files = <LibraryImportFile>[];
 
-      // Count records first so progress stays cumulative across ZIP files.
-      for (final file in relevantFiles) {
+      // Only count and import export data. Finder metadata and README files
+      // often accompany real exports, including inside nested directories.
+      for (final file in archive.files) {
+        if (!file.isFile) continue;
+        final parts = file.name.replaceAll('\\', '/').split('/');
+        final name = parts.last.toLowerCase();
+        if (parts.any(
+              (part) =>
+                  (part != '.' && part.startsWith('.')) ||
+                  part.toLowerCase() == '__macosx',
+            ) ||
+            !(name.endsWith('.csv') || name.endsWith('.json')) ||
+            ImportFileParser.shouldSkipFile(name))
+          continue;
+        if (detected == ImportSource.letterboxd && !name.endsWith('.csv'))
+          continue;
         final fileBytes = Uint8List.fromList(file.content as List<int>);
-
+        final format =
+            source == ImportSource.auto && detected == ImportSource.generic
+            ? ImportFileParser.detectSource(name, fileBytes)
+            : detected;
         files.add(
           LibraryImportFile(
-            name: file.name,
+            name: name,
             bytes: fileBytes,
-            count: ImportFileParser.countItems(file.name, fileBytes, detected),
+            source: format,
+            count: ImportFileParser.countItems(name, fileBytes, format),
           ),
         );
       }
@@ -186,7 +202,7 @@ class LibraryImport {
         await _importNamed(
           file.name,
           file.bytes,
-          detected,
+          file.source,
           report,
           onProgress: (processed, _) {
             onProgress?.call(offset + processed, total);
@@ -320,7 +336,11 @@ class LibraryImport {
         ? decoded['tv'] as List
         : const [];
 
-    final items = [...movies, ...shows];
+    final items = [
+      ...movies,
+      for (final entry in shows)
+        if (entry is Map) {'type': 'show', ...entry} else entry,
+    ];
 
     await _processConcurrently(
       items,
@@ -464,7 +484,7 @@ class LibraryImport {
     required bool forceRating,
     required bool forceWatched,
   }) async {
-    final type =
+    final rawType =
         (item['type'] as String?) ??
         (item['movie'] != null
             ? 'movie'
@@ -476,6 +496,7 @@ class LibraryImport {
             ? (item['media_type'] as String? ?? 'movie')
             : '');
 
+    final type = rawType == 'tv' ? 'show' : rawType;
     final movie = ImportFileParser.asMap(item['movie']);
     final show =
         ImportFileParser.asMap(item['show']) ??
@@ -492,7 +513,11 @@ class LibraryImport {
 
     var movieTmdb =
         ImportFileParser.tmdbId(movie) ?? ImportFileParser.tmdbId(item);
-    var showTmdb = ImportFileParser.tmdbId(show);
+    // A flat show export stores its ID on the entry. An episode's own
+    // ID identifies the episode and must never be used as a series ID.
+    var showTmdb =
+        ImportFileParser.tmdbId(show) ??
+        (type == 'show' ? ImportFileParser.tmdbId(item) : null);
 
     if (type == 'movie' && movieTmdb == null) {
       movieTmdb = await _searchTitle(

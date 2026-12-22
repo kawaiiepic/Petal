@@ -7,9 +7,20 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 export 'package:petal/api/library_import_session.dart' show importErrorMessage;
 
 class LibraryImportCard extends StatelessWidget {
-  const LibraryImportCard({super.key, this.session});
+  const LibraryImportCard({super.key, this.session, this.showHeading = true});
 
   final LibraryImportSession? session;
+  final bool showHeading;
+
+  static String _instructions(ImportSource source) => switch (source) {
+    ImportSource.auto =>
+      'Choose a ZIP, JSON or CSV export from Trakt, Letterboxd or Simkl.',
+    ImportSource.trakt => 'Choose a Trakt ZIP or a JSON file for your history, watchlist or ratings.',
+    ImportSource.letterboxd => 'Choose a Letterboxd ZIP or a CSV file for watched films, ratings or your watchlist.',
+    ImportSource.simkl =>
+      'Choose a Simkl JSON export with your movies and shows.',
+    ImportSource.generic => 'Choose a JSON list of titles with TMDB IDs.',
+  };
 
   static Future<LibraryExport?> _pick() async {
     final file = await FilePicker.pickFile(
@@ -36,41 +47,45 @@ class LibraryImportCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
-              Row(
-                spacing: 10,
-                children: [
-                  Icon(LucideIcons.import, size: 21, color: colors.primary),
-                  const Expanded(
-                    child: Text(
-                      'Import library',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 18,
+              if (showHeading)
+                Row(
+                  spacing: 10,
+                  children: [
+                    Icon(LucideIcons.import, size: 21, color: colors.primary),
+                    const Expanded(
+                      child: Text(
+                        'Import library',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 18,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
               if (!task.busy && message == null) ...[
                 Text(
-                  'Choose a ZIP, JSON or CSV export. Petal skips titles already in your library.',
+                  '${_instructions(task.source)} Petal skips titles already in your library.',
                   style: TextStyle(
                     color: colors.mutedForeground,
                     fontSize: 15,
                     height: 1.35,
                   ),
                 ),
-                PetalPicker<ImportSource>(
-                  title: 'Import source',
-                  value: task.source,
-                  options: const {
-                    ImportSource.auto: 'Auto detect',
-                    ImportSource.trakt: 'Trakt',
-                    ImportSource.letterboxd: 'Letterboxd',
-                    ImportSource.simkl: 'Simkl',
-                    ImportSource.generic: 'Generic JSON',
-                  },
-                  onChanged: task.selectSource,
+                Semantics(
+                  label: 'Import source',
+                  child: PetalPicker<ImportSource>(
+                    title: 'Import source',
+                    value: task.source,
+                    options: const {
+                      ImportSource.auto: 'Auto detect',
+                      ImportSource.trakt: 'Trakt',
+                      ImportSource.letterboxd: 'Letterboxd',
+                      ImportSource.simkl: 'Simkl',
+                      ImportSource.generic: 'Generic JSON',
+                    },
+                    onChanged: task.selectSource,
+                  ),
                 ),
                 PetalButton.primary(
                   leading: const Icon(LucideIcons.folderOpen, size: 18),
