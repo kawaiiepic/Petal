@@ -10,6 +10,41 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'support/recording_adapter.dart';
 
 void main() {
+  testWidgets(
+    'slow startup keeps the launch mark centered with reduced motion',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        const ShadcnApp(
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: Size(390, 844),
+              padding: EdgeInsets.only(top: 54, bottom: 34),
+              disableAnimations: true,
+            ),
+            child: SplashScreen(),
+          ),
+        ),
+      );
+      final logo = find.descendant(
+        of: find.byType(SplashScreen),
+        matching: find.byType(FadeTransition),
+      );
+      expect(tester.getCenter(logo), const Offset(195, 422));
+      expect(tester.widget<FadeTransition>(logo).opacity.value, 1);
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Connecting to Petal…'), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Connecting to Petal…'), findsOneWidget);
+      expect(tester.getCenter(logo), const Offset(195, 422));
+      expect(tester.widget<FadeTransition>(logo).opacity.value, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('startup stays retryable when profiles fail after verification', (
     tester,
   ) async {

@@ -412,7 +412,7 @@ class _PlayerControlsState extends State<PlayerControls> {
   @override
   Widget build(BuildContext context) {
     if (!init) {
-      return SplashScreen();
+      return const SplashScreen(status: 'Preparing playback…');
     }
 
     return Focus(
