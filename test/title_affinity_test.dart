@@ -3,19 +3,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/profile.dart';
-import 'package:petal/widgets/overview/why_youd_like_card.dart';
+import 'package:petal/widgets/overview/title_affinity.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 import 'support/recording_adapter.dart';
 
 void main() {
-  testWidgets('insights are on demand, cached, and scoped to the profile', (
+  testWidgets('insights are automatic, cached, and scoped to the profile', (
     tester,
   ) async {
     final adapter = RecordingAdapter()
       ..respond = (request) {
         expect(request.method, 'POST');
         expect(request.uri.path, '/media-insights/why-youd-like');
+        if (request.data['media_type'] == 'movie') {
+          return jsonBody({'error': 'Unavailable'}, status: 503);
+        }
         if (request.data['profile_id'] == 'secondary') {
           return jsonBody({
             'success': true,
@@ -49,26 +52,23 @@ void main() {
       dio.close();
     });
     Widget app(Widget child) => ShadcnApp(home: Center(child: child));
-    const card = WhyYoudLikeCard(tmdbId: 42, type: MediaType.show);
+    const card = TitleAffinity(tmdbId: 42, type: MediaType.show);
     await tester.pumpWidget(app(card));
-    expect(adapter.requests, isEmpty);
-    expect(find.textContaining('Looks for shared genres'), findsOneWidget);
-    await tester.tap(find.text('Find out why'));
+    expect(find.text('Find out why'), findsNothing);
     await tester.pumpAndSettle();
     expect(adapter.requests, hasLength(1));
     final reason = find.text(
-      'It shares Sci-Fi with A favorite, which you loved.',
+      'You loved A favorite. Both titles are tagged Sci-Fi.',
     );
     expect(reason, findsOneWidget);
-    expect(find.text('Based on your likes'), findsOneWidget);
+    expect(find.byType(Card), findsNothing);
 
     auth.setProfile(profile('secondary'));
     await tester.pump();
     expect(reason, findsNothing);
-    expect(find.text('Find out why'), findsOneWidget);
-    await tester.tap(find.text('Find out why'));
+    expect(find.text('Find out why'), findsNothing);
     await tester.pumpAndSettle();
-    expect(find.textContaining('No strong genre match yet'), findsOneWidget);
+    expect(find.textContaining('No strong genre match yet'), findsNothing);
     expect(reason, findsNothing);
 
     auth.setProfile(profile('primary'));
@@ -76,6 +76,18 @@ void main() {
     expect(reason, findsOneWidget);
     expect(adapter.requests, hasLength(2));
 
+    auth.setProfile(profile('secondary'));
+    await tester.pumpAndSettle();
+    expect(adapter.requests, hasLength(2));
+    expect(reason, findsNothing);
+    await tester.pumpWidget(
+      app(const TitleAffinity(tmdbId: 42, type: MediaType.movie)),
+    );
+    await tester.pumpAndSettle();
+    expect(adapter.requests, hasLength(3));
+    expect(find.byType(Card), findsNothing);
+    expect(find.byIcon(LucideIcons.heart), findsNothing);
+    expect(tester.takeException(), isNull);
     auth.setLoggedIn(null);
     await tester.pump();
     expect(find.text('Why you’d like it'), findsNothing);

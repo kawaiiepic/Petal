@@ -7,7 +7,7 @@ import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/widgets/overview/overview_platform_badge.dart';
 import 'package:petal/widgets/overview/watch_activity_panel.dart';
-import 'package:petal/widgets/overview/why_youd_like_card.dart';
+import 'package:petal/widgets/overview/title_affinity.dart';
 import 'package:petal/api/backend/backend_cache.dart';
 import 'package:petal/utils/watch_progress.dart';
 import 'package:petal/widgets/media/media_progress_bar.dart';
@@ -236,28 +236,29 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                         ),
                         const SizedBox(height: 12),
                       ],
-                      Row(
+                      Wrap(
                         spacing: 8,
+                        runSpacing: 6,
                         children: [
-                          Text(
-                            '${(movie != null ? movie.voteAverage * 10 : 80).toStringAsFixed(0)}% Match',
-                            style: TextStyle(
-                              color: Colors.green[400],
-                              fontWeight: FontWeight.w600,
-                              fontSize: AppTypography.labelSize,
+                          if (movie != null && movie.voteAverage > 0)
+                            Text(
+                              'TMDB ${movie.voteAverage.toStringAsFixed(1)}/10',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: AppTypography.labelSize,
+                              ),
                             ),
-                          ),
                           Text(
                             movie?.releaseDate.year.toString() ?? '2001',
                             style: TextStyle(
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.foreground,
                               fontSize: AppTypography.labelSize,
                             ),
                           ),
                           Text(
                             MediaFormatting.formatRuntime(movie?.runtime ?? 60),
                             style: TextStyle(
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.foreground,
                               fontSize: AppTypography.labelSize,
                             ),
                           ),
@@ -271,7 +272,7 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                           style: TextStyle(
                             fontSize: AppTypography.bodySize,
                             fontStyle: FontStyle.italic,
-                            color: Colors.white.withValues(alpha: 0.7),
+                            color: Theme.of(context).colorScheme.mutedForeground,
                           ),
                         ),
                       ],
@@ -300,12 +301,12 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                           'Directed by $director',
                           style: TextStyle(
                             fontSize: AppTypography.bodySize,
-                            color: Colors.white.withValues(alpha: 0.7),
+                            color: Theme.of(context).colorScheme.mutedForeground,
                           ),
                         ),
                       ],
                       if (movie != null)
-                        WhyYoudLikeCard(tmdbId: movie.id, type: MediaType.movie),
+                        TitleAffinity(tmdbId: movie.id, type: MediaType.movie),
                       const SizedBox(height: 24),
                       TrailersShelf(videos: movie?.videos?.results ?? const []),
                       const SizedBox(height: 20),

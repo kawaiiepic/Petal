@@ -4,9 +4,9 @@ import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
-/// Requests an explanation only when the viewer chooses to generate one.
-class WhyYoudLikeCard extends StatelessWidget {
-  const WhyYoudLikeCard({super.key, required this.tmdbId, required this.type});
+/// A short, optional connection to a favorite on the active profile.
+class TitleAffinity extends StatelessWidget {
+  const TitleAffinity({super.key, required this.tmdbId, required this.type});
 
   final int tmdbId;
   final MediaType type;
@@ -18,15 +18,12 @@ class WhyYoudLikeCard extends StatelessWidget {
       final scope = BackendApi.profileCacheKey;
       final profile = BackendApi.authState.selectedProfile?.id;
       if (scope == null || profile == null) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.only(top: 16),
-        child: _InsightCard(
-          key: ValueKey((scope, type, tmdbId)),
-          profile: profile,
-          scope: scope,
-          type: type,
-          tmdbId: tmdbId,
-        ),
+      return _InsightLine(
+        key: ValueKey((scope, type, tmdbId)),
+        profile: profile,
+        scope: scope,
+        type: type,
+        tmdbId: tmdbId,
       );
     },
   );
@@ -49,20 +46,22 @@ class _Insight {
           'rating': final String rating,
           'genres': final List<dynamic> genres,
         }
-        when title.isNotEmpty &&
+        when title.trim().isNotEmpty &&
+            (rating == 'love' || rating == 'like') &&
             genres.isNotEmpty &&
-            genres.every((g) => g is String)) {
+            genres.every((g) => g is String && g.trim().isNotEmpty)) {
       final verb = rating == 'love' ? 'loved' : 'liked';
+      final tags = genres.cast<String>().map((g) => g.trim()).toSet().take(2);
       return _Insight(
-        'It shares ${genres.join(', ')} with $title, which you $verb.',
+        'You $verb ${title.trim()}. Both titles are tagged ${tags.join(' and ')}.',
       );
     }
     throw const FormatException('Invalid insight reason');
   }
 }
 
-class _InsightCard extends StatefulWidget {
-  const _InsightCard({
+class _InsightLine extends StatefulWidget {
+  const _InsightLine({
     super.key,
     required this.profile,
     required this.scope,
@@ -76,36 +75,35 @@ class _InsightCard extends StatefulWidget {
   final int tmdbId;
 
   @override
-  State<_InsightCard> createState() => _InsightCardState();
+  State<_InsightLine> createState() => _InsightLineState();
 }
 
-class _InsightCardState extends State<_InsightCard> {
-  static final _cache = <(String, MediaType, int), (DateTime, _Insight)>{};
-  static const _cacheAge = Duration(hours: 1);
+class _InsightLineState extends State<_InsightLine> {
+  static final _cache = <(String, MediaType, int), (DateTime, _Insight?)>{};
+  static DateTime? _retryAfter;
   (String, MediaType, int) get _key =>
       (widget.scope, widget.type, widget.tmdbId);
 
   _Insight? _insight;
-  String? _message;
+
   CancelToken? _request;
 
   @override
   void initState() {
     super.initState();
     final cached = _cache.remove(_key);
-    if (cached != null && DateTime.now().difference(cached.$1) < _cacheAge) {
+    if (cached != null && DateTime.now().isBefore(cached.$1)) {
       _cache[_key] = cached;
       _insight = cached.$2;
+    } else if (_retryAfter == null || !DateTime.now().isBefore(_retryAfter!)) {
+      _generate();
     }
   }
 
   Future<void> _generate() async {
     if (_request != null || BackendApi.profileCacheKey != widget.scope) return;
     final request = CancelToken();
-    setState(() {
-      _request = request;
-      _message = null;
-    });
+    _request = request;
     try {
       final response = await BackendApi.dio.post<Map<String, dynamic>>(
         '${Api.ServerUrl}/media-insights/why-youd-like',
@@ -119,25 +117,18 @@ class _InsightCardState extends State<_InsightCard> {
       );
       final insight = _Insight.fromResponse(response.data);
       if (!mounted || BackendApi.profileCacheKey != widget.scope) return;
-      if (insight != null) {
-        _cache[_key] = (DateTime.now(), insight);
-        if (_cache.length > 48) _cache.remove(_cache.keys.first);
+      final ttl = insight == null
+          ? const Duration(minutes: 5)
+          : const Duration(hours: 1);
+      _cache[_key] = (DateTime.now().add(ttl), insight);
+      if (_cache.length > 48) _cache.remove(_cache.keys.first);
+      if (insight != null) setState(() => _insight = insight);
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 429) {
+        _retryAfter = DateTime.now().add(const Duration(minutes: 1));
       }
-      setState(() {
-        _insight = insight;
-        if (insight == null) {
-          _message = 'No strong genre match yet. Like or love more titles to help Petal find a connection.';
-        }
-      });
-    } catch (error) {
-      if (!mounted || BackendApi.profileCacheKey != widget.scope) return;
-      setState(() {
-        _message = error is DioException && error.response?.statusCode == 429
-            ? 'Please wait a minute before trying again.'
-            : 'Could not find a reason right now. Try again later.';
-      });
-    } finally {
-      if (mounted) setState(() => _request = null);
+    } on FormatException {
+      // Optional metadata should never replace the overview with an error.
     }
   }
 
@@ -148,26 +139,29 @@ class _InsightCardState extends State<_InsightCard> {
   }
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Column(
-      spacing: 8,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Why you’d like it').semiBold(),
-        if (_insight case final insight?) ...[
-          Text(insight.text),
-          const Text('Based on your likes').muted(),
-        ] else ...[
-          const Text(
-            'Looks for shared genres in up to four titles you recently liked or loved.',
-          ).muted(),
-          if (_message case final message?) Text(message),
-          OutlineButton(
-            onPressed: _request == null ? _generate : null,
-            child: Text(_request == null ? 'Find out why' : 'Finding a match…'),
+  Widget build(BuildContext context) {
+    final insight = _insight;
+    if (insight == null) return const SizedBox.shrink();
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Icon(LucideIcons.heart, size: 16, color: colors.mutedForeground),
+          Expanded(
+            child: Text(
+              insight.text,
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.35,
+                color: colors.mutedForeground,
+              ),
+            ),
           ),
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }

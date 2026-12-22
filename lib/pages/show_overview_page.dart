@@ -33,7 +33,7 @@ import 'package:petal/widgets/overview/episode_portrait_card.dart';
 import 'package:petal/widgets/media/media_shelf.dart';
 import 'package:petal/widgets/overview/overview_hero_actions.dart';
 import 'package:petal/widgets/overview/title_comments.dart';
-import 'package:petal/widgets/overview/why_youd_like_card.dart';
+import 'package:petal/widgets/overview/title_affinity.dart';
 import 'package:petal/widgets/overview/season_dropdown.dart';
 import 'package:petal/widgets/overview/show_recommendation_card.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -365,25 +365,25 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                         runSpacing: 6,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(
-                            '${(show != null ? show.voteAverage * 10 : 80).toStringAsFixed(0)}% Match',
-                            style: TextStyle(
-                              color: Colors.green[400],
-                              fontWeight: FontWeight.w600,
-                              fontSize: AppTypography.labelSize,
+                          if (show != null && show.voteAverage > 0)
+                            Text(
+                              'TMDB ${show.voteAverage.toStringAsFixed(1)}/10',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: AppTypography.labelSize,
+                              ),
                             ),
-                          ),
                           Text(
                             show?.firstAirDate.split('-').firstOrNull ?? '2001',
                             style: TextStyle(
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.foreground,
                               fontSize: AppTypography.labelSize,
                             ),
                           ),
                           Text(
                             "${show?.seasons.length ?? '20'} ${show == null || show.seasons.length > 1 ? "Seasons" : "Season"}",
                             style: TextStyle(
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.foreground,
                               fontSize: AppTypography.labelSize,
                             ),
                           ),
@@ -394,7 +394,7 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                                 show == null ? 20 : show.episodeRunTime.firstOrNull ??
                                   show.lastEpisodeToAir?.runtime ?? 0,
                               ),
-                              style: TextStyle(color: Colors.white, fontSize: AppTypography.labelSize),
+                              style: TextStyle(color: Theme.of(context).colorScheme.foreground, fontSize: AppTypography.labelSize),
                             ),
                           if (show != null && show.status.trim().isNotEmpty)
                             Text(show.status,
@@ -410,7 +410,7 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                           style: TextStyle(
                             fontSize: AppTypography.bodySize,
                             fontStyle: FontStyle.italic,
-                            color: Colors.white.withValues(alpha: 0.7),
+                            color: Theme.of(context).colorScheme.mutedForeground,
                           ),
                         ),
                       ],
@@ -434,7 +434,7 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                           ],
                         ),
                       if (show != null)
-                        WhyYoudLikeCard(tmdbId: show.id, type: MediaType.show),
+                        TitleAffinity(tmdbId: show.id, type: MediaType.show),
                       const SizedBox(height: 32),
                       Skeleton.keep(
                         child: Row(
