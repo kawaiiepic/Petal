@@ -11,6 +11,8 @@ import 'package:petal/models/catalog_item.dart';
 import 'package:petal/models/episode.dart';
 import 'package:petal/models/stream_item.dart';
 
+typedef SourceResults = ({List<StreamItem> streams, int providers, int failed});
+
 class StreamApi {
   static Map<String, dynamic> _asMap(dynamic data) {
     if (data is Map<String, dynamic>) return data;
@@ -22,54 +24,46 @@ class StreamApi {
   static Future<List<StreamItem>> fetchStreams(
     String imdbId,
     Episode? episode,
-  ) async {
-    final addons = await ApiCache.getAddons();
-    addons.forEach((addon) {
-      print(addon.enabledResources);
-    });
-    final streamAddons = addons
-        .where((a) => a.enabledResources.contains('stream'))
-        .toList();
+  ) async => (await discover(imdbId, episode)).streams;
 
+  static Future<SourceResults> discover(String imdbId, Episode? episode) async {
+    final addons = (await ApiCache.getAddons())
+        .where((a) => a.enabledResources.contains('stream')).toList();
     final type = episode != null ? 'series' : 'movie';
     final id = episode != null
         ? '$imdbId:${episode.seasonNumber}:${episode.episodeNumber}'
         : imdbId;
-
     final results = await Future.wait(
-      streamAddons.map((addon) => _fetchFromAddon(addon, type, id, episode)),
+      addons.map((addon) => _fetchFromAddon(addon, type, id)),
     );
-
-    final expanded = results.expand((s) => s).toList();
-
-    if (expanded.isEmpty) {
-      print("No Streams found");
-    }
-
-    return expanded;
+    return (
+      providers: addons.length,
+      failed: results.where((result) => result == null).length,
+      streams: [for (final result in results) ...?result],
+    );
   }
 
-  static Future<List<StreamItem>> _fetchFromAddon(
-    Addon addon,
-    String type,
-    String id,
-    Episode? episode,
+  // A failed request is distinct from a provider returning no matches.
+  static Future<List<StreamItem>?> _fetchFromAddon(
+    Addon addon, String type, String id,
   ) async {
     try {
       final url = '${addon.baseUrl}/stream/$type/$id.json';
-
       final res = await BackendApi.dio.get(QueryProxy.wrap(url));
-
-      if (res.statusCode != 200) return [];
-
-      final data = _asMap(res.data);
-      final streams = (data['streams'] as List? ?? [])
-          .map((s) => StreamItem.fromJson(s, addon))
-          .toList();
-
+      if (res.statusCode != 200) return null;
+      final rows = _asMap(res.data)['streams'];
+      if (rows is! List) return null;
+      final streams = <StreamItem>[];
+      for (final row in rows.whereType<Map<String, dynamic>>()) {
+        final url = row['url'] ?? row['externalUrl'];
+        if (url is! String || url.trim().isEmpty) continue;
+        if ((row['name'] ?? '') is! String ||
+            (row['title'] ?? row['description'] ?? '') is! String) continue;
+        streams.add(StreamItem.fromJson(row, addon));
+      }
       return streams;
     } catch (_) {
-      return [];
+      return null;
     }
   }
 

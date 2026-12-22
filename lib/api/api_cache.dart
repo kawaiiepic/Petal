@@ -34,7 +34,13 @@ class ApiCache {
   static Future<List<Addon>> getAddons() {
     onAuthChanged();
     if (_addonAccountId == null) return Future.value(const <Addon>[]);
-    return _addonsFuture ??= BackendApi.fetchUserAddons();
+    if (_addonsFuture != null) return _addonsFuture!;
+    final request = BackendApi.fetchUserAddons();
+    _addonsFuture = request;
+    request.then<void>((_) {}, onError: (Object error) {
+      if (identical(_addonsFuture, request)) _addonsFuture = null;
+    });
+    return request;
   }
 
   static Future<List<Addon>> getCatalogAddons() async {

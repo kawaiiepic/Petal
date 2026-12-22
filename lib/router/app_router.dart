@@ -240,7 +240,7 @@ class AppRouter {
           final movieId = state.uri.queryParameters['movie'];
           final download = state.uri.queryParameters['download'] == '1';
           return EpisodeSheetPage(
-            key: state.pageKey,
+            key: ValueKey((state.pageKey, state.uri)),
             label: 'source picker',
             maxWidth: 620,
             builder: (_) => StreamsPage(
@@ -266,7 +266,7 @@ class AppRouter {
           final episode =
               int.tryParse(state.uri.queryParameters['e'] ?? '') ?? 1;
           return EpisodeSheetPage(
-            key: state.pageKey,
+            key: ValueKey((state.pageKey, state.uri)),
             builder: (controller) => EpisodeDetailPage(
               tmdbId: tmdb,
               season: season,

@@ -10,6 +10,13 @@ class StreamItem {
   final DownloadEntry? download;
   bool get isLocal => Uri.tryParse(url)?.scheme == 'file';
 
+  String get providerName {
+    final label = addon.manifest?['name'];
+    if (label is String && label.trim().isNotEmpty) return label.trim();
+    final host = Uri.tryParse(addon.baseUrl)?.host;
+    return host != null && host.isNotEmpty ? host : 'Source';
+  }
+
   // Optional parsed fields
   final int? season;
   final int? episode;

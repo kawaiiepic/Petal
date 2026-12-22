@@ -31,40 +31,87 @@ class StreamTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final logo = stream.addon.manifest?['logo'];
-    final fallback = Icon(stream.external ? LucideIcons.externalLink : LucideIcons.server,
-      size: 22, color: colors.mutedForeground);
+    final name = stream.name.trim().isEmpty
+        ? stream.providerName
+        : stream.name.trim();
+    final lines = stream.title
+        .split('\n')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty && s != name)
+        .toList();
+    final file =
+        lines.isNotEmpty &&
+            RegExp(
+              r'\.(mp4|mkv|mov|avi|webm|m4v)$',
+              caseSensitive: false,
+            ).hasMatch(lines.first)
+        ? lines.removeAt(0)
+        : null;
+    final action = download
+        ? 'Download'
+        : stream.external
+        ? 'Open externally'
+        : 'Play';
     return PetalButton.card(
-      child: Row(
+      trailing: Icon(
+        download
+            ? LucideIcons.download
+            : stream.external
+            ? LucideIcons.externalLink
+            : LucideIcons.play,
+        semanticLabel: action,
+        size: 20,
+        color: colors.primary,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 5,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox.square(
-              dimension: 42,
-              child: logo is String && logo.isNotEmpty
-                  ? CachedNetworkImage(imageUrl: logo, fit: BoxFit.contain,
-                      errorWidget: (_, _, _) => fallback,
-                      placeholder: (_, _) => fallback)
-                  : fallback,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
             children: [
-              Text(stream.name.trim().isEmpty ? 'Source' : stream.name,
-                style: TextStyle(color: colors.foreground, fontSize: 14,
-                  fontWeight: FontWeight.w600)),
-              if (stream.title.trim().isNotEmpty && stream.title != stream.name) ...[
-                const SizedBox(height: 4),
-                Text(stream.title, style: TextStyle(color: colors.mutedForeground,
-                  fontSize: 12, height: 1.4)),
-              ],
+              if (logo is String && logo.isNotEmpty)
+                CachedNetworkImage(
+                  imageUrl: logo,
+                  width: 22,
+                  height: 22,
+                  fit: BoxFit.contain,
+                  imageBuilder: (_, provider) => Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Image(image: provider),
+                  ),
+                  errorWidget: (_, _, _) => const SizedBox.shrink(),
+                ),
+              Expanded(
+                child: Text(
+                  name,
+                  style: TextStyle(
+                    color: colors.foreground,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ],
-          )),
-          const SizedBox(width: 10),
-          Icon(download ? LucideIcons.download : stream.external
-              ? LucideIcons.externalLink : LucideIcons.play,
-            size: 18, color: colors.foreground),
+          ),
+          if (lines.isNotEmpty)
+            Text(
+              lines.join('\n'),
+              style: TextStyle(
+                color: colors.mutedForeground,
+                fontSize: 14,
+                height: 1.35,
+              ),
+            ),
+          if (file != null)
+            Text(
+              file.replaceAll('.', '.\u200b'),
+              semanticsLabel: file,
+              style: TextStyle(
+                color: colors.mutedForeground,
+                fontSize: 13,
+                height: 1.3,
+              ),
+            ),
         ],
       ),
       onPressed: () async {
@@ -106,8 +153,15 @@ class StreamTile extends StatelessWidget {
               : '$mediaTitle${episodeTitle == null ? '' : ' — $episodeTitle'}',
         ))
           return;
-        if (stream.external) return;
         if (!context.mounted) return;
+        if (stream.external) {
+          showToast(
+            context: context,
+            builder: (context, overlay) =>
+                const Text('Couldn’t open this link. Try another source.'),
+          );
+          return;
+        }
         if (episode != null) {
           context.pushReplacement(
             '/player?media=$tmdbId&s=${episode?.seasonNumber}&e=${episode?.episodeNumber}',
