@@ -44,6 +44,7 @@ class LibraryApi {
   static Future<List<Map<String, dynamic>>> _fetch(String profileId) async {
     final response = await BackendApi.dio.get(
       '${Api.ServerUrl}/track/library/$profileId',
+      options: BackendApi.datasetOptions,
     );
     final result = response.data['result'] as List? ?? const [];
     return result.map((e) => Map<String, dynamic>.from(e as Map)).toList();

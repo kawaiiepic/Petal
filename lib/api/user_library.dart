@@ -75,7 +75,7 @@ class UserLibrary {
         .toList();
   }
 
-  static Future<void> load({bool force = false}) async {
+  static Future<void> load({bool force = false, bool requireSuccess = false}) async {
     if (!_listening) {
       _listening = true;
       LibraryApi.updated.addListener(() => load());
@@ -120,6 +120,7 @@ class UserLibrary {
         watchlist.value = nextWatchlist;
       if (!mapEquals(ratings.value, nextRatings)) ratings.value = nextRatings;
     } catch (_) {
+      if (requireSuccess) rethrow;
       // Retain already displayed values on a transient failure; the next call retries.
     }
   }

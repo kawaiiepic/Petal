@@ -1,0 +1,95 @@
+import 'package:petal/models/imports/library_import_report.dart';
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:petal/api/backend/backend_api.dart';
+import 'package:petal/api/library_import.dart';
+import 'package:petal/models/profile.dart';
+import 'package:petal/widgets/library_import_card.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/recording_adapter.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
+  BackendApi.dio = Dio();
+  var id = 0;
+  late RecordingAdapter adapter;
+  late String timeoutAt;
+  setUp(() {
+    timeoutAt = '';
+    adapter = RecordingAdapter()
+      ..respond = (request) {
+        final path = request.uri.path;
+        if (path.startsWith('/sync/')) return jsonBody({}, status: 404);
+        if (request.method == 'GET') {
+          expect(request.receiveTimeout, const Duration(minutes: 1));
+        }
+        if (timeoutAt.isNotEmpty && path.contains(timeoutAt)) {
+          throw DioException(
+            requestOptions: request,
+            type: DioExceptionType.receiveTimeout,
+          );
+        }
+        return jsonBody({'result': []});
+      };
+    BackendApi.dio.httpClientAdapter = adapter;
+    BackendApi.authState.setLoggedIn({'id': 'reader'});
+    BackendApi.authState.setProfile(
+      Profile(id: 'test${++id}', userId: 'reader', name: 'Alex', createdAt: ''),
+    );
+  });
+
+  Future<LibraryImportReport> runImport() => LibraryImport.importFile(
+    name: 'watchlist.json',
+    bytes: Uint8List.fromList(utf8.encode('[{"tmdb_id":42}]')),
+  );
+  Iterable<RequestOptions> writes() =>
+      adapter.requests.where((r) => r.method == 'PUT');
+
+  for (final path in ['/track/states/', '/track/library/']) {
+    test('timeout checking $path stops before any writes', () async {
+      timeoutAt = path;
+      try {
+        await runImport();
+        fail('Expected a timeout');
+      } on DioException catch (error) {
+        expect(importErrorMessage(error), contains('Nothing was imported'));
+        expect(importErrorMessage(error), isNot(contains('DioException')));
+      }
+      expect(writes(), isEmpty);
+    });
+  }
+
+  test(
+    'timeout after a write retains the result and never resubmits it',
+    () async {
+      timeoutAt = '/track/continue/';
+      final report = await runImport();
+      expect(report.refreshPending, isTrue);
+      expect(report.watchlisted, 1);
+      expect(report.summary, contains('couldn’t refresh'));
+      expect(writes(), hasLength(1));
+    },
+  );
+
+  test('unconfirmed write is distinct from an unsupported entry', () async {
+    timeoutAt = '/movie/42';
+    final report = await runImport();
+    expect(report.unconfirmed, 1);
+    expect(report.skipped, 0);
+    expect(report.watchlisted, 0);
+    expect(writes(), hasLength(1));
+  });
+
+  test('parallel imports cannot submit the same file twice', () async {
+    final first = runImport();
+    await expectLater(runImport(), throwsA(isA<ImportInProgress>()));
+    await first;
+    expect(writes(), hasLength(1));
+  });
+}

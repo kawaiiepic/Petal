@@ -312,7 +312,7 @@ class BackendApi {
     if (authState.selectedProfile == null) return [];
     final url =
         '${Api.ServerUrl}/track/continue/${authState.selectedProfile?.id}';
-    final response = await dio.get(url);
+    final response = await dio.get(url, options: datasetOptions);
 
     final items = (response.data['result'] as List<dynamic>)
         .map((e) => ContinueWatchingItem.fromJson(e as Map<String, dynamic>))
@@ -320,6 +320,9 @@ class BackendApi {
 
     return items;
   }
+
+  // Large profile snapshots can take longer than individual interactive requests.
+  static Options get datasetOptions => Options(receiveTimeout: const Duration(minutes: 1));
 
   static Future<List<WatchHistoryItem>> watchHistory() async {
     final profile = profileCacheKey;
@@ -331,6 +334,7 @@ class BackendApi {
     do {
       if (profileCacheKey != profile) return [];
       final response = await dio.get('${Api.ServerUrl}/track/states/$id',
+        options: datasetOptions,
         queryParameters: {'limit': 200, if (cursor != null) 'cursor': cursor});
       if (profileCacheKey != profile) return [];
       items.addAll((response.data['result'] as List)

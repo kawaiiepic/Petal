@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -16,6 +18,15 @@ import 'package:petal/models/library/title_rating.dart';
 import 'package:petal/models/media_type.dart';
 
 class LibraryImport {
+  static String? _activeProfile;
+
+  static void _checkProfile() {
+    if (_activeProfile == null ||
+        _activeProfile != BackendApi.profileCacheKey) {
+      throw const ImportProfileChanged();
+    }
+  }
+
   static const int _concurrency = 4;
 
   static final Set<int> _watchedMovies = {};
@@ -60,7 +71,8 @@ class LibraryImport {
     Future<void> worker() async {
       while (true) {
         // No await between checking and claiming an index.
-        if (next >= total) return;
+        if (next >= total || _activeProfile != BackendApi.profileCacheKey)
+          return;
         final index = next++;
 
         try {
@@ -85,8 +97,27 @@ class LibraryImport {
     ImportSource source = ImportSource.auto,
     ImportProgressCallback? onProgress,
   }) async {
-    await BackendCache.fetchWatchHistory();
-    await UserLibrary.load();
+    if (_activeProfile != null) throw const ImportInProgress();
+    _activeProfile = BackendApi.profileCacheKey;
+    try {
+      _checkProfile();
+      return await _run(name, bytes, source, onProgress);
+    } finally {
+      _activeProfile = null;
+    }
+  }
+
+  static Future<LibraryImportReport> _run(
+    String name,
+    Uint8List bytes,
+    ImportSource source,
+    ImportProgressCallback? onProgress,
+  ) async {
+    await Future.wait([
+      BackendCache.fetchWatchHistory(force: true),
+      UserLibrary.load(force: true, requireSuccess: true),
+    ]);
+    _checkProfile();
 
     _watchedMovies.clear();
     _watchedEpisodes.clear();
@@ -152,12 +183,18 @@ class LibraryImport {
       await _importNamed(name, bytes, detected, report, onProgress: onProgress);
     }
 
-    await BackendCache.fetchWatchHistory(force: true);
-    await BackendCache.fetchContinueWatching(force: true);
-    await UserLibrary.load(force: true);
-
-    // Refresh indexes for any later import in this process.
-    _buildWatchedIndexes();
+    _checkProfile();
+    // A failed read after the writes must never prompt another upload.
+    try {
+      await Future.wait([
+        BackendCache.fetchWatchHistory(force: true),
+        BackendCache.fetchContinueWatching(force: true),
+        UserLibrary.load(force: true, requireSuccess: true),
+      ]);
+    } catch (_) {
+      report.refreshPending = true;
+    }
+    _checkProfile();
 
     return report;
   }
@@ -232,6 +269,8 @@ class LibraryImport {
             forceRating: hint.contains('rating'),
             forceWatched: hint.contains('history') || hint.contains('watched'),
           );
+        } on DioException {
+          report.unconfirmed++;
         } catch (_) {
           report.skipped++;
         }
@@ -293,6 +332,8 @@ class LibraryImport {
                 status.contains('watched') ||
                 item['last_watched'] != null,
           );
+        } on DioException {
+          report.unconfirmed++;
         } catch (_) {
           report.skipped++;
         }
@@ -390,6 +431,8 @@ class LibraryImport {
               await _markRating(tmdbId, MediaType.movie, scaled, report);
             }
           }
+        } on DioException {
+          report.unconfirmed++;
         } catch (_) {
           report.skipped++;
         }
@@ -578,6 +621,7 @@ class LibraryImport {
     }
 
     try {
+      _checkProfile();
       await BackendApi.setProgress(
         tmdbId,
         type,
@@ -610,6 +654,7 @@ class LibraryImport {
     }
 
     try {
+      _checkProfile();
       await BackendApi.setProgress(
         tmdbId,
         MediaType.show,
@@ -640,6 +685,7 @@ class LibraryImport {
     }
 
     try {
+      _checkProfile();
       await LibraryApi.upsert(
         tmdbId: tmdbId,
         mediaType: type,
@@ -647,6 +693,7 @@ class LibraryImport {
         merge: true,
       );
 
+      _checkProfile();
       UserLibrary.watchlist.value = {
         ...UserLibrary.watchlist.value,
         '${type.name}:$tmdbId',
@@ -675,6 +722,7 @@ class LibraryImport {
     try {
       final rating = value >= 8 ? TitleRating.love : TitleRating.like;
 
+      _checkProfile();
       await LibraryApi.upsert(
         tmdbId: tmdbId,
         mediaType: type,
@@ -682,6 +730,7 @@ class LibraryImport {
         merge: true,
       );
 
+      _checkProfile();
       UserLibrary.ratings.value = {
         ...UserLibrary.ratings.value,
         '${type.name}:$tmdbId': rating,
@@ -721,4 +770,12 @@ class LibraryImport {
 
     return (results.first['id'] as num?)?.toInt();
   }
+}
+
+class ImportInProgress implements Exception {
+  const ImportInProgress();
+}
+
+class ImportProfileChanged implements Exception {
+  const ImportProfileChanged();
 }
