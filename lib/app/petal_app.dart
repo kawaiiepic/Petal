@@ -27,23 +27,6 @@ class PetalApp extends StatefulWidget {
 
 class _PetalAppState extends State<PetalApp> {
   @override
-  void initState() {
-    super.initState();
-    Api.initApi();
-    InvitePush.instance.start(() {
-      final router = AppRouter.appRouter;
-      if (router.state.uri.path != '/notifications') router.push('/notifications');
-    });
-    RetainedPlayer.instance.bindAuth();
-  }
-
-  @override
-  void dispose() {
-    InvitePush.instance.stop();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
 
 

@@ -1,3 +1,10 @@
+import 'dart:async';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
+import 'package:dio/dio.dart';
+import 'package:petal/models/profile.dart';
+import 'package:petal/router/app_router.dart';
+import '../test/support/recording_adapter.dart';
 import 'package:petal/router/petal_links.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:petal/api/offline_progress_sync.dart';
@@ -24,12 +31,31 @@ void main(List<String> args) async {
   await UserLibrary.load();
   await DownloadManager.load();
   await OfflineProgressSync.instance.load();
-  OfflineProgressSync.instance.start(
-    online: () => BackendApi.profileCacheKey != null,
-  );
 
+  BackendApi.dio = Dio()..httpClientAdapter = (RecordingAdapter()..respond=(request){
+    if(request.uri.path.contains('/watch-parties/friends/'))return jsonBody({'friends':[{'name':'Hana Park','id':'p1'},{'name':'Alexander Delacroix-Williams','id':'p2','invited':1},{'name':'Maya','id':'p3'}],'invitations':[{'name':'Charlotte Alexandra Diaz','code':'BBBBBBBBBBBB'}],'hosting':'AAAAAAAAAAAA'});
+    return jsonBody({'result':[]});
+  });
+  BackendApi.authState.setLoggedIn({'id':'reader'});
+  BackendApi.authState.setProfile(Profile(id:'me',name:'Mia',userId:'reader',createdAt:''));
+  BackendApi.authState.setInitializing(false);
+  AppRouter.appRouter.go('/downloads');
+  final dir=await getApplicationDocumentsDirectory();
+  final next=File('${dir.path}/next');
+  final ready=File('${dir.path}/ready');
+  var previous='';
+  Timer.periodic(const Duration(milliseconds:300),(_)async{
+    if(!next.existsSync())return;
+    final path=next.readAsStringSync().trim();
+    if(!path.startsWith('/')||previous==path)return;
+    previous=path;
+    AppRouter.appRouter.go(path);
+    await WidgetsBinding.instance.endOfFrame;
+    await Future<void>.delayed(const Duration(milliseconds:1900));
+    ready.writeAsStringSync(path);
+  });
   MediaKit.ensureInitialized();
-  Discord.init();
+
 
   GoRouter.optionURLReflectsImperativeAPIs = true;
   runApp(LiquidGlassWidgets.wrap(
