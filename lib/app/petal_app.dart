@@ -1,3 +1,4 @@
+import 'package:petal/theme/status_bar.dart';
 import 'package:petal/api/invite_push.dart';
 import 'package:petal/api/retained_player.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
@@ -74,7 +75,10 @@ class _PetalAppState extends State<PetalApp> {
                     data: const glass.GlassThemeData.ios27().copyWith(
                       brightness: scheme.brightness,
                     ),
-                    child: DrawerOverlay(child: child!),
+                    child: PetalStatusBar(
+                      brightness: scheme.brightness,
+                      child: DrawerOverlay(child: child!),
+                    ),
                   ),
                 );
               },
