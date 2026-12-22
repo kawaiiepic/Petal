@@ -1,3 +1,4 @@
+import 'package:petal/router/editable_cupertino_page.dart';
 import 'package:petal/navigation/navigation_shortcuts.dart';
 import 'package:petal/models/watch_session.dart';
 import 'package:petal/pages/friends_page.dart';
@@ -52,6 +53,9 @@ Page<void> _navigationPage(BuildContext context, GoRouterState state, Widget chi
   if (slide != null) return slide.page(state, child);
   if (!TvLayout.isCompact(context)) {
     return NavbarSlide.fromRight.page(state, child, animateBack: true);
+  }
+  if (child is SettingsPage && child.category == SettingsCategory.playback) {
+    return EditableCupertinoPage(key: state.pageKey, child: NavigationBackground(child: child));
   }
   return CupertinoPage<void>(key: state.pageKey, child: NavigationBackground(child: child));
 }
@@ -168,6 +172,8 @@ class AppRouter {
           for (final category in SettingsCategory.values)
             GoRoute(
               path: category.path,
+              onExit: category == SettingsCategory.playback
+                  ? SettingsPage.allowPlaybackExit : null,
               pageBuilder: (context, state) =>
                   _navigationPage(context, state, SettingsPage(category: category)),
             ),

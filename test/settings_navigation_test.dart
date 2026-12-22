@@ -123,7 +123,7 @@ void main() {
     await draw();
     expect(router.state.uri.path, '/settings');
     await tester.ensureVisible(find.text('Playback'));
-    await tester.tap(find.text('Playback'));
+    await tester.tap(find.text('Playback').hitTestable());
     await draw();
     expect(router.state.uri.path, '/settings/playback');
     expect(find.bySemanticsLabel('Back'), findsNothing);
@@ -133,6 +133,12 @@ void main() {
     await tester.tap(find.byIcon(LucideIcons.plus).first);
     await draw();
     expect(find.text('Save').hitTestable(), findsOneWidget);
+    await tester.tap(search);
+    await draw();
+    expect(find.text('Discard playback changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await draw();
+    expect(router.state.uri.path, '/settings/playback');
     await tester.tap(find.text('Save'));
     await draw();
     expect(PlaybackPreferences.instance.subtitleDelay, .1);
@@ -140,6 +146,16 @@ void main() {
     expect(search.hitTestable(), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await draw();
+    expect(find.text('Settings & About').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Playback').hitTestable());
+    await draw();
+    await tester.tap(find.byIcon(LucideIcons.plus).first);
+    await draw();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await draw();
+    await tester.tap(find.text('Discard changes'));
+    await draw();
+    expect(PlaybackPreferences.instance.subtitleDelay, .1);
     expect(find.text('Settings & About').hitTestable(), findsOneWidget);
     await tester.tap(search);
     await draw();

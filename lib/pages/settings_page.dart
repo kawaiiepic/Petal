@@ -1,3 +1,5 @@
+import 'package:petal/router/editable_cupertino_page.dart';
+import 'package:petal/widgets/ios/confirm_change.dart';
 import 'package:petal/widgets/downloads/download_network_card.dart';
 import 'package:petal/api/external_player.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -63,6 +65,29 @@ class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, this.category});
   final SettingsCategory? category;
 
+  // GoRouter handles both a route pop and a switch to a different dock tab.
+  // Only mounted editors with changes register here. Never block sign-out.
+  static final _edited = <_SettingsPageState>{};
+  static Future<bool> allowPlaybackExit(BuildContext context, GoRouterState route) async {
+    if (!BackendApi.authState.loggedIn || _edited.isEmpty) return true;
+    final editor = _edited.where((state) {
+      final page = ModalRoute.of(state.context)?.settings;
+      return page is Page && page.key == route.pageKey;
+    }).lastOrNull;
+    if (editor == null) return true;
+    if (editor._confirmingExit) return false;
+    editor._confirmingExit = true;
+    EditableCupertinoPage.restore(editor.context);
+    try {
+      return await confirmChange(editor.context,
+        title: 'Discard playback changes?',
+        message: 'Keep editing to save your changes before leaving.',
+        confirm: 'Discard changes', cancel: 'Keep editing');
+    } finally {
+      editor._confirmingExit = false;
+    }
+  }
+
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
@@ -72,6 +97,7 @@ class _SettingsPageState extends State<SettingsPage> {
   late final Future<PackageInfo> _packageInfo;
   bool _clearingCache = false;
   VoidCallback? _savePlayback;
+  bool _confirmingExit = false;
 
   @override
   void initState() {
@@ -168,6 +194,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   void dispose() {
+    SettingsPage._edited.remove(this);
     BackendApi.authState.removeListener(_authChanged);
     super.dispose();
   }
@@ -422,7 +449,13 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
       PlaybackPreferencesCard(
         onSaveAvailable: (save) {
-          if (mounted && _savePlayback != save) setState(() => _savePlayback = save);
+          if (!mounted || _savePlayback == save) return;
+          if (save == null) {
+            SettingsPage._edited.remove(this);
+          } else {
+            SettingsPage._edited.add(this);
+          }
+          setState(() => _savePlayback = save);
         },
       ),
     ],
