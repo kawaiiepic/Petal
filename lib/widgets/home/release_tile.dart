@@ -13,8 +13,10 @@ class ReleaseTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final movie = item.type == MediaType.movie;
+    final largeText = MediaQuery.textScalerOf(context).scale(15) > 20;
+    final episodeTitle = item.episodeName.trim();
     final colors = Theme.of(context).colorScheme;
-    return PetalButton.secondary(
+    return PetalButton.card(
       onPressed: () => context.push(
         movie
             ? '/movie?tmdb=${item.tmdbId}'
@@ -23,35 +25,46 @@ class ReleaseTile extends StatelessWidget {
       child: Row(
         spacing: 10,
         children: [
-          if (item.image != null)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: SizedBox(
-                width: 52,
-                height: 34,
-                child: MediaArtwork(imageUrl: item.image),
-              ),
-            )
-          else
-            Icon(movie ? LucideIcons.film : LucideIcons.tv, size: 20),
+          if (!largeText)
+            if (item.image != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: SizedBox(
+                  width: 52,
+                  height: 34,
+                  child: MediaArtwork(imageUrl: item.image),
+                ),
+              )
+            else
+              Icon(movie ? LucideIcons.film : LucideIcons.tv, size: 20),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.showName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  movie
-                      ? 'Movie premiere'
-                      : 'S${item.season} · E${item.episode} · ${item.episodeName}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: colors.mutedForeground),
-                ),
-              ],
+            child: DefaultTextStyle(
+              style: TextStyle(color: colors.foreground),
+              maxLines: largeText ? null : 2,
+              overflow: largeText
+                  ? TextOverflow.visible
+                  : TextOverflow.ellipsis,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.showName,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    movie
+                        ? 'Movie premiere'
+                        : 'S${item.season} · E${item.episode}${episodeTitle.isEmpty ? '' : ' · $episodeTitle'}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: colors.mutedForeground,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const Icon(LucideIcons.chevronRight, size: 16),

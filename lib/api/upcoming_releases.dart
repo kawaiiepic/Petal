@@ -13,6 +13,11 @@ class UpcomingReleases {
   static final ValueNotifier<List<UpcomingItem>> items = ValueNotifier(
     const [],
   );
+  static const daysAhead = 45;
+
+  static DateTime lastDay(DateTime today) =>
+      DateTime(today.year, today.month, today.day + daysAhead);
+
   static Future<void>? _inFlight;
   static String? _profileKey;
 
@@ -54,12 +59,9 @@ class UpcomingReleases {
       return;
     }
 
-    final today = DateTime(
-      DateTime.now().year,
-      DateTime.now().month,
-      DateTime.now().day,
-    );
-    final cutoff = today.add(const Duration(days: 45));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final cutoff = lastDay(today);
     final found = <UpcomingItem>[];
 
     var complete = true;

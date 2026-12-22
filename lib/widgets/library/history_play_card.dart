@@ -64,6 +64,7 @@ class _HistoryPlayCardState extends State<HistoryPlayCard> {
     final item = play.item;
     final plays = widget.plays;
     final colors = Theme.of(context).colorScheme;
+    final largeText = MediaQuery.textScalerOf(context).scale(16) > 21;
     final muted = TextStyle(fontSize: 13, color: colors.mutedForeground);
     return FutureBuilder<Object>(
       future: _metadata,
@@ -104,34 +105,35 @@ class _HistoryPlayCardState extends State<HistoryPlayCard> {
               Row(
                 spacing: 12,
                 children: [
-                  SizedBox(
-                    width: 72,
-                    height: 100,
-                    child: MediaCard(
-                      orientation: Orientation.portrait,
-                      label: '$title · ${_label(play)}',
-                      imageUrl: path == null || path.isEmpty
-                          ? null
-                          : Api.proxyImage(
-                              path.startsWith('http')
-                                  ? path
-                                  : 'https://image.tmdb.org/t/p/w342$path',
-                            ),
-                      isLoading: loading,
-                      showLogo: false,
-                      showProgress: false,
-                      showDefaultContextMenu: false,
-                      primaryActionLabel: 'View details',
-                      onTap: () => _open(play),
-                      extraContextItems: [
-                        MenuButton(
-                          leading: const Icon(LucideIcons.history),
-                          child: const Text('Manage history'),
-                          onPressed: (_) => manage(),
-                        ),
-                      ],
+                  if (!largeText || MediaQuery.sizeOf(context).width >= 600)
+                    SizedBox(
+                      width: 72,
+                      height: 100,
+                      child: MediaCard(
+                        orientation: Orientation.portrait,
+                        label: '$title · ${_label(play)}',
+                        imageUrl: path == null || path.isEmpty
+                            ? null
+                            : Api.proxyImage(
+                                path.startsWith('http')
+                                    ? path
+                                    : 'https://image.tmdb.org/t/p/w342$path',
+                              ),
+                        isLoading: loading,
+                        showLogo: false,
+                        showProgress: false,
+                        showDefaultContextMenu: false,
+                        primaryActionLabel: 'View details',
+                        onTap: () => _open(play),
+                        extraContextItems: [
+                          MenuButton(
+                            leading: const Icon(LucideIcons.history),
+                            child: const Text('Manage history'),
+                            onPressed: (_) => manage(),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
                   Expanded(
                     child: ios.CupertinoButton(
                       padding: EdgeInsets.zero,
@@ -149,7 +151,7 @@ class _HistoryPlayCardState extends State<HistoryPlayCard> {
                         children: [
                           Text(
                             loading ? 'Loading title…' : title,
-                            maxLines: 2,
+                            maxLines: largeText ? 4 : 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: colors.foreground,
