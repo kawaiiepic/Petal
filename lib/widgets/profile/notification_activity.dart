@@ -1,3 +1,4 @@
+import 'package:petal/widgets/profile/social_section.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/models/media_type.dart';
@@ -32,8 +33,8 @@ class _NotificationActivityState extends State<NotificationActivity> {
         future: widget.releases,
         builder: (context, snapshot) {
           final releases = snapshot.data ?? const <UpcomingItem>[];
-          return CupertinoListSection.insetGrouped(
-            header: const Text('New releases'),
+          return SocialSection(
+            title: 'New releases',
             children: [
               if (releases.isEmpty)
                 _status(
@@ -43,6 +44,8 @@ class _NotificationActivityState extends State<NotificationActivity> {
                 ),
               for (final release in releases)
                 CupertinoListTile(
+                  backgroundColor: CupertinoColors.transparent,
+                  padding: const EdgeInsets.symmetric(vertical: 9),
                   leading: const Icon(CupertinoIcons.calendar),
                   title: Text(release.notificationLabel),
                   subtitle: const Text('Released today'),
@@ -60,8 +63,8 @@ class _NotificationActivityState extends State<NotificationActivity> {
         future: widget.activity,
         builder: (context, snapshot) {
           final activity = snapshot.data ?? const <ProfileNotification>[];
-          return CupertinoListSection.insetGrouped(
-            header: const Text('Recent activity'),
+          return SocialSection(
+            title: 'Recent activity',
             children: [
               if (activity.isEmpty)
                 _status(
@@ -87,6 +90,8 @@ class _NotificationActivityState extends State<NotificationActivity> {
 
   Widget _status(AsyncSnapshot<Object?> snapshot, String empty, String error) =>
       CupertinoListTile(
+        backgroundColor: CupertinoColors.transparent,
+        padding: const EdgeInsets.symmetric(vertical: 9),
         title: snapshot.connectionState != ConnectionState.done
             ? const Align(
                 alignment: Alignment.centerLeft,
@@ -101,6 +106,8 @@ class _NotificationActivityState extends State<NotificationActivity> {
       final name = event.profileName ?? 'A profile';
       final profile = event.profileId;
       return CupertinoListTile(
+        backgroundColor: CupertinoColors.transparent,
+        padding: const EdgeInsets.symmetric(vertical: 9),
         key: ValueKey(event.id),
         leading: const Icon(CupertinoIcons.person_add),
         title: Text(
@@ -118,6 +125,8 @@ class _NotificationActivityState extends State<NotificationActivity> {
     final type = event.mediaType;
     if (tmdbId == null || type == null) {
       return CupertinoListTile(
+        backgroundColor: CupertinoColors.transparent,
+        padding: const EdgeInsets.symmetric(vertical: 9),
         title: const Text('Added to your watchlist'),
         subtitle: Text(when),
       );
@@ -133,6 +142,8 @@ class _NotificationActivityState extends State<NotificationActivity> {
           _ => 'Added to your watchlist',
         };
         return CupertinoListTile(
+          backgroundColor: CupertinoColors.transparent,
+          padding: const EdgeInsets.symmetric(vertical: 9),
           leading: const Icon(CupertinoIcons.bookmark),
           title: Text(title),
           subtitle: Text('Added to watchlist · $when'),

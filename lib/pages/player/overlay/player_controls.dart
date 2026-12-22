@@ -553,7 +553,7 @@ class _PlayerControlsState extends State<PlayerControls> {
       curve: Curves.easeOut,
       child: ControlButton(
         filled: true,
-        label: backward ? 'Seek backward' : 'Seek forward',
+        label: backward ? 'Seek backward 10 seconds' : 'Seek forward 10 seconds',
         onTap: backward ? _seekBackward : _seekForward,
         icon: SizedBox.square(
           dimension: 27,
@@ -603,18 +603,18 @@ class _PlayerControlsState extends State<PlayerControls> {
                     Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
                       if (widget.onParty != null)
                         Builder(builder: (anchor) => ControlButton(filled: true,
-                          onTap: () => widget.onParty?.call(anchor),
-                          icon: Icon(LucideIcons.users, size: 19, semanticLabel: 'Watch party',
-                            color: widget.partyActive ? Colors.pink : Colors.white))),
+                          label: 'Watch party', onTap: () => widget.onParty?.call(anchor),
+                          icon: Icon(LucideIcons.users, size: 19,
+                            color: widget.partyActive ? const Color(0xFFFF80AC) : Colors.white))),
                       if (!_offline && mediaId > 0)
                         Tooltip(tooltip: (_) => const Text('Timed comments'),
                           child: Builder(builder: (buttonContext) => ControlButton(filled: true,
-                            onTap: () => _timedCommentsKey.currentState?.openComposer(anchor: playerMenuAnchor(buttonContext)),
+                            label: 'Timed comments', onTap: () => _timedCommentsKey.currentState?.openComposer(anchor: playerMenuAnchor(buttonContext)),
                             icon: const Icon(LucideIcons.messageCircle, size: 19)))),
                       Tooltip(tooltip: (_) => Text(_showDebug ? 'Hide playback diagnostics' : 'Playback diagnostics'),
-                        child: ControlButton(filled: true, onTap: _toggleDebug,
+                        child: ControlButton(filled: true, label: _showDebug ? 'Hide playback diagnostics' : 'Playback diagnostics', onTap: _toggleDebug,
                           icon: Icon(LucideIcons.info, size: 19,
-                            color: _showDebug ? Colors.pink : Colors.white))),
+                            color: _showDebug ? const Color(0xFFFF80AC) : Colors.white))),
                     ]),
                   ],
                 ),

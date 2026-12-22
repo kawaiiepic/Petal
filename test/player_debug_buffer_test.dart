@@ -1,3 +1,4 @@
+import 'package:petal/pages/player/overlay/control_button.dart';
 import 'package:petal/app/petal_app.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:petal/pages/player/overlay/player_controls.dart';
@@ -85,6 +86,13 @@ void main() {
           ),
         ),
       );
+      final diagnostics = find.ancestor(
+        of: find.byIcon(LucideIcons.info),
+        matching: find.byType(ControlButton),
+      );
+      final size = tester.getSize(diagnostics);
+      expect(size.width, greaterThanOrEqualTo(44));
+      expect(size.height, greaterThanOrEqualTo(44));
       await tester.tap(find.byIcon(LucideIcons.info));
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byType(PlayerDebugOverlay), findsOneWidget);

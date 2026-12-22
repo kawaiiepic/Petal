@@ -12,6 +12,8 @@ void main() {
   testWidgets(
     'invite a followed friend and open an incoming party without entering a code',
     (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 680));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       BackendApi.authState.setProfile(
         Profile(id: 'me', userId: 'u', name: 'Me', createdAt: ''),
       );
@@ -35,10 +37,15 @@ void main() {
             expect(path, '/watch-parties/friends/me/list');
             return jsonBody({
               'friends': [
-                {'id': 'f', 'name': 'Alex', 'invited': invited ? 1 : 0},
+                {
+                  'id': 'f',
+                  'name': 'Alexander Delacroix-Williams',
+                  'invited': invited ? 1 : 0,
+                },
               ],
               'invitations': [
-                if (!dismissed) {'code': 'BBBBBBBBBBBB', 'name': 'Sam'},
+                if (!dismissed)
+                  {'code': 'BBBBBBBBBBBB', 'name': 'Charlotte Alexandra Diaz'},
               ],
               'hosting': 'AAAAAAAAAAAA',
             });

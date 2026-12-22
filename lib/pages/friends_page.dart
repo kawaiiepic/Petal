@@ -1,4 +1,7 @@
+import 'package:petal/widgets/profile/social_avatar.dart';
+import 'package:petal/widgets/profile/social_section.dart';
 import 'package:petal/widgets/ios/petal_status.dart';
+
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
@@ -42,16 +45,29 @@ class FriendsPage extends StatelessWidget {
             );
       if (notificationsOnly) return content;
       return CupertinoPageScaffold(
+        backgroundColor: partyCode == null ? CupertinoColors.transparent : null,
         navigationBar: CupertinoNavigationBar(
           automaticallyImplyLeading: false,
-          trailing: partyCode == null ? null : CupertinoButton(
-            padding: EdgeInsets.zero,
-            onPressed: () => Navigator.of(context).maybePop(),
-            child: const Text('Done'),
-          ),
+          border: null,
+          backgroundColor: CupertinoColors.transparent,
+          trailing: partyCode == null
+              ? null
+              : CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  child: const Text('Done'),
+                ),
           middle: Text(partyCode == null ? 'Friends' : 'Invite friends'),
         ),
-        child: SafeArea(child: content),
+        child: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: content,
+            ),
+          ),
+        ),
       );
     },
   );
@@ -171,49 +187,96 @@ class _FriendsListState extends State<_FriendsList> {
 
   @override
   Widget build(BuildContext context) {
+    final secondary = CupertinoDynamicColor.resolve(
+      CupertinoColors.secondaryLabel,
+      context,
+    );
+    final onAccent =
+        CupertinoTheme.of(context).primaryColor.computeLuminance() > .25
+        ? const Color(0xFF300C1C)
+        : CupertinoColors.white;
     final list = data, inviteOnly = widget.partyCode != null;
     final code = list?.hosting;
     final canInvite = code != null && (!inviteOnly || code == widget.partyCode);
     return ListView(
       padding: EdgeInsets.fromLTRB(
+        16,
         12,
-        12,
-        12,
-        widget.notificationsOnly ? 16 : 100,
+        16,
+        widget.notificationsOnly || inviteOnly ? 24 : 100,
       ),
       children: [
         if (message != null) Text(message!),
         if (list == null && message == null) const CupertinoActivityIndicator(),
         if (list != null) ...[
           if (!inviteOnly && list.invitations.isNotEmpty)
-            CupertinoListSection.insetGrouped(
-              header: const Text('Party invitations'),
+            SocialSection(
+              title: 'Party invitations',
               children: [
                 for (final invitation in list.invitations)
-                  CupertinoListTile(
-                    title: Text(invitation.name),
-                    subtitle: const Text('Invited you to watch'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
                       children: [
-                        CupertinoButton(
-                          onPressed: busy
-                              ? null
-                              : () => _act(() => _join(invitation.code)),
-                          child: const Text('Join'),
-                        ),
-                        CupertinoButton(
-                          onPressed: busy
-                              ? null
-                              : () => _act(
-                                  () => PartyFriends.dismiss(
-                                    widget.profile,
-                                    invitation.code,
-                                  ),
+                        SocialAvatar(name: invitation.name),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                invitation.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
                                 ),
-                          child: const Icon(
-                            CupertinoIcons.xmark,
-                            semanticLabel: 'Dismiss invitation',
+                              ),
+                              Text(
+                                'Invited you to watch',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: secondary,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 12,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  CupertinoButton.filled(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 22,
+                                    ),
+                                    onPressed: busy
+                                        ? null
+                                        : () => _act(
+                                            () => _join(invitation.code),
+                                          ),
+                                    child: Text(
+                                      'Join',
+                                      style: TextStyle(
+                                        color: onAccent,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  CupertinoButton(
+                                    padding: EdgeInsets.zero,
+                                    onPressed: busy
+                                        ? null
+                                        : () => _act(
+                                            () => PartyFriends.dismiss(
+                                              widget.profile,
+                                              invitation.code,
+                                            ),
+                                          ),
+                                    child: const Text(
+                                      'Dismiss',
+                                      semanticsLabel: 'Dismiss invitation',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -222,11 +285,13 @@ class _FriendsListState extends State<_FriendsList> {
               ],
             ),
           if (widget.notificationsOnly && list.invitations.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-              child: Text('No new watch-party invitations.',
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              child: Text(
+                'No new watch-party invitations.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: CupertinoColors.secondaryLabel)),
+                style: TextStyle(color: secondary),
+              ),
             ),
           if (!widget.notificationsOnly) ...[
             if (list.friends.isEmpty)
@@ -234,25 +299,61 @@ class _FriendsListState extends State<_FriendsList> {
                 icon: CupertinoIcons.person_2,
                 title: 'Find friends',
                 message: 'Follow a profile in Search to add them to Friends.',
-                action: inviteOnly ? null : CupertinoButton.filled(
-                  onPressed: () => context.go('/search'),
-                  child: const Text('Search profiles'),
-                ),
+                action: inviteOnly
+                    ? null
+                    : CupertinoButton.filled(
+                        onPressed: () => context.go('/search'),
+                        child: const Text('Search profiles'),
+                      ),
               )
             else
-              CupertinoListSection.insetGrouped(
-                header: const Text('Following'),
+              SocialSection(
+                title: 'Following',
                 children: [
                   for (final friend in list.friends)
-                    CupertinoListTile(
-                      title: Text(friend.name),
-                      onTap: inviteOnly
-                          ? null
-                          : () => context.push(
-                              '/profile/${Uri.encodeComponent(friend.id)}',
+                    Padding(
+                      key: ValueKey(friend.id),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        spacing: 10,
+                        children: [
+                          Expanded(
+                            child: CupertinoButton(
+                              padding: EdgeInsets.zero,
+                              alignment: Alignment.centerLeft,
+                              onPressed: inviteOnly
+                                  ? null
+                                  : () => context.push(
+                                      '/profile/${Uri.encodeComponent(friend.id)}',
+                                    ),
+                              child: Row(
+                                spacing: 10,
+                                children: [
+                                  SocialAvatar(
+                                    name: friend.name,
+                                    avatar: friend.avatar,
+                                    size: 40,
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      friend.name,
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w500,
+                                        color: CupertinoDynamicColor.resolve(
+                                          CupertinoColors.label,
+                                          context,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                      trailing: canInvite
-                          ? CupertinoButton(
+                          ),
+                          if (canInvite)
+                            CupertinoButton(
+                              padding: EdgeInsets.zero,
                               onPressed:
                                   busy || list.invited.contains(friend.id)
                                   ? null
@@ -263,13 +364,17 @@ class _FriendsListState extends State<_FriendsList> {
                                         friend.id,
                                       ),
                                     ),
-                              child: Text(
-                                list.invited.contains(friend.id)
-                                    ? 'Invited'
-                                    : 'Invite',
-                              ),
+                              child: list.invited.contains(friend.id)
+                                  ? Text(
+                                      'Invited',
+                                      style: TextStyle(color: secondary),
+                                    )
+                                  : const Text('Invite'),
                             )
-                          : null,
+                          else if (!inviteOnly)
+                            const CupertinoListTileChevron(),
+                        ],
+                      ),
                     ),
                 ],
               ),
@@ -278,8 +383,10 @@ class _FriendsListState extends State<_FriendsList> {
                 inviteOnly
                     ? 'This party has ended.'
                     : 'Start a watch party in the player to invite friends.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: secondary, fontSize: 14),
               ),
-            if (!inviteOnly)
+            if (!inviteOnly && list.friends.isNotEmpty)
               CupertinoButton(
                 onPressed: () => context.push('/search'),
                 child: const Text('Find profiles'),
