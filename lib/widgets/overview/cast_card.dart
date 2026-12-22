@@ -37,7 +37,7 @@ class CastCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              member?.name ?? 'Random Name',
+              member?.name ?? '',
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -51,7 +51,7 @@ class CastCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 11,
-                  color: Colors.white.withOpacity(0.6),
+                  color: Theme.of(context).colorScheme.mutedForeground,
                 ),
               ),
           ],

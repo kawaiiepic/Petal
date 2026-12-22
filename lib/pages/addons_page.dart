@@ -30,6 +30,37 @@ class _AddonsPageState extends State<AddonsPage> {
     _reloadAddons();
   }
 
+  bool _installing = false;
+  String? _installError;
+
+  Future<void> _install() async {
+    if (_installing) return;
+    final url = _textController.text.trim();
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      setState(() => _installError = 'Enter the full add-on manifest URL.');
+      return;
+    }
+    setState(() {
+      _installing = true;
+      _installError = null;
+    });
+    try {
+      await BackendApi.addUserAddon(url, false);
+      if (!mounted) return;
+      _textController.clear();
+      _reloadAddons();
+    } catch (_) {
+      if (mounted)
+        setState(
+          () => _installError =
+              'Couldn’t install the add-on. Check the URL and try again.',
+        );
+    } finally {
+      if (mounted) setState(() => _installing = false);
+    }
+  }
+
   void _reloadAddons() {
     setState(() {
       _addonsFuture = ApiCache.getAddons();
@@ -41,7 +72,7 @@ class _AddonsPageState extends State<AddonsPage> {
       alignment: Alignment.centerLeft,
       child: Text(
         title,
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -61,10 +92,8 @@ class _AddonsPageState extends State<AddonsPage> {
             ApiCache.refreshAddons();
             _reloadAddons();
           },
-          child: const Text(
-            'Retry installed widgets',
-            style: TextStyle(fontSize: 11),
-          ),
+          leading: const Icon(LucideIcons.refreshCw, size: 16),
+          child: const Text('Retry loading installed add-ons'),
         );
       }
       if (!snapshot.hasData)
@@ -147,7 +176,7 @@ class _AddonsPageState extends State<AddonsPage> {
     return LibraryPageFrame(
       header: const LibraryPageHeader(
         title: 'Add-ons',
-        description: 'Manage installed widgets and Home catalog rows.',
+        description: 'Manage sources, subtitles and Home shelves.',
         icon: LucideIcons.puzzle,
       ),
       child: SingleChildScrollView(
@@ -160,43 +189,54 @@ class _AddonsPageState extends State<AddonsPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
               children: [
-                _sectionTitle('Addon URL'),
+                _sectionTitle('Add-on URL'),
                 Row(
                   children: [
                     Expanded(
                       child: PetalTextField(
                         controller: _textController,
-                        style: const TextStyle(fontSize: 12),
+                        keyboardType: TextInputType.url,
+                        enabled: !_installing,
+                        onSubmitted: (_) => _install(),
+                        onChanged: (_) {
+                          if (_installError != null)
+                            setState(() => _installError = null);
+                        },
                         placeholder: const Text(
-                          'https://example.com (full manifest url)',
+                          'https://example.com/manifest.json',
                         ),
                       ),
                     ),
-                    PetalIconButton(
-                      icon: const Icon(
-                        LucideIcons.plus,
-                        semanticLabel: 'Install addon URL',
+                    if (_installing)
+                      const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: PetalActivityIndicator(),
+                      )
+                    else
+                      PetalIconButton(
+                        icon: const Icon(
+                          LucideIcons.plus,
+                          semanticLabel: 'Install add-on',
+                        ),
+                        onPressed: _install,
                       ),
-                      onPressed: () async {
-                        final url = _textController.text.trim();
-                        if (url.isEmpty) return;
-
-                        await BackendApi.addUserAddon(url, false);
-
-                        if (!mounted) return;
-                        _textController.clear();
-                        _reloadAddons();
-                      },
-                    ),
                   ],
                 ),
+                if (_installError != null)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _installError!,
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
               ],
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
               children: [
-                _sectionTitle('Installed widgets'),
+                _sectionTitle('Installed'),
                 ListenableBuilder(
                   listenable: HomeLayout.instance,
                   builder: (context, _) => AddonTile(
@@ -234,7 +274,7 @@ class _AddonsPageState extends State<AddonsPage> {
                           _subtitleTile(addon, prefs),
                         if (available.isNotEmpty) ...[
                           const SizedBox(height: 8),
-                          _sectionTitle('Recommended widgets'),
+                          _sectionTitle('Recommended'),
                           for (final addon in available)
                             _subtitleTile(addon, prefs),
                         ],

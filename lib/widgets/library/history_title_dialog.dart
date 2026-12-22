@@ -6,6 +6,7 @@ import 'package:petal/models/media_type.dart';
 import 'package:petal/utils/group_watch_history.dart';
 import 'package:petal/utils/watch_progress.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
+import 'package:petal/widgets/library/history_dates.dart';
 import 'package:petal/widgets/library/library_panel.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -225,7 +226,7 @@ class _HistoryTitleDialogState extends State<HistoryTitleDialog> {
                     ),
                   ),
             child: Text(
-              'Remove play ${index + 1} · ${watches[index].toLocal().toString().split('.').first}',
+              'Remove play ${index + 1} · ${historyDayLabel(context, watches[index].toLocal())} · ${historyTime(context, watches[index])}',
             ),
           ),
       ],

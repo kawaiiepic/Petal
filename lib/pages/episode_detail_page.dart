@@ -19,7 +19,6 @@ import 'package:petal/models/tmdb/tmdb_show.dart';
 import 'package:petal/theme/app_typography.dart';
 import 'package:petal/widgets/ios/ios_context_menu.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
-import 'package:petal/widgets/overview/overview_back_button.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'package:shadcn_flutter_skeletonizer/shadcn_flutter_skeletonizer.dart';
 
@@ -209,12 +208,12 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
                                 end: Alignment.topCenter,
                                 colors: [
                                   Theme.of(context).colorScheme.background,
+                                  Theme.of(context).colorScheme.background.withValues(alpha: .8),
                                   Colors.black.withValues(alpha: 0.15),
                                 ],
                               ),
                             ),
                           ),
-                          if (!widget.popup) const OverviewBackButton(),
                           if (snapshot.hasData)
                             Positioned(
                               left: 0,
@@ -242,7 +241,7 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: AppTypography.smallSize,
-                                    color: Colors.white.withValues(alpha: 0.75),
+                                    color: Theme.of(context).colorScheme.foreground.withValues(alpha: .85),
                                   ),
                                 ),
                                 SizedBox(width: double.infinity, child: Stack(children: [
@@ -270,7 +269,7 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
                                   maxLines: 1, overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: AppTypography.smallSize,
-                                    color: Colors.white.withValues(alpha: 0.7),
+                                    color: Theme.of(context).colorScheme.foreground.withValues(alpha: .82),
                                   ),
                                 ),
                               ],
@@ -339,14 +338,14 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
                             Text(
                               'Loading episode\u2026',
                               style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.6),
+                                color: Theme.of(context).colorScheme.mutedForeground,
                               ),
                             )
                           else
                             Text(
                               'No synopsis for this episode.',
                               style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.55),
+                                color: Theme.of(context).colorScheme.mutedForeground,
                               ),
                             ),
                           if (guest.isNotEmpty) ...[
@@ -381,7 +380,7 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
                                                 ? Container(
                                                     width: 96,
                                                     height: 96,
-                                                    color: Colors.white
+                                                    color: Theme.of(context).colorScheme.foreground
                                                         .withValues(
                                                           alpha: 0.08,
                                                         ),
@@ -413,9 +412,7 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
                                               fontSize: 11,
-                                              color: Colors.white.withValues(
-                                                alpha: 0.6,
-                                              ),
+                                              color: Theme.of(context).colorScheme.mutedForeground,
                                             ),
                                           ),
                                         ],

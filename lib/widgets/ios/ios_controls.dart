@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart' show GoRouter;
 // Liquid Glass controls with Petal's existing adaptive colors.
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart' as ios;
@@ -15,70 +16,139 @@ class PetalButton extends ios.StatelessWidget {
   final ios.AlignmentGeometry alignment;
   final _Variant _variant;
 
-  const PetalButton.primary({super.key, required this.child, this.onPressed,
-    this.leading, this.trailing, this.alignment = ios.Alignment.center})
-    : _variant = _Variant.primary;
-  const PetalButton.outline({super.key, required this.child, this.onPressed,
-    this.leading, this.trailing, this.alignment = ios.Alignment.center})
-    : _variant = _Variant.outline;
-  const PetalButton.ghost({super.key, required this.child, this.onPressed,
-    this.leading, this.trailing, this.alignment = ios.Alignment.center})
-    : _variant = _Variant.ghost;
-  const PetalButton.text({super.key, required this.child, this.onPressed,
-    this.leading, this.trailing, this.alignment = ios.Alignment.center})
-    : _variant = _Variant.ghost;
-  const PetalButton.link({super.key, required this.child, this.onPressed,
-    this.leading, this.trailing, this.alignment = ios.Alignment.center})
-    : _variant = _Variant.ghost;
-  const PetalButton.card({super.key, required this.child, this.onPressed,
-    this.leading, this.trailing, this.alignment = ios.Alignment.centerLeft})
-    : _variant = _Variant.card;
-  const PetalButton.secondary({super.key, required this.child, this.onPressed,
-    this.leading, this.trailing, this.alignment = ios.Alignment.center})
-    : _variant = _Variant.secondary;
-  const PetalButton.destructive({super.key, required this.child, this.onPressed,
-    this.leading, this.trailing, this.alignment = ios.Alignment.center})
-    : _variant = _Variant.destructive;
+  const PetalButton.primary({
+    super.key,
+    required this.child,
+    this.onPressed,
+    this.leading,
+    this.trailing,
+    this.alignment = ios.Alignment.center,
+  }) : _variant = _Variant.primary;
+  const PetalButton.outline({
+    super.key,
+    required this.child,
+    this.onPressed,
+    this.leading,
+    this.trailing,
+    this.alignment = ios.Alignment.center,
+  }) : _variant = _Variant.outline;
+  const PetalButton.ghost({
+    super.key,
+    required this.child,
+    this.onPressed,
+    this.leading,
+    this.trailing,
+    this.alignment = ios.Alignment.center,
+  }) : _variant = _Variant.ghost;
+  const PetalButton.text({
+    super.key,
+    required this.child,
+    this.onPressed,
+    this.leading,
+    this.trailing,
+    this.alignment = ios.Alignment.center,
+  }) : _variant = _Variant.ghost;
+  const PetalButton.link({
+    super.key,
+    required this.child,
+    this.onPressed,
+    this.leading,
+    this.trailing,
+    this.alignment = ios.Alignment.center,
+  }) : _variant = _Variant.ghost;
+  const PetalButton.card({
+    super.key,
+    required this.child,
+    this.onPressed,
+    this.leading,
+    this.trailing,
+    this.alignment = ios.Alignment.centerLeft,
+  }) : _variant = _Variant.card;
+  const PetalButton.secondary({
+    super.key,
+    required this.child,
+    this.onPressed,
+    this.leading,
+    this.trailing,
+    this.alignment = ios.Alignment.center,
+  }) : _variant = _Variant.secondary;
+  const PetalButton.destructive({
+    super.key,
+    required this.child,
+    this.onPressed,
+    this.leading,
+    this.trailing,
+    this.alignment = ios.Alignment.center,
+  }) : _variant = _Variant.destructive;
 
   @override
   ios.Widget build(ios.BuildContext context) {
     final colors = sh.Theme.of(context).colorScheme;
-    final filled = _variant == _Variant.primary || _variant == _Variant.destructive;
+    final filled =
+        _variant == _Variant.primary || _variant == _Variant.destructive;
     final foreground = _variant == _Variant.destructive
-        ? colors.destructiveForeground
-        : filled ? colors.primaryForeground
-        : _variant == _Variant.ghost ? colors.primary : colors.foreground;
-    final content = leading == null && trailing == null ? child : ios.Row(
-      mainAxisSize: ios.MainAxisSize.min,
-      children: [
-        if (leading != null) ...[leading!, const ios.SizedBox(width: 10)],
-        if (_variant == _Variant.card) ios.Expanded(child: child) else ios.Flexible(child: child),
-        if (trailing != null) ...[const ios.SizedBox(width: 10), trailing!],
-      ],
-    );
-    final radius = _variant == _Variant.card ? 16.0 : 20.0;
+        ? (colors.destructive.computeLuminance() > .179
+              ? ios.CupertinoColors.black
+              : ios.CupertinoColors.white)
+        : filled
+        ? colors.primaryForeground
+        : _variant == _Variant.ghost
+        ? colors.primary
+        : colors.foreground;
+    final tint = _variant == _Variant.ghost
+        ? ios.Color.lerp(foreground, colors.foreground, .32)!
+        : foreground;
+    final content = leading == null && trailing == null
+        ? child
+        : ios.Row(
+            mainAxisSize: ios.MainAxisSize.min,
+            children: [
+              if (leading != null) ...[leading!, const ios.SizedBox(width: 10)],
+              if (_variant == _Variant.card)
+                ios.Expanded(child: child)
+              else
+                ios.Flexible(child: child),
+              if (trailing != null) ...[
+                const ios.SizedBox(width: 10),
+                trailing!,
+              ],
+            ],
+          );
+    final radius = _variant == _Variant.card ? 16.0 : 22.0;
     return glass.GlassButton.custom(
       onTap: onPressed ?? () {},
       enabled: onPressed != null,
       useOwnLayer: true,
       shape: glass.LiquidRoundedRectangle(borderRadius: radius),
-      style: filled ? glass.GlassButtonStyle.prominent
-          : _variant == _Variant.ghost ? glass.GlassButtonStyle.transparent
+      style: filled
+          ? glass.GlassButtonStyle.prominent
+          : _variant == _Variant.ghost
+          ? glass.GlassButtonStyle.transparent
           : glass.GlassButtonStyle.filled,
-      tintColor: _variant == _Variant.destructive ? colors.destructive
-          : filled ? colors.primary : null,
+      tintColor: _variant == _Variant.destructive
+          ? colors.destructive
+          : filled
+          ? colors.primary
+          : null,
       alignment: alignment,
       stretch: 0.15,
       child: ios.Padding(
-        padding: const ios.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const ios.EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         child: ios.DefaultTextStyle.merge(
-        style: ios.TextStyle(color: onPressed == null && _variant != _Variant.card ? colors.mutedForeground : foreground,
-          fontSize: 15, fontWeight: ios.FontWeight.w500),
-        child: ios.IconTheme.merge(
-          data: ios.IconThemeData(color: onPressed == null ? colors.mutedForeground : foreground),
-          child: content,
+          style: ios.TextStyle(
+            color: onPressed == null && _variant != _Variant.card
+                ? colors.mutedForeground
+                : tint,
+            fontSize: 15,
+            fontWeight: ios.FontWeight.w500,
+          ),
+          child: ios.IconTheme.merge(
+            data: ios.IconThemeData(
+              color: onPressed == null ? colors.mutedForeground : tint,
+            ),
+            child: content,
+          ),
         ),
-      ),
       ),
     );
   }
@@ -96,14 +166,28 @@ class PetalTextField extends ios.StatefulWidget {
   final int? maxLines;
   final int? maxLength;
   final ios.TextInputType? keyboardType;
+  final Iterable<String>? autofillHints;
   final ios.FocusNode? focusNode;
   final ios.TextInputAction? textInputAction;
   final ios.TextStyle? style;
-  const PetalTextField({super.key, this.controller, this.placeholder,
-    this.onChanged, this.onSubmitted, this.onEditingComplete,
-    this.obscureText = false, this.autofocus = false, this.enabled = true,
-    this.maxLines = 1, this.maxLength, this.keyboardType, this.focusNode,
-    this.textInputAction, this.style});
+  const PetalTextField({
+    super.key,
+    this.controller,
+    this.placeholder,
+    this.onChanged,
+    this.onSubmitted,
+    this.onEditingComplete,
+    this.obscureText = false,
+    this.autofocus = false,
+    this.enabled = true,
+    this.maxLines = 1,
+    this.maxLength,
+    this.keyboardType,
+    this.focusNode,
+    this.textInputAction,
+    this.style,
+    this.autofillHints,
+  });
   @override
   ios.State<PetalTextField> createState() => _PetalTextFieldState();
 }
@@ -114,7 +198,8 @@ class _PetalTextFieldState extends ios.State<PetalTextField> {
   @override
   void didUpdateWidget(covariant PetalTextField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller || oldWidget.obscureText != widget.obscureText) {
+    if (oldWidget.controller != widget.controller ||
+        oldWidget.obscureText != widget.obscureText) {
       _revealed = false;
     }
   }
@@ -122,37 +207,78 @@ class _PetalTextFieldState extends ios.State<PetalTextField> {
   @override
   ios.Widget build(ios.BuildContext context) {
     final colors = sh.Theme.of(context).colorScheme;
-    final hint = widget.placeholder is ios.Text ? (widget.placeholder as ios.Text).data : null;
+    final hint = widget.placeholder is ios.Text
+        ? (widget.placeholder as ios.Text).data
+        : null;
+    final controller = widget.controller;
+    if (controller == null || widget.obscureText)
+      return _field(colors, hint, false);
+    return ios.ValueListenableBuilder(
+      valueListenable: controller,
+      builder: (_, value, _) =>
+          _field(colors, hint, widget.enabled && value.text.isNotEmpty),
+    );
+  }
+
+  ios.Widget _field(sh.ColorScheme colors, String? hint, bool canClear) {
     return glass.GlassTextField(
-      controller: widget.controller, placeholder: hint,
+      autofillHints: widget.autofillHints ?? const [],
+      controller: widget.controller,
+      placeholder: hint,
       onChanged: widget.onChanged,
       onSubmitted: (value) {
         widget.onEditingComplete?.call();
         widget.onSubmitted?.call(value);
       },
       obscureText: widget.obscureText && !_revealed,
-      autocorrect: !widget.obscureText,
+      autocorrect:
+          !widget.obscureText &&
+          widget.autofillHints == null &&
+          widget.keyboardType != ios.TextInputType.url &&
+          widget.keyboardType != ios.TextInputType.emailAddress,
       enableSuggestions: !widget.obscureText,
-      autofocus: widget.autofocus, enabled: widget.enabled,
-      maxLines: widget.maxLines ?? 1, maxLength: widget.maxLength,
-      keyboardType: widget.keyboardType, focusNode: widget.focusNode,
+      autofocus: widget.autofocus,
+      enabled: widget.enabled,
+      maxLines: widget.maxLines ?? 1,
+      maxLength: widget.maxLength,
+      keyboardType: widget.keyboardType,
+      focusNode: widget.focusNode,
       textInputAction: widget.textInputAction,
       useOwnLayer: true,
       shape: const glass.LiquidRoundedRectangle(borderRadius: 14),
       suffixIcon: widget.obscureText
-          ? ios.Icon(_revealed ? ios.CupertinoIcons.eye_slash : ios.CupertinoIcons.eye,
-              color: colors.mutedForeground, size: 18)
-          : widget.controller != null ? ios.Icon(ios.CupertinoIcons.clear_circled, color: colors.mutedForeground, size: 18) : null,
-      suffixSemanticLabel: widget.obscureText ? (_revealed ? 'Hide password' : 'Show password') : 'Clear text',
-      onSuffixTap: !widget.enabled ? null : widget.obscureText
+          ? ios.Icon(
+              _revealed ? ios.CupertinoIcons.eye_slash : ios.CupertinoIcons.eye,
+              color: colors.mutedForeground,
+              size: 18,
+            )
+          : canClear
+          ? ios.Icon(
+              ios.CupertinoIcons.clear_circled,
+              color: colors.mutedForeground,
+              size: 18,
+            )
+          : null,
+      suffixSemanticLabel: widget.obscureText
+          ? (_revealed ? 'Hide password' : 'Show password')
+          : 'Clear text',
+      onSuffixTap: !widget.enabled
+          ? null
+          : widget.obscureText
           ? () => setState(() => _revealed = !_revealed)
-          : widget.controller != null ? () {
+          : canClear
+          ? () {
               widget.controller!.clear();
               widget.onChanged?.call('');
-            } : null,
+            }
+          : null,
       padding: const ios.EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-      textStyle: widget.style ?? ios.TextStyle(color: colors.foreground, fontSize: 15),
-      placeholderStyle: ios.TextStyle(color: colors.mutedForeground, fontSize: 15),
+      textStyle:
+          widget.style ?? ios.TextStyle(color: colors.foreground, fontSize: 15),
+      placeholderStyle: ios.TextStyle(
+        color: colors.mutedForeground,
+        fontSize: 15,
+      ),
     );
   }
 }
@@ -167,7 +293,8 @@ class PetalSwitch extends ios.StatelessWidget {
     child: ios.IgnorePointer(
       ignoring: onChanged == null,
       child: glass.GlassSwitch(
-        value: value, onChanged: onChanged ?? (_) {},
+        value: value,
+        onChanged: onChanged ?? (_) {},
         useOwnLayer: true,
         activeColor: sh.Theme.of(context).colorScheme.primary,
       ),
@@ -211,7 +338,13 @@ class PetalCard extends ios.StatelessWidget {
   ios.Widget build(ios.BuildContext context) => glass.GlassContainer(
     useOwnLayer: true,
     shape: const glass.LiquidRoundedSuperellipse(borderRadius: 16),
-    child: ios.Padding(padding: padding, child: child),
+    child: ios.Padding(
+      padding: padding,
+      child: ios.DefaultTextStyle.merge(
+        style: const ios.TextStyle(fontSize: 16, height: 1.3),
+        child: child,
+      ),
+    ),
   );
 }
 
@@ -287,15 +420,39 @@ class PetalPicker<T extends Object> extends ios.StatelessWidget {
 }
 
 class PetalNavigationBar extends ios.StatelessWidget {
-  const PetalNavigationBar({super.key, required this.title, this.leading});
+  const PetalNavigationBar({
+    super.key,
+    required this.title,
+    this.dismissible = false,
+  });
   final ios.Widget title;
-  final ios.Widget? leading;
+  final bool dismissible;
 
   @override
   ios.Widget build(ios.BuildContext context) => ios.CupertinoNavigationBar(
     automaticallyImplyLeading: false,
     transitionBetweenRoutes: false,
-    leading: leading,
-    middle: title,
+    trailing: dismissible
+        ? ios.CupertinoButton(
+            padding: ios.EdgeInsets.zero,
+            onPressed: () {
+              final router = GoRouter.maybeOf(context);
+              if (router != null && !router.canPop()) {
+                router.go('/');
+              } else {
+                ios.Navigator.of(context).maybePop();
+              }
+            },
+            child: const ios.Text('Done'),
+          )
+        : null,
+    border: null,
+    backgroundColor: sh.Theme.of(context).colorScheme.background
+        .withValues(alpha: .84),
+    middle: ios.DefaultTextStyle.merge(
+      maxLines: 1,
+      overflow: ios.TextOverflow.ellipsis,
+      child: title,
+    ),
   );
 }

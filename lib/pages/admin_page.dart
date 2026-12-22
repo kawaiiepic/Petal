@@ -1,9 +1,9 @@
+import 'package:petal/widgets/ios/petal_filters.dart';
 import 'package:petal/api/invite_push.dart';
 import 'package:dio/dio.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
-import 'package:petal/widgets/back_button.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -318,7 +318,7 @@ class _AdminPageState extends State<AdminPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      headers: [PetalNavigationBar(title: const Text('Administration'), leading: const BackButton())],
+      headers: [PetalNavigationBar(title: const Text('Administration'))],
       child: !_allowed || _forbidden
           ? const Center(child: Text('Administrator access required.'))
           : SingleChildScrollView(
@@ -327,19 +327,11 @@ class _AdminPageState extends State<AdminPage> {
                 spacing: 12,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(children: [
-                    Expanded(child: !_users
-                        ? PetalButton.outline(onPressed: _busy ? null : () => _switch(false), child: const Text('Users'))
-                        : PetalButton.primary(onPressed: () {}, child: const Text('Users'))),
-                    const SizedBox(width: 8),
-                    Expanded(child: !_registration
-                        ? PetalButton.outline(onPressed: _busy ? null : () => _switch(true), child: const Text('Registration'))
-                        : PetalButton.primary(onPressed: () {}, child: const Text('Registration'))),
-                    const SizedBox(width: 8),
-                    Expanded(child: !_audit
-                        ? PetalButton.outline(onPressed: _busy ? null : () => _switch(false, audit: true), child: const Text('Audit log'))
-                        : PetalButton.primary(onPressed: () {}, child: const Text('Audit log'))),
-                  ]),
+                  PetalFilters<int>(
+                    options: const {0: 'Users', 1: 'Registration', 2: 'Audit log'},
+                    value: _users ? 0 : _registration ? 1 : 2,
+                    onChanged: _busy ? null : (index) => _switch(index == 1, audit: index == 2),
+                  ),
                   PetalButton.outline(onPressed: _testingPush ? null : _testPush,
                     child: Text(_testingPush ? 'Sending…' : 'Send test notification')),
                   if (_registration && _registrationEnabled != null) ...[

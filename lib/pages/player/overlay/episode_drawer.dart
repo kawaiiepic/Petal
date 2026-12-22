@@ -27,6 +27,7 @@ class EpisodeDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ControlButton(
+    label: 'Episodes',
     onTap: () => _open(context),
     icon: Icon(LucideIcons.listOrdered, size: AppTypography.normalIconSize),
   );

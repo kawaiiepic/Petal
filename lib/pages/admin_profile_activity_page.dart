@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/petal_filters.dart';
 import 'package:dio/dio.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
@@ -5,7 +6,6 @@ import 'package:petal/api/collection_metadata.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/tmdb/tmdb_movie.dart';
 import 'package:petal/models/tmdb/tmdb_show.dart';
-import 'package:petal/widgets/back_button.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -162,7 +162,7 @@ class _AdminProfileActivityPageState extends State<AdminProfileActivityPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    headers: [PetalNavigationBar(title: Text(_profileName ?? 'Profile activity'), leading: const BackButton())],
+    headers: [PetalNavigationBar(title: Text(_profileName ?? 'Profile activity'))],
     child: !_allowed
         ? const Center(child: Text('Administrator access required.'))
         : SingleChildScrollView(
@@ -192,13 +192,10 @@ class _AdminProfileActivityPageState extends State<AdminProfileActivityPage> {
                     }),
                     child: const Text('Choose another profile'),
                   ),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final entry in _sections.entries)
-                      if (_section == entry.key)
-                        PetalButton.primary(onPressed: () {}, child: Text(entry.value))
-                      else
-                        PetalButton.outline(onPressed: _busy ? null : () => _selectSection(entry.key), child: Text(entry.value)),
-                  ]),
+                  PetalFilters<String>(
+                    options: _sections, value: _section,
+                    onChanged: _busy ? null : _selectSection,
+                  ),
                   if (_section == 'history')
                     const Text('Recorded completed watches, including manual marks and imports. Dates may be missing for older records.'),
                   if (_section == 'watchlist' || _section == 'liked' || _section == 'library')

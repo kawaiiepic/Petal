@@ -548,11 +548,12 @@ class _PlayerControlsState extends State<PlayerControls> {
     final active = backward ? _showLeftSeek : _showRightSeek;
     final seconds = backward ? _leftSeekSeconds : _rightSeekSeconds;
     return AnimatedScale(
-      scale: active ? .88 : 1,
+      scale: active && !MediaQuery.disableAnimationsOf(context) ? .88 : 1,
       duration: const Duration(milliseconds: 140),
       curve: Curves.easeOut,
       child: ControlButton(
         filled: true,
+        label: backward ? 'Seek backward' : 'Seek forward',
         onTap: backward ? _seekBackward : _seekForward,
         icon: SizedBox.square(
           dimension: 27,
@@ -595,8 +596,8 @@ class _PlayerControlsState extends State<PlayerControls> {
               children: [
                 Row(
                   children: [
-                    ControlButton(filled: true, onTap: () => context.pop(),
-                      icon: const Icon(LucideIcons.chevronLeft, size: 22)),
+                    ControlButton(label: 'Close player', filled: true, onTap: () => context.pop(),
+                      icon: const Icon(LucideIcons.x, size: 22)),
                     const SizedBox(width: 12),
                     Expanded(child: _titleHeader()),
                     Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
@@ -630,7 +631,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                         if (!Api.isMobile()) VolumeButton(player: player),
                         if (_isShow && !_offline && !widget.partyActive) ...[
                           EpisodeDrawer(showData: _showData, tmdbId: mediaId),
-                          ControlButton(onTap: _playNextEpisode,
+                          ControlButton(label: 'Next episode', onTap: _playNextEpisode,
                             icon: const Icon(LucideIcons.skipForward, size: 20)),
                         ],
                         SubtitleAudioMenuButton(
@@ -643,7 +644,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                           episode: _isShow ? episode.episodeNumber : null,
                           onChanged: () => setState(() {})),
                         PlayerSettingsMenuButton(player: player),
-                        ControlButton(onTap: _toggleFullscreen,
+                        ControlButton(label: _isFullscreen() ? 'Exit full screen' : 'Enter full screen', onTap: _toggleFullscreen,
                           icon: Icon(_isFullscreen() ? RadixIcons.exitFullScreen : RadixIcons.enterFullScreen, size: 20)),
                       ];
                       return Align(alignment: Alignment.centerRight,

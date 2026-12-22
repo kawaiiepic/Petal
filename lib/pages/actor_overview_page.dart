@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/petal_filters.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/api/api.dart';
@@ -65,7 +66,7 @@ class _ActorOverviewPageState extends State<ActorOverviewPage> {
         ).createShader(bounds),
         child: Opacity(opacity: .16,
           child: MediaArtwork(imageUrl: url, fit: BoxFit.cover))))),
-      Padding(padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+      Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
         child: Row(crossAxisAlignment: CrossAxisAlignment.center, spacing: compact ? 16 : 28,
           children: [
             ClipOval(child: SizedBox.square(dimension: compact ? 108 : 174,
@@ -98,13 +99,6 @@ class _ActorOverviewPageState extends State<ActorOverviewPage> {
       },
     ));
 
-  Widget _filterButton(MediaType? value, String label) {
-    void select() => setState(() => _filter = value);
-    return _filter == value
-      ? PetalButton.primary(onPressed: select, child: Text(label))
-      : PetalButton.secondary(onPressed: select, child: Text(label));
-  }
-
   @override
   Widget build(BuildContext context) {
     final compact = TvLayout.isCompact(context);
@@ -113,14 +107,12 @@ class _ActorOverviewPageState extends State<ActorOverviewPage> {
       key: ValueKey(widget.personId), future: _person,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done || !snapshot.hasData) {
-          return Column(children: [
-            Expanded(child: Center(child: snapshot.hasError
+          return SafeArea(child: Center(child: snapshot.hasError
               ? Column(mainAxisSize: MainAxisSize.min, spacing: 12, children: [
                 const Text('Could not load actor details.'),
                 PetalButton.secondary(onPressed: () => setState(() => _person = TMDB.person(widget.personId)),
                   child: const Text('Try again')),
-              ]) : const PetalActivityIndicator())),
-          ]);
+              ]) : const PetalActivityIndicator()));
         }
         final person = snapshot.data!;
         final unique = <(MediaType, int), PersonCastCredit>{};
@@ -152,11 +144,10 @@ class _ActorOverviewPageState extends State<ActorOverviewPage> {
           ],
           SliverToBoxAdapter(child: _heading('Filmography')),
           SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-            child: Wrap(spacing: 8, runSpacing: 8, children: [
-              _filterButton(null, 'All'),
-              _filterButton(MediaType.movie, 'Movies'),
-              _filterButton(MediaType.show, 'TV Shows'),
-            ]))),
+            child: PetalFilters<MediaType?>(
+              options: const {null: 'All', MediaType.movie: 'Movies', MediaType.show: 'TV Shows'},
+              value: _filter, onChanged: (type) => setState(() => _filter = type),
+            ))),
           if (filtered.isEmpty)
             const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(20), child: Text('No credits found.')))
           else _grid(filtered, compact),

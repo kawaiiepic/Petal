@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/petal_status.dart';
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
@@ -42,7 +43,12 @@ class FriendsPage extends StatelessWidget {
       if (notificationsOnly) return content;
       return CupertinoPageScaffold(
         navigationBar: CupertinoNavigationBar(
-          automaticallyImplyLeading: partyCode != null,
+          automaticallyImplyLeading: false,
+          trailing: partyCode == null ? null : CupertinoButton(
+            padding: EdgeInsets.zero,
+            onPressed: () => Navigator.of(context).maybePop(),
+            child: const Text('Done'),
+          ),
           middle: Text(partyCode == null ? 'Friends' : 'Invite friends'),
         ),
         child: SafeArea(child: content),
@@ -217,12 +223,22 @@ class _FriendsListState extends State<_FriendsList> {
             ),
           if (widget.notificationsOnly && list.invitations.isEmpty)
             const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('No new watch-party invitations.'),
+              padding: EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              child: Text('No new watch-party invitations.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: CupertinoColors.secondaryLabel)),
             ),
           if (!widget.notificationsOnly) ...[
             if (list.friends.isEmpty)
-              const Text('Follow a profile in Search to add them to Friends.')
+              PetalStatus(
+                icon: CupertinoIcons.person_2,
+                title: 'Find friends',
+                message: 'Follow a profile in Search to add them to Friends.',
+                action: inviteOnly ? null : CupertinoButton.filled(
+                  onPressed: () => context.go('/search'),
+                  child: const Text('Search profiles'),
+                ),
+              )
             else
               CupertinoListSection.insetGrouped(
                 header: const Text('Following'),

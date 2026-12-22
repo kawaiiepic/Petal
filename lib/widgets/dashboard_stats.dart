@@ -30,7 +30,7 @@ class _DashboardStatsState extends State<DashboardStats> {
           StatCard(
             icon: LucideIcons.flame,
             value: '${stats.streak}',
-            label: stats.streak == 1 ? 'day streak' : 'day streak',
+            label: 'day streak',
           ),
           StatCard(
             icon: LucideIcons.tv,
@@ -45,7 +45,7 @@ class _DashboardStatsState extends State<DashboardStats> {
           StatCard(
             icon: LucideIcons.listVideo,
             value: stats.episodesPerDay.toStringAsFixed(1),
-            label: 'eps / day',
+            label: 'episodes per day',
           ),
           StatCard(
             icon: LucideIcons.play,
@@ -60,7 +60,7 @@ class _DashboardStatsState extends State<DashboardStats> {
               orientation: Orientation.landscape,
               itemCount: cards.length,
               itemBuilder: (context, index) => cards[index],
-              cardHeight: 110,
+              cardHeight: 110 + (MediaQuery.textScalerOf(context).scale(52) - 52).clamp(0, double.infinity),
               cardWidth: MediaQuery.sizeOf(context).width < 600
                   ? ((constraints.maxWidth - 8) / 2.2)
                         .clamp(120.0, 320.0)

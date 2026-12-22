@@ -1,6 +1,5 @@
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/home_layout.dart';
-import 'package:petal/widgets/back_button.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class HomeCustomizationPage extends StatefulWidget {
@@ -30,15 +29,8 @@ class _HomeCustomizationPageState extends State<HomeCustomizationPage> {
   @override
   Widget build(BuildContext context) {
     final layout = HomeLayout.instance;
-    return Scaffold(
-      headers: widget.popup
-          ? const []
-          : const [
-              PetalNavigationBar(
-                leading: const BackButton(),
-                title: Text('Customize Home'),
-              ),
-            ],
+    final editor = DefaultTextStyle.merge(
+      style: const TextStyle(fontSize: 16, height: 1.3),
       child: ListenableBuilder(
         listenable: layout,
         builder: (context, _) {
@@ -54,8 +46,8 @@ class _HomeCustomizationPageState extends State<HomeCustomizationPage> {
               ),
               const SizedBox(height: 8),
               for (final id in ['surprise', 'deck'])
-                SizedBox(
-                  height: 48,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 52),
                   child: Row(
                     children: [
                       Expanded(
@@ -65,9 +57,12 @@ class _HomeCustomizationPageState extends State<HomeCustomizationPage> {
                               : HomeLayout.labels[id]!,
                         ),
                       ),
-                      PetalSwitch(
-                        value: !layout.hidden.contains(id),
-                        onChanged: (v) => _save(layout.setVisible(id, v)),
+                      Semantics(
+                        label: HomeLayout.labels[id] ?? 'Watchlist shortcut',
+                        child: PetalSwitch(
+                          value: !layout.hidden.contains(id),
+                          onChanged: (v) => _save(layout.setVisible(id, v)),
+                        ),
                       ),
                     ],
                   ),
@@ -81,7 +76,16 @@ class _HomeCustomizationPageState extends State<HomeCustomizationPage> {
               for (final id in sections)
                 Row(
                   children: [
-                    Expanded(child: Text(HomeLayout.labels[id]!)),
+                    Expanded(
+                      child: Text(
+                        HomeLayout.labels[id]!,
+                        style: TextStyle(
+                          color: layout.hidden.contains(id)
+                              ? Theme.of(context).colorScheme.mutedForeground
+                              : null,
+                        ),
+                      ),
+                    ),
                     PetalIconButton(
                       icon: Icon(
                         LucideIcons.arrowUp,
@@ -100,12 +104,16 @@ class _HomeCustomizationPageState extends State<HomeCustomizationPage> {
                           ? null
                           : () => _save(layout.move(id, 1)),
                     ),
-                    PetalSwitch(
-                      value: !layout.hidden.contains(id),
-                      onChanged: (v) => _save(layout.setVisible(id, v)),
+                    Semantics(
+                      label: HomeLayout.labels[id],
+                      child: PetalSwitch(
+                        value: !layout.hidden.contains(id),
+                        onChanged: (v) => _save(layout.setVisible(id, v)),
+                      ),
                     ),
                   ],
                 ),
+              const SizedBox(height: 16),
               PetalButton.outline(
                 onPressed: () => _save(layout.reset()),
                 child: const Text('Restore defaults'),
@@ -114,6 +122,11 @@ class _HomeCustomizationPageState extends State<HomeCustomizationPage> {
           );
         },
       ),
+    );
+    if (widget.popup) return editor;
+    return Scaffold(
+      headers: const [PetalNavigationBar(title: Text('Customize Home'))],
+      child: editor,
     );
   }
 }

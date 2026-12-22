@@ -11,10 +11,10 @@ class CastFallbackAvatar extends StatelessWidget {
       width: 72,
       height: 72,
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.12),
+        color: Theme.of(context).colorScheme.foreground.withValues(alpha: .1),
         shape: BoxShape.circle,
       ),
-      child: Icon(icon, color: Colors.white.withOpacity(0.38)),
+      child: Icon(icon, color: Theme.of(context).colorScheme.mutedForeground),
     );
   }
 }

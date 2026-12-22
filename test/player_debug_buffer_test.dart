@@ -105,7 +105,10 @@ void main() {
       expect(find.byType(PlayerDebugOverlay), findsNothing);
       await tester.tap(find.byIcon(LucideIcons.info));
       await tester.pump(const Duration(milliseconds: 350));
-      await tester.tap(find.byIcon(LucideIcons.x));
+      await tester.tap(find.descendant(
+        of: find.byType(PlayerDebugOverlay),
+        matching: find.byIcon(LucideIcons.x),
+      ));
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byType(PlayerDebugOverlay), findsNothing);
       expect(tester.takeException(), isNull);

@@ -1,5 +1,4 @@
 import 'package:petal/utils/taste_match.dart';
-import 'package:petal/widgets/overview/overview_back_button.dart';
 import 'package:petal/widgets/overview/overview_hero_shade.dart';
 import 'package:petal/widgets/home/featured_title.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
@@ -30,8 +29,7 @@ import 'package:petal/theme/app_typography.dart';
 import 'package:petal/utils/media_formatting.dart';
 import 'package:petal/widgets/overview/trailers_shelf.dart';
 import 'package:petal/widgets/overview/cast_card.dart';
-import 'package:petal/widgets/overview/episode_portrait_card.dart';
-import 'package:petal/widgets/media/media_shelf.dart';
+import 'package:petal/widgets/overview/season_episodes.dart';
 import 'package:petal/widgets/overview/overview_hero_actions.dart';
 import 'package:petal/widgets/overview/title_comments.dart';
 import 'package:petal/widgets/overview/title_affinity.dart';
@@ -59,13 +57,23 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
   Object? _loadError;
   TmdbShow? _details;
   bool _playbackReady = false;
+  bool _targetFailed = false;
   bool _hasAiredEpisode = false;
   bool _rewatch = false;
   bool _startingPlayback = false;
   bool _queueingDownloads = false;
   int _selectedSeasonNumber = 1;
+  bool _pickedSeason = false;
   int _targetRevision = 0;
   int _loadRevision = 0;
+
+  void _selectSeason(int number) {
+    setState(() {
+      _pickedSeason = true;
+      _selectedSeasonNumber = number;
+      _season = TMDB.tvSeason(_resolvedTmdbId!, number);
+    });
+  }
 
   Episode episode = Episode(seasonNumber: 1, episodeNumber: 1);
   final scrollController = ScrollController();
@@ -86,7 +94,10 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
   Future<void> _updatePlaybackTarget(TmdbShow details) async {
     final revision = ++_targetRevision;
     final profile = BackendApi.profileCacheKey;
-    if (mounted) setState(() => _playbackReady = false);
+    if (mounted) setState(() {
+      _playbackReady = false;
+      _targetFailed = false;
+    });
     try {
       final target = await ShowPlayback.resolve(
         show: details,
@@ -97,24 +108,24 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
       if (!mounted || revision != _targetRevision ||
           profile != BackendApi.profileCacheKey) return;
       final next = target.episode;
-      final changed = next != null && (episode.seasonNumber != next.seasonNumber ||
-          episode.episodeNumber != next.episodeNumber);
       setState(() {
         _hasAiredEpisode = next != null;
         _rewatch = target.rewatch;
         _playbackReady = true;
         if (next != null) episode = next;
-        if (_season == null || changed) {
-          _selectedSeasonNumber = next?.seasonNumber ??
-              details.seasons.where((s) => s.seasonNumber > 0)
-                  .firstOrNull?.seasonNumber ?? 1;
+        // Don't reset a season the viewer chose, or an active episode search
+        // when the next episode advances within the same season.
+        if (!_pickedSeason && next != null &&
+            next.seasonNumber != _selectedSeasonNumber &&
+            details.seasons.any((s) => s.seasonNumber == next.seasonNumber)) {
+          _selectedSeasonNumber = next.seasonNumber;
           _season = TMDB.tvSeason(details.id, _selectedSeasonNumber);
         }
       });
     } catch (error) {
       if (mounted && revision == _targetRevision &&
           profile == BackendApi.profileCacheKey) {
-        setState(() => _loadError = error);
+        setState(() => _targetFailed = true);
       }
     }
   }
@@ -205,8 +216,10 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
     _details = null;
     setState(() {
       _loadError = null;
+      _targetFailed = false;
       _playbackReady = false;
       _season = null;
+      _pickedSeason = false;
     });
     try {
       int? tmdbId = widget.tmdbId;
@@ -222,6 +235,15 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
         _show = show;
       });
       final details = await show;
+      if (!mounted || revision != _loadRevision) return;
+      // Browsing does not depend on the separate progress and next-up requests.
+      if (!_pickedSeason && details.seasons.isNotEmpty) {
+        setState(() {
+          _selectedSeasonNumber = details.mainSeasons.firstOrNull?.seasonNumber ??
+              details.seasons.first.seasonNumber;
+          _season = TMDB.tvSeason(details.id, _selectedSeasonNumber);
+        });
+      }
       // Use the scoped caches; temporarily unavailable history keeps its saved values.
       await Future.wait([
         BackendCache.fetchWatchHistory().catchError((Object _) {}),
@@ -261,6 +283,7 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
         final loading = snapshot.connectionState != ConnectionState.done;
         final show = snapshot.hasData ? snapshot.data! : null;
         final cast = show?.credits?.cast.take(12).toList();
+        final seasonCount = show?.mainSeasons.length ?? 0;
         final recommendations = show?.recommendations?.results
             .take(15)
             .toList();
@@ -284,7 +307,6 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                         isLoading: loading,
                       ),
                       const OverviewHeroShade(),
-                      const OverviewBackButton(),
                       if (show != null)
                         OverviewPlatformBadge(tmdbId: show.id, type: MediaType.show),
                       Positioned(
@@ -327,18 +349,21 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                           ],
                           child: Skeleton.keep(
                             child: PetalButton.primary(
-                              onPressed: show != null && _playbackReady && _hasAiredEpisode && !_startingPlayback
+                              onPressed: show != null && _targetFailed
+                                  ? () => _updatePlaybackTarget(show)
+                                  : show != null && _playbackReady && _hasAiredEpisode && !_startingPlayback
                                   ? () => _playShow(show)
                                   : null,
                               child: Row(
                                 spacing: 8,
                                 children: [
-                                  Icon(LucideIcons.play),
+                                  Icon(_targetFailed ? LucideIcons.refreshCw : LucideIcons.play),
                                   Text(
                                     style: TextStyle(
                                       fontSize: AppTypography.bodySize,
                                     ),
-                                    !_playbackReady ? 'Finding next episode…'
+                                    _targetFailed ? 'Retry playback'
+                                        : !_playbackReady ? 'Finding next episode…'
                                         : !_hasAiredEpisode ? 'No aired episodes'
                                         : '${_rewatch ? 'Rewatch ' : ''}S${episode.seasonNumber}:E${episode.episodeNumber}',
                                   ),
@@ -381,8 +406,8 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                               fontSize: AppTypography.labelSize,
                             ),
                           ),
-                          Text(
-                            "${show?.seasons.length ?? '20'} ${show == null || show.seasons.length > 1 ? "Seasons" : "Season"}",
+                          if (seasonCount > 0) Text(
+                            "$seasonCount ${seasonCount == 1 ? "Season" : "Seasons"}",
                             style: TextStyle(
                               color: Theme.of(context).colorScheme.foreground,
                               fontSize: AppTypography.labelSize,
@@ -437,36 +462,18 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                       if (show != null)
                         TitleAffinity(target: TasteTitle.show(show)),
                       const SizedBox(height: 32),
-                      Skeleton.keep(
-                        child: Row(
+                      if (show != null && show.seasons.isNotEmpty) ...[
+                        Row(
                           children: [
-                            Flexible(
-                              child: SeasonDropdown(
-                                tvShow: show,
-                                selectedSeason: show?.seasons.firstWhereOrNull(
-                                  (s) => s.seasonNumber == _selectedSeasonNumber,
-                                ),
-                                onSeasonChanged: (season) {
-                                  setState(() {
-                                    _selectedSeasonNumber = season.seasonNumber;
-                                    _season = TMDB.tvSeason(
-                                      _resolvedTmdbId!, season.seasonNumber,
-                                    );
-                                  });
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 8),
+                            Expanded(child: const Text('Episodes').h4),
                             Semantics(
                               label: 'Download episodes',
                               button: true,
                               child: glass.GlassButton.custom(
-                                width: 40, height: 40, useOwnLayer: true,
+                                width: 44, height: 44, useOwnLayer: true,
                                 style: glass.GlassButtonStyle.transparent,
-                                enabled: show != null && !_queueingDownloads,
-                                onTap: () {
-                                  if (show != null && !_queueingDownloads) _chooseDownloads(show);
-                                },
+                                enabled: !_queueingDownloads,
+                                onTap: () => _chooseDownloads(show),
                                 child: _queueingDownloads
                                     ? const PetalActivityIndicator(size: 18)
                                     : const Icon(LucideIcons.download, size: 19),
@@ -474,46 +481,24 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                             ),
                           ],
                         ),
-                      ),
-                      FutureBuilder(
-                        future: _season,
-                        builder: (context, snapshot) {
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 10,
-                            children: [
-                              if (snapshot.hasData &&
-                                  snapshot.data!.episodes.isEmpty)
-                                Text(
-                                  style: TextStyle(
-                                    fontSize: AppTypography.bodySize,
-                                  ),
-                                  'There are no episodes.',
-                                ),
-                              if (snapshot.hasData &&
-                                  snapshot.data!.episodes.isNotEmpty)
-                                MediaShelf(
-                                  orientation: Orientation.landscape,
-                                  cardWidth: 208,
-                                  cardHeight: 117,
-                                  spacing: 10,
-                                  padding: EdgeInsets.zero,
-                                  itemCount: snapshot.data!.episodes.length,
-                                  itemBuilder: (context, i) => EpisodePortraitCard(
-                                    tmdbId: _resolvedTmdbId!,
-                                    episode: snapshot.data!.episodes[i],
-                                    fallbackImage: show?.posterPath,
-                                  ),
-                                ),
-                            ],
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 28),
+                        SeasonDropdown(
+                          tvShow: show,
+                          selectedSeason: show.seasons.firstWhereOrNull(
+                            (s) => s.seasonNumber == _selectedSeasonNumber,
+                          ),
+                          onSeasonChanged: (season) => _selectSeason(season.seasonNumber),
+                        ),
+                        const SizedBox(height: 12),
+                        SeasonEpisodes(
+                          tmdbId: show.id,
+                          season: _season,
+                          onRetry: () => _selectSeason(_selectedSeasonNumber),
+                          fallbackImage: show.backdropPath ?? show.posterPath,
+                        ),
+                        const SizedBox(height: 28),
+                      ],
                       TrailersShelf(videos: show?.videos?.results ?? const []),
+                      if (loading || (recommendations?.isNotEmpty ?? false)) ...[
                       const SizedBox(height: 20),
                       Skeleton.keep(
                         child: Text(
@@ -526,6 +511,8 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                         itemCount: recommendations?.length ?? 10,
                         itemBuilder: (context, i) => ShowRecommendationCard(show: recommendations?[i]),
                       ),
+                      ],
+                      if (loading || (cast?.isNotEmpty ?? false)) ...[
                       const SizedBox(height: 28),
                       Skeleton.keep(
                         child: Text(
@@ -535,7 +522,7 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                       ),
                       const SizedBox(height: 12),
                       SizedBox(
-                        height: 118,
+                        height: 84 + MediaQuery.textScalerOf(context).scale(36),
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: cast != null ? cast.length : 3,
@@ -546,6 +533,7 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                           ),
                         ),
                       ),
+                      ],
                       if (_resolvedTmdbId != null) ...[
                         const SizedBox(height: 8),
                         CollapsibleTitleComments(

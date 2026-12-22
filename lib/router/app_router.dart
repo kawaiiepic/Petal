@@ -1,3 +1,4 @@
+import 'package:petal/navigation/navigation_shortcuts.dart';
 import 'package:petal/models/watch_session.dart';
 import 'package:petal/pages/friends_page.dart';
 import 'package:petal/navigation/navbar_slide.dart';
@@ -69,7 +70,7 @@ List<GoRoute> _libraryRoutes() => [
   for (final section in CollectionSection.values)
     GoRoute(
       path: section.route,
-      pageBuilder: (context, state) => _tabPage(state,
+      pageBuilder: (context, state) => _navigationPage(context, state,
           CollectionPage(key: ValueKey(section), section: section)),
     ),
   GoRoute(
@@ -137,7 +138,7 @@ class AppRouter {
       ShellRoute(
         navigatorKey: PetalApp.shellNavigatorKey,
         builder: (context, state, child) =>
-            AppNavigation(state: state, child: child),
+            NavigationShortcuts(child: AppNavigation(state: state, child: child)),
         routes: [
           GoRoute(path: '/', pageBuilder: (context, state) => _tabPage(state, const HomePage())),
           ..._libraryRoutes(),
@@ -319,6 +320,7 @@ class AppRouter {
           key: state.pageKey,
           title: 'Customize Home',
           maxWidth: 620,
+          surfaceBuilder: (child) => NotificationGlassSurface(radius: 22, child: child),
           child: const HomeCustomizationPage(popup: true),
         ),
       ),

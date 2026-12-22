@@ -313,7 +313,7 @@ class _Panel extends StatelessWidget {
                         ),
                         ios.CupertinoButton(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
-                          foregroundColor: const Color(0xff75b4ff),
+                          foregroundColor: colors.primary,
                           onPressed: fresh.isEmpty
                               ? null
                               : () => mark(fresh.map((e) => e.id), read),
@@ -474,10 +474,10 @@ class _NotificationRow extends StatelessWidget {
           if (unread)
             Semantics(
               label: 'Unread',
-              child: const Icon(
+              child: Icon(
                 ios.CupertinoIcons.circle_fill,
                 size: 8,
-                color: Color(0xff59a9ff),
+                color: colors.primary,
               ),
             ),
         ],

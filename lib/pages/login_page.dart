@@ -1,4 +1,4 @@
-import 'package:flutter/services.dart' show TextInputAction;
+import 'package:flutter/services.dart' show TextInputAction, TextInput;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:petal/router/petal_links.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
@@ -6,7 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
-import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
+import 'package:shadcn_flutter/shadcn_flutter_experimental.dart' hide TextInput;
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -70,6 +70,7 @@ class _LoginPageState extends State<LoginPage> {
       final verified = await BackendApi.verifySession();
       if (!mounted) return;
       if (verified) {
+        TextInput.finishAutofillContext();
         context.go(PetalLinks.takePending() ?? '/');
       } else {
         setState(
@@ -148,107 +149,121 @@ class _LoginPageState extends State<LoginPage> {
               padding: const EdgeInsets.all(24),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 416),
-                child: PetalCard(
-                  padding: EdgeInsets.all(
-                    MediaQuery.sizeOf(context).width < 400 ? 16 : 28,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: SvgPicture.asset(
-                          'assets/images/logo-clean.svg',
-                          height: 56,
+                child: AutofillGroup(
+                  onDisposeAction: AutofillContextAction.cancel,
+                  child: PetalCard(
+                    padding: EdgeInsets.all(
+                      MediaQuery.sizeOf(context).width < 400 ? 16 : 28,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: SvgPicture.asset(
+                            'assets/images/logo-clean.svg',
+                            height: 56,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        register
-                            ? 'Create a Petal account'
-                            : 'Sign in to Petal',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.bold,
+                        const SizedBox(height: 20),
+                        Text(
+                          register
+                              ? 'Create a Petal account'
+                              : 'Sign in to Petal',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 28),
-                      if (register) ...[
+                        const SizedBox(height: 28),
+                        if (register) ...[
+                          PetalTextField(
+                            key: const ValueKey('username'),
+                            controller: usernameController,
+                            autofillHints: const [AutofillHints.newUsername],
+                            enabled: !loading,
+                            placeholder: const Text('Username'),
+                            textInputAction: TextInputAction.next,
+                            onSubmitted: (_) => _emailFocus.requestFocus(),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
                         PetalTextField(
-                          key: const ValueKey('username'),
-                          controller: usernameController,
+                          key: const ValueKey('email'),
+                          controller: emailController,
+                          autofillHints: [
+                            register
+                                ? AutofillHints.email
+                                : AutofillHints.username,
+                          ],
                           enabled: !loading,
-                          placeholder: const Text('Username'),
+                          focusNode: _emailFocus,
+                          placeholder: const Text('Email address'),
+                          keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
-                          onSubmitted: (_) => _emailFocus.requestFocus(),
+                          onSubmitted: (_) => _passwordFocus.requestFocus(),
                         ),
                         const SizedBox(height: 14),
-                      ],
-                      PetalTextField(
-                        key: const ValueKey('email'),
-                        controller: emailController,
-                        enabled: !loading,
-                        focusNode: _emailFocus,
-                        placeholder: const Text('Email address'),
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        onSubmitted: (_) => _passwordFocus.requestFocus(),
-                      ),
-                      const SizedBox(height: 14),
-                      PetalTextField(
-                        key: ValueKey('password-$register'),
-                        controller: passwordController,
-                        enabled: !loading,
-                        focusNode: _passwordFocus,
-                        obscureText: true,
-                        placeholder: const Text('Password'),
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _submit(),
-                      ),
-                      if (error != null) ...[
-                        const SizedBox(height: 14),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            error!,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color:
-                                  Theme.of(context).brightness ==
-                                      Brightness.dark
-                                  ? const Color(0xffff969e)
-                                  : const Color(0xffab1528),
+                        PetalTextField(
+                          key: ValueKey('password-$register'),
+                          controller: passwordController,
+                          autofillHints: [
+                            register
+                                ? AutofillHints.newPassword
+                                : AutofillHints.password,
+                          ],
+                          enabled: !loading,
+                          focusNode: _passwordFocus,
+                          obscureText: true,
+                          placeholder: const Text('Password'),
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _submit(),
+                        ),
+                        if (error != null) ...[
+                          const SizedBox(height: 14),
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              error!,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color:
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? const Color(0xffff969e)
+                                    : const Color(0xffab1528),
+                              ),
                             ),
+                          ),
+                        ],
+                        const SizedBox(height: 22),
+                        PetalButton.primary(
+                          onPressed: loading ? null : _submit,
+                          child: loading
+                              ? PetalActivityIndicator(
+                                  strokeWidth: 2,
+                                  color: colors.primaryForeground,
+                                )
+                              : Text(register ? 'Create account' : 'Sign in'),
+                        ),
+                        const SizedBox(height: 10),
+                        PetalButton.text(
+                          onPressed: loading
+                              ? null
+                              : () => setState(() {
+                                  register = !register;
+                                  error = null;
+                                  passwordController.clear();
+                                }),
+                          child: Text(
+                            register
+                                ? 'Already a member? Sign in'
+                                : 'Create an account',
                           ),
                         ),
                       ],
-                      const SizedBox(height: 22),
-                      PetalButton.primary(
-                        onPressed: loading ? null : _submit,
-                        child: loading
-                            ? PetalActivityIndicator(
-                                strokeWidth: 2,
-                                color: colors.primaryForeground,
-                              )
-                            : Text(register ? 'Create account' : 'Sign in'),
-                      ),
-                      const SizedBox(height: 10),
-                      PetalButton.text(
-                        onPressed: loading
-                            ? null
-                            : () => setState(() {
-                                register = !register;
-                                error = null;
-                                passwordController.clear();
-                              }),
-                        child: Text(
-                          register
-                              ? 'Already a member? Sign in'
-                              : 'Create an account',
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

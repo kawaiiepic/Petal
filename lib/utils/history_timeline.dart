@@ -46,3 +46,21 @@ List<HistoryPlay> historyTimeline(List<WatchHistoryItem> history) {
   });
   return plays;
 }
+
+/// Group only within a local calendar day. A rewatch on another day stays
+/// visible in the timeline, even when it is the very same episode.
+Map<DateTime?, List<List<HistoryPlay>>> historyByDay(
+  List<WatchHistoryItem> history, {
+  MediaType? filter,
+}) {
+  final days = <DateTime?, Map<(MediaType, int), List<HistoryPlay>>>{};
+  for (final play in historyTimeline(history)) {
+    final item = play.item;
+    if (filter != null && item.mediaType != filter) continue;
+    final date = play.date?.toLocal();
+    final day = date == null ? null : DateTime(date.year, date.month, date.day);
+    final titles = days[day] ??= {};
+    (titles[(item.mediaType, item.tmdbId)] ??= []).add(play);
+  }
+  return days.map((day, groups) => MapEntry(day, groups.values.toList()));
+}

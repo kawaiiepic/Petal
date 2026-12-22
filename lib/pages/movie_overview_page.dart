@@ -1,5 +1,4 @@
 import 'package:petal/utils/taste_match.dart';
-import 'package:petal/widgets/overview/overview_back_button.dart';
 import 'package:petal/widgets/overview/overview_hero_shade.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/home/featured_title.dart';
@@ -53,6 +52,12 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
   void initState() {
     super.initState();
     initData();
+  }
+
+  @override
+  void dispose() {
+    scrollController.dispose();
+    super.dispose();
   }
 
   int? _resolvedTmdbId;
@@ -140,7 +145,6 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                         isLoading: loading,
                       ),
                       const OverviewHeroShade(),
-                      const OverviewBackButton(),
                       if (movie != null)
                         OverviewPlatformBadge(tmdbId: movie.id, type: MediaType.movie),
                       Positioned(
@@ -196,8 +200,8 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                           ],
                           child: Skeleton.keep(
                             child: PetalButton.primary(
-                              onPressed: () => movie != null
-                                  ? router.push(
+                              onPressed: movie != null
+                                  ? () => router.push(
                                       '/player?media=${movie.id}&p=$_resumeProgress',
                                     )
                                   : null,
@@ -209,7 +213,7 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                                     style: TextStyle(
                                       fontSize: AppTypography.bodySize,
                                     ),
-                                    'Play',
+                                    _resumeProgress > 0 ? 'Resume' : 'Play',
                                   ),
                                 ],
                               ),
@@ -265,6 +269,21 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                           ),
                         ],
                       ),
+                      if (movie != null) ...[
+                        const SizedBox(height: 14),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          PetalButton.secondary(
+                            leading: const Icon(LucideIcons.download, size: 17),
+                            onPressed: () => router.push('/streams?movie=${movie.id}&download=1'),
+                            child: const Text('Download'),
+                          ),
+                          PetalButton.secondary(
+                            leading: const Icon(LucideIcons.server, size: 17),
+                            onPressed: () => router.push('/streams?movie=${movie.id}'),
+                            child: const Text('Source'),
+                          ),
+                        ]),
+                      ],
                       if (movie?.tagline != null &&
                           movie!.tagline!.isNotEmpty) ...[
                         const SizedBox(height: 6),
@@ -310,6 +329,7 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                         TitleAffinity(target: TasteTitle.movie(movie)),
                       const SizedBox(height: 24),
                       TrailersShelf(videos: movie?.videos?.results ?? const []),
+                      if (loading || (recommendations?.isNotEmpty ?? false)) ...[
                       const SizedBox(height: 20),
                       Skeleton.keep(
                         child: Text(
@@ -322,6 +342,8 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                         itemCount: recommendations?.length ?? 10,
                         itemBuilder: (context, i) => MovieRecommendationCard(movie: recommendations?[i]),
                       ),
+                      ],
+                      if (loading || (cast?.isNotEmpty ?? false)) ...[
                       const SizedBox(height: 20),
                       Skeleton.keep(
                         child: Text(
@@ -331,7 +353,7 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                       ),
                       const SizedBox(height: 12),
                       SizedBox(
-                        height: 118,
+                        height: 84 + MediaQuery.textScalerOf(context).scale(36),
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: cast != null ? cast.length : 3,
@@ -340,6 +362,7 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                               CastCard(member: cast != null ? cast[i] : null),
                         ),
                       ),
+                      ],
                       if (_resolvedTmdbId != null) ...[
                         const SizedBox(height: 8),
                         CollapsibleTitleComments(

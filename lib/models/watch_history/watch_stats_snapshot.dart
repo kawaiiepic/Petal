@@ -36,12 +36,12 @@ class WatchStatsSnapshot {
     final now = DateTime.now();
     var day = DateTime(now.year, now.month, now.day);
     if ((activity[day] ?? 0) == 0) {
-      day = day.subtract(const Duration(days: 1));
+      day = DateTime(day.year, day.month, day.day - 1);
     }
     var streak = 0;
     while ((activity[day] ?? 0) > 0) {
       streak++;
-      day = day.subtract(const Duration(days: 1));
+      day = DateTime(day.year, day.month, day.day - 1);
     }
     return streak;
   }
@@ -55,11 +55,12 @@ class WatchStatsSnapshot {
     final monthStart = DateTime(focus.year, focus.month);
     final monthEnd = DateTime(focus.year, focus.month + 1);
 
-    final latest = <int, WatchHistoryItem>{};
+    final latest = <(MediaType, int), WatchHistoryItem>{};
     for (final item in history) {
-      final existing = latest[item.tmdbId];
+      final key = (item.mediaType, item.tmdbId);
+      final existing = latest[key];
       if (existing == null || item.updatedAt.isAfter(existing.updatedAt)) {
-        latest[item.tmdbId] = item;
+        latest[key] = item;
       }
     }
 

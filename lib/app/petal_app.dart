@@ -80,7 +80,7 @@ class _PetalAppState extends State<PetalApp> {
               },
               debugShowCheckedModeBanner: false,
               themeMode: mode,
-              theme: _theme(ColorSchemes.lightGray.blue),
+              theme: _theme(AppTheme.lightScheme),
               darkTheme: _theme(AppTheme.desktopDarkScheme),
             ),
           );

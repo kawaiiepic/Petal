@@ -1,7 +1,7 @@
 import 'dart:html' as html;
 import 'dart:ui_web' as web;
 
-import 'package:petal/widgets/back_button.dart';
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class TestVideoPage extends StatefulWidget {
@@ -37,16 +37,13 @@ class _TestVideoPageState extends State<TestVideoPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       headers: [
-        AppBar(
-          title: const Text('Flutter Web Iframe'),
-          leading: [BackButton()],
-        ),
+        const PetalNavigationBar(title: Text('Video preview'), dismissible: true),
       ],
       child: const Center(
         child: SizedBox(
           width: 500,
           height: 500,
-          child: HtmlElementView(viewType: 'iframeElement'),
+          child: HtmlElementView(viewType: 'videoElement'),
         ),
       ),
     );

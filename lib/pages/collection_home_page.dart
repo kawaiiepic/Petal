@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:go_router/go_router.dart';
 import 'package:petal/models/library/collection_section.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
+import 'package:petal/widgets/ios/petal_filters.dart';
 import 'package:petal/models/media_type.dart';
 import 'dart:async';
 
@@ -39,33 +39,15 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
   bool _matches(MediaType type) => _mediaFilter == null || _mediaFilter == type;
 
   Widget _filters(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    const options = <MediaType?, String>{null: 'All', MediaType.show: 'TV Shows', MediaType.movie: 'Movies'};
-    return Padding(
+    return PetalFilters<MediaType?>(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(spacing: 8, children: [
-          for (final option in options.entries)
-            glass.GlassButton.custom(
-              key: ValueKey('collection-filter:${option.key?.name ?? 'all'}'),
-              label: option.value, height: 36, useOwnLayer: true,
-              isSelected: _mediaFilter == option.key,
-              shape: const glass.LiquidRoundedSuperellipse(borderRadius: 18),
-              style: _mediaFilter == option.key ? glass.GlassButtonStyle.prominent : glass.GlassButtonStyle.filled,
-              tintColor: _mediaFilter == option.key ? colors.primary : null,
-              onTap: () {
-                if (_mediaFilter == option.key) return;
-                if (_scroll.hasClients) _scroll.jumpTo(0);
-                setState(() => _mediaFilter = option.key);
-              },
-              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(option.value, style: TextStyle(fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: _mediaFilter == option.key ? colors.primaryForeground : colors.foreground))),
-            ),
-        ]),
-      ),
+      options: const {null: 'All', MediaType.show: 'TV Shows', MediaType.movie: 'Movies'},
+      value: _mediaFilter,
+      keyFor: (type) => ValueKey('collection-filter:${type?.name ?? 'all'}'),
+      onChanged: (type) {
+        if (_scroll.hasClients) _scroll.jumpTo(0);
+        setState(() => _mediaFilter = type);
+      },
     );
   }
 
@@ -174,14 +156,14 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
               actions: {
                 ActivateIntent: CallbackAction<ActivateIntent>(
                   onInvoke: (_) {
-                    context.go(section.route);
+                    context.push(section.route);
                     return null;
                   },
                 ),
               },
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => context.go(section.route),
+                onTap: () => context.push(section.route),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   child: Row(
@@ -213,7 +195,15 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
         ),
       ),
       if (itemCount == 0)
-        const EmptyCollectionRow(text: 'Nothing here yet')
+        EmptyCollectionRow(text: _mediaFilter != null
+          ? 'No ${_mediaFilter == MediaType.show ? 'shows' : 'movies'} here. Select All to see both.'
+          : switch (section) {
+              CollectionSection.watching => 'Start watching to pick up where you left off.',
+              CollectionSection.watchlist => 'Tap the bookmark on a title to save it here.',
+              CollectionSection.liked => 'Titles you like or love will appear here.',
+              CollectionSection.watched => 'Finished movies and shows will appear here.',
+              CollectionSection.planned => 'No unstarted titles in your history.',
+            })
       else
         LayoutBuilder(
           builder: (context, constraints) {

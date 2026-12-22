@@ -45,6 +45,7 @@ class PlayerSettingsMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ControlButton(
+    label: 'Playback settings',
     onTap: () => _open(context),
     icon: Icon(LucideIcons.settings2, size: AppTypography.normalIconSize),
   );

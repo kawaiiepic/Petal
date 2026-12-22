@@ -13,7 +13,6 @@ import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/router/app_router.dart';
 import 'package:petal/theme/app_theme.dart';
-import 'package:petal/widgets/back_button.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sizer/sizer.dart';
@@ -81,7 +80,7 @@ void main() {
     final search = find.descendant(of: dock, matching: find.text('Search'));
     await draw();
     expect(find.text('Settings & About').hitTestable(), findsOneWidget);
-    expect(find.byType(BackButton), findsNothing);
+    expect(find.bySemanticsLabel('Back'), findsNothing);
     expect(search.hitTestable(), findsOneWidget);
     expect(find.text('Administration'), findsNothing);
     final requests = dio.httpClientAdapter as RecordingAdapter;
@@ -126,14 +125,14 @@ void main() {
     await tester.tap(find.text('Playback'));
     await draw();
     expect(router.state.uri.path, '/settings/playback');
-    expect(find.byType(BackButton).hitTestable(), findsOneWidget);
+    expect(find.bySemanticsLabel('Back'), findsNothing);
     await tester.tap(find.text('Disabled').first);
     await draw();
     await tester.tap(find.text('Outplayer').last);
     await draw();
     expect((await SharedPreferences.getInstance()).getString('external_player'), 'Outplayer');
     expect(search.hitTestable(), findsOneWidget);
-    router.pop();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await draw();
     expect(find.text('Settings & About').hitTestable(), findsOneWidget);
     await tester.tap(search);
@@ -145,7 +144,7 @@ void main() {
     await draw();
     expect(find.byType(DesktopTvShell), findsOneWidget);
     expect(find.text('Settings & About').hitTestable(), findsOneWidget);
-    expect(find.byType(BackButton), findsNothing);
+    expect(find.bySemanticsLabel('Back'), findsNothing);
 
     router.push<void>('/friends');
     await draw();

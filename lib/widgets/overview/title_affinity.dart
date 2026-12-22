@@ -92,9 +92,7 @@ class _TasteLineState extends State<_TasteLine> {
       ]);
       if (result == null) return const SizedBox.shrink();
       final colors = Theme.of(context).colorScheme;
-      final accent = colors.brightness == Brightness.dark
-          ? const Color(0xff7edbb2)
-          : const Color(0xff076343);
+      final accent = colors.primary;
       return Padding(
         padding: const EdgeInsets.only(top: 14),
         child: Column(

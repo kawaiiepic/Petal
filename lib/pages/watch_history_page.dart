@@ -1,12 +1,15 @@
-import 'package:petal/navigation/tv_layout.dart';
-import 'package:petal/widgets/media/poster_card_shelf.dart';
-import 'package:petal/widgets/library/library_page_frame.dart';
+import 'package:petal/widgets/ios/petal_filters.dart';
+import 'package:go_router/go_router.dart';
 import 'package:petal/api/backend/backend_cache.dart';
 import 'package:petal/api/history_actions.dart';
+import 'package:petal/models/media_type.dart';
+import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/utils/history_timeline.dart';
-import 'package:petal/widgets/home_section.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
+import 'package:petal/widgets/ios/petal_status.dart';
+import 'package:petal/widgets/library/history_dates.dart';
 import 'package:petal/widgets/library/history_play_card.dart';
+import 'package:petal/widgets/library/library_page_frame.dart';
 import 'package:petal/widgets/library/library_page_header.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -20,12 +23,21 @@ class WatchHistoryPage extends StatefulWidget {
 class _WatchHistoryPageState extends State<WatchHistoryPage> {
   bool _busy = false;
   String? _error;
+  MediaType? _filter;
+  static const _filters = <MediaType?, String>{
+    null: 'All',
+    MediaType.show: 'TV Shows',
+    MediaType.movie: 'Movies',
+  };
 
   @override
   void initState() {
     super.initState();
-    _run(() => BackendCache.fetchWatchHistory(force: true));
+    _refresh();
   }
+
+  Future<void> _refresh() =>
+      _run(() => BackendCache.fetchWatchHistory(force: true));
 
   Future<void> _run(Future<void> Function() action) async {
     setState(() {
@@ -44,83 +56,133 @@ class _WatchHistoryPageState extends State<WatchHistoryPage> {
   @override
   Widget build(BuildContext context) => LibraryPageFrame(
     header: LibraryPageHeader(
-        title: TvLayout.isCompact(context) ? 'History' : 'Playback history',
-        description: 'Revisit what you watched and manage your progress.',
-        icon: LucideIcons.history,
-      ),
+      title: TvLayout.isCompact(context) ? 'History' : 'Playback history',
+      description: 'Browse past plays and edit your watch progress.',
+      icon: LucideIcons.history,
+    ),
     child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
+          padding: const EdgeInsets.fromLTRB(20, 0, 16, 6),
+          child: Row(
             children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  PetalButton.secondary(
-                    leading: const Icon(LucideIcons.refreshCw, size: 16),
-                    onPressed: _busy
-                        ? null
-                        : () => _run(
-                            () => BackendCache.fetchWatchHistory(force: true),
-                          ),
-                    child: const Text('Refresh'),
-                  ),
-                  ValueListenableBuilder(
-                    valueListenable: HistoryActions.canUndo,
-                    builder: (context, canUndo, _) => !canUndo
-                        ? const SizedBox.shrink()
-                        : PetalButton.secondary(
-                            leading: const Icon(LucideIcons.undo2, size: 16),
-                            onPressed: _busy
-                                ? null
-                                : () => _run(HistoryActions.undo),
-                            child: const Text('Undo last edit'),
-                          ),
-                  ),
-                ],
+              Expanded(
+                child: PetalFilters<MediaType?>(
+                  options: _filters,
+                  value: _filter,
+                  onChanged: (filter) => setState(() => _filter = filter),
+                ),
               ),
-              if (_busy) const LinearProgressIndicator(),
-              if (_error case final error?) Text(error),
+              if (MediaQuery.sizeOf(context).width >= 520)
+                PetalButton.secondary(
+                  leading: const Icon(LucideIcons.refreshCw, size: 16),
+                  onPressed: _busy ? null : _refresh,
+                  child: const Text('Refresh'),
+                )
+              else
+                PetalIconButton(
+                  icon: const Icon(
+                    LucideIcons.refreshCw,
+                    size: 19,
+                    semanticLabel: 'Refresh history',
+                  ),
+                  onPressed: _busy ? null : _refresh,
+                ),
             ],
           ),
         ),
+        ValueListenableBuilder(
+          valueListenable: HistoryActions.canUndo,
+          builder: (context, canUndo, _) => !canUndo
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: PetalButton.ghost(
+                      leading: const Icon(LucideIcons.undo2, size: 16),
+                      onPressed: _busy ? null : () => _run(HistoryActions.undo),
+                      child: const Text('Undo last edit'),
+                    ),
+                  ),
+                ),
+        ),
+        if (_busy) const LinearProgressIndicator(),
         Expanded(
           child: ValueListenableBuilder(
             valueListenable: BackendCache.watchHistory,
             builder: (context, items, _) {
-              final byDay = <DateTime?, List<HistoryPlay>>{};
-              for (final play in historyTimeline(items)) {
-                final date = play.date;
-                (byDay[date == null ? null : _day(date)] ??= []).add(play);
-              }
-              if (byDay.isEmpty) {
+              final days = historyByDay(items, filter: _filter);
+              if (days.isEmpty) {
                 return _busy
                     ? const SizedBox.shrink()
-                    : const Center(child: Text('No playback history yet.'));
+                    : ListView(children: [_empty()]);
               }
-              final days = byDay.entries.toList();
-              return ListView.builder(
-                padding: const EdgeInsets.only(bottom: 32),
-                itemCount: days.length,
-                itemBuilder: (context, index) {
-                  final day = days[index];
-                  return HomeSection(
-                    key: ValueKey(day.key),
-                    title: day.key == null ? 'Date unavailable' : _dayLabel(day.key!),
-                    editorial: true,
-                    child: PosterCardShelf(
-                      captions: true,
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      itemCount: day.value.length,
-                      itemBuilder: (context, index) {
-                        final play = day.value[index];
-                        return HistoryPlayCard(key: ValueKey(play.key), play: play);
-                      },
-                    ),
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = ((constraints.maxWidth - 28) / 380)
+                      .floor()
+                      .clamp(1, 3);
+                  // Keep a single lazy list. A separate sliver for each day
+                  // would start fetching artwork for every day at once.
+                  final rows = [
+                    for (final day in days.entries)
+                      for (var i = 0; i < day.value.length; i += columns)
+                        (day: day.key, groups: day.value, start: i),
+                  ];
+                  return ListView.builder(
+                    key: ValueKey(_filter),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 48),
+                    itemCount: rows.length,
+                    itemBuilder: (context, index) {
+                      final row = rows[index];
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (index == 0 && _error != null) Text(_error!),
+                          if (row.start == 0)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: 18,
+                                bottom: 10,
+                              ),
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  historyDayLabel(context, row.day),
+                                  style: const TextStyle(
+                                    fontSize: 21,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 12,
+                            children: [
+                              for (
+                                var i = row.start;
+                                i < row.start + columns;
+                                i++
+                              )
+                                Expanded(
+                                  child: i >= row.groups.length
+                                      ? const SizedBox.shrink()
+                                      : HistoryPlayCard(
+                                          key: ValueKey(
+                                            row.groups[i].first.key,
+                                          ),
+                                          plays: row.groups[i],
+                                        ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                      );
+                    },
                   );
                 },
               );
@@ -131,15 +193,36 @@ class _WatchHistoryPageState extends State<WatchHistoryPage> {
     ),
   );
 
-  DateTime _day(DateTime timestamp) {
-    final local = timestamp.toLocal();
-    return DateTime(local.year, local.month, local.day);
-  }
-
-  String _dayLabel(DateTime day) {
-    final now = DateTime.now();
-    if (day == _day(now)) return 'Today';
-    if (day == DateTime(now.year, now.month, now.day - 1)) return 'Yesterday';
-    return '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+  Widget _empty() {
+    if (_error case final error?) {
+      return PetalStatus(
+        icon: LucideIcons.wifiOff,
+        title: 'Couldn’t load history',
+        message: error,
+        action: PetalButton.primary(
+          onPressed: _refresh,
+          child: const Text('Try again'),
+        ),
+      );
+    }
+    if (_filter != null) {
+      return PetalStatus(
+        icon: LucideIcons.history,
+        title: _filter == MediaType.movie ? 'No movies yet' : 'No TV shows yet',
+        action: PetalButton.primary(
+          onPressed: () => setState(() => _filter = null),
+          child: const Text('Show all'),
+        ),
+      );
+    }
+    return PetalStatus(
+      icon: LucideIcons.history,
+      title: 'No playback history yet',
+      message: 'Finished movies and episodes will appear here.',
+      action: PetalButton.primary(
+        onPressed: () => context.go('/search'),
+        child: const Text('Find something to watch'),
+      ),
+    );
   }
 }

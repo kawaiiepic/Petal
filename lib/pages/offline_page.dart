@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/petal_status.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/pages/splash_screen.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
@@ -13,17 +14,20 @@ class OfflinePage extends StatelessWidget {
       builder: (context, failed, _) {
         if (!failed) return const SplashScreen();
         return Scaffold(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Couldn’t check your session.'),
-                const SizedBox(height: 16),
-                PetalButton.primary(
-                  onPressed: Api.restoreSession,
-                  child: const Text('Retry'),
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                child: PetalStatus(
+                  icon: LucideIcons.wifiOff,
+                  title: 'Couldn’t check your session.',
+                  message: 'Check your internet connection, then try again.',
+                  action: PetalButton.primary(
+                    leading: const Icon(LucideIcons.refreshCw, size: 18),
+                    onPressed: Api.restoreSession,
+                    child: const Text('Retry'),
+                  ),
                 ),
-              ],
+              ),
             ),
           ),
         );

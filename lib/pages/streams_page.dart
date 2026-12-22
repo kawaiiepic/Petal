@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/petal_status.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/stream_api.dart';
@@ -194,16 +195,14 @@ class _StreamsPageState extends State<StreamsPage> {
                   const SliverToBoxAdapter(child: Padding(
                     padding: EdgeInsets.all(32), child: Center(child: PetalActivityIndicator())))
                 else if (snapshot.hasError || streams.isEmpty)
-                  SliverToBoxAdapter(child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(children: [
-                      Icon(LucideIcons.server, color: colors.mutedForeground, size: 28),
-                      const SizedBox(height: 12),
-                      Text(snapshot.hasError ? 'Could not load sources' : 'No sources found'),
-                      const SizedBox(height: 12),
-                      PetalButton.secondary(onPressed: () => setState(_reload),
-                        child: const Text('Try again')),
-                    ]),
+                  SliverToBoxAdapter(child: PetalStatus(
+                    icon: LucideIcons.server,
+                    title: snapshot.hasError ? 'Could not load sources' : 'No sources found',
+                    message: snapshot.hasError
+                        ? 'Check your connection and try again.'
+                        : 'Your installed add-ons returned no sources for this title.',
+                    action: PetalButton.secondary(onPressed: () => setState(_reload),
+                      child: const Text('Try again')),
                   ))
                 else
                   SliverPadding(

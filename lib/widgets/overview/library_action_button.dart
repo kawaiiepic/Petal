@@ -22,7 +22,7 @@ class LibraryActionButton extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: 6,
       children: [
-        Icon(icon, size: 18),
+        SizedBox.square(dimension: 21, child: Center(child: Icon(icon, size: 19))),
         if (busy) const PetalActivityIndicator(size: 14),
       ],
     );

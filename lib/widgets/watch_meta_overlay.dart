@@ -24,7 +24,7 @@ class WatchMetaOverlay extends StatelessWidget {
       durationLabel,
     ].whereType<String>().where((s) => s.trim().isNotEmpty).join(' · ');
     final right = remainingLabel?.trim() ?? '';
-    if (playback) return _playback(left, right);
+    if (playback) return _playback(context, left, right);
     if (left.isEmpty && right.isEmpty) return const SizedBox.shrink();
 
     return Row(
@@ -53,33 +53,43 @@ class WatchMetaOverlay extends StatelessWidget {
     );
   }
 
-  Widget _playback(String left, String right) => ArtworkCaption(
-    child: Row(
-      spacing: 6,
+  Widget _playback(BuildContext context, String left, String right) => ArtworkCaption(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 7,
       children: [
-        const Icon(BootstrapIcons.playFill, color: Colors.white, size: 15),
-        if (progress case final value?)
-          SizedBox(
-            width: 28,
-            height: 3,
+        Row(
+          spacing: 6,
+          children: [
+            const Icon(BootstrapIcons.playFill, color: Colors.white, size: 15),
+            if (left.isNotEmpty) Expanded(child: _captionText(left)),
+            if (right.isNotEmpty)
+              Expanded(child: _captionText(right, secondary: true)),
+          ],
+        ),
+        if (progress case final value? when value > 0 && value < 1)
+          Semantics(
+            label: 'Watch progress',
+            value: '${(value * 100).round()}%',
             child: ClipRRect(
               borderRadius: BorderRadius.circular(3),
-              child: ColoredBox(
-                color: const Color(0x66FFFFFF),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: FractionallySizedBox(
-                    widthFactor: value.clamp(.08, 1),
-                    heightFactor: 1,
-                    child: const ColoredBox(color: Colors.white),
+              child: SizedBox(
+                height: 3,
+                width: double.infinity,
+                child: ColoredBox(
+                  color: const Color(0x66FFFFFF),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FractionallySizedBox(
+                      widthFactor: value,
+                      heightFactor: 1,
+                      child: ColoredBox(color: Theme.of(context).colorScheme.primary),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        Expanded(child: _captionText(left)),
-        if (right.isNotEmpty)
-          Expanded(child: _captionText(right, secondary: true)),
       ],
     ),
   );

@@ -24,9 +24,11 @@ class CompactPageTitle extends StatelessWidget {
           header: true,
           child: Text(
             title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: color,
-              fontSize: 34,
+              fontSize: MediaQuery.sizeOf(context).width < 360 ? 29 : 34,
               fontWeight: FontWeight.w800,
               letterSpacing: -.9,
             ),

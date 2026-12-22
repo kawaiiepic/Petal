@@ -42,7 +42,10 @@ class WatchCalendar extends StatelessWidget {
             Row(
               children: [
                 PetalButton.ghost(
-                  child: const Icon(LucideIcons.chevronLeft),
+                  child: const Icon(
+                    LucideIcons.chevronLeft,
+                    semanticLabel: 'Previous month',
+                  ),
                   onPressed: onMonthChanged == null
                       ? null
                       : () => onMonthChanged!(
@@ -51,13 +54,19 @@ class WatchCalendar extends StatelessWidget {
                 ),
                 Expanded(
                   child: Text(
-                    '${_monthName(month.month)} ${month.year}',
+                    '${monthName(month.month)} ${month.year}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 PetalButton.ghost(
-                  child: const Icon(LucideIcons.chevronRight),
+                  child: const Icon(
+                    LucideIcons.chevronRight,
+                    semanticLabel: 'Next month',
+                  ),
                   onPressed: onMonthChanged == null
                       ? null
                       : () => onMonthChanged!(
@@ -125,30 +134,41 @@ class WatchCalendar extends StatelessWidget {
         selectedDay!.year == day.year &&
         selectedDay!.month == day.month &&
         selectedDay!.day == day.day;
-    final intensity = count == 0
-        ? 0.08
-        : (0.18 + (count / max) * 0.82).clamp(0.18, 1.0);
-    return Padding(
-      padding: const EdgeInsets.all(2),
+    final colors = Theme.of(context).colorScheme;
+    final fill = selected
+        ? colors.primary
+        : count == 0
+        ? colors.foreground.withValues(alpha: .045)
+        : colors.primary.withValues(alpha: .12 + .24 * count / max);
+    void select() => onDaySelected?.call(day);
+    return Semantics(
+      selected: selected,
+      button: onDaySelected != null,
+      onTap: onDaySelected == null ? null : select,
+      excludeSemantics: true,
+      label:
+          '${monthName(day.month)} $dayNum, ${day.year}, $count ${count == 1 ? 'play' : 'plays'}',
       child: GestureDetector(
-        onTap: onDaySelected == null ? null : () => onDaySelected!(day),
-        child: Container(
-          height: 32,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: const Color(0xFF7C4DFF).withValues(alpha: intensity),
-            borderRadius: BorderRadius.circular(6),
-            border: selected
-                ? Border.all(color: Theme.of(context).colorScheme.foreground, width: 1.5)
-                : null,
-          ),
-          child: Text(
-            '$dayNum',
-            style: TextStyle(
-              fontSize: 11,
-              color: count == 0
-                  ? Theme.of(context).colorScheme.mutedForeground
-                  : Colors.white,
+        behavior: HitTestBehavior.opaque,
+        onTap: onDaySelected == null ? null : select,
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 36),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '$dayNum',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: count > 0 || selected
+                    ? FontWeight.w700
+                    : FontWeight.w400,
+                color: selected ? colors.primaryForeground : colors.foreground,
+              ),
             ),
           ),
         ),
@@ -156,7 +176,7 @@ class WatchCalendar extends StatelessWidget {
     );
   }
 
-  static String _monthName(int month) {
+  static String monthName(int month) {
     const names = [
       'January',
       'February',

@@ -44,7 +44,12 @@ class _OfflineSyncCardState extends State<OfflineSyncCard> {
             children: [
               Row(
                 children: [
-                  const Expanded(child: Text('Sync offline watch progress')),
+                  const Expanded(
+                    child: Text(
+                      'Sync offline watch progress',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
                   PetalSwitch(
                     value: sync.enabled,
                     onChanged: _busy
@@ -53,10 +58,20 @@ class _OfflineSyncCardState extends State<OfflineSyncCard> {
                   ),
                 ],
               ),
-              const Text(
-                'Optional. Future downloaded-playback updates upload for their original profile when online. Sign in and select a profile before watching offline. Playback stays offline; turning this off clears pending uploads.',
+              Text(
+                'Select a profile before watching offline. When you reconnect, Petal sends progress to that profile. Turning sync off clears pending updates.',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.mutedForeground,
+                  fontSize: 14,
+                  height: 1.4,
+                ),
               ),
-              Text('${sync.pending} pending updates'),
+              if (sync.enabled || sync.pending > 0)
+                Text(
+                  sync.pending == 0
+                      ? 'Up to date'
+                      : '${sync.pending} pending ${sync.pending == 1 ? 'update' : 'updates'}',
+                ),
               if (sync.lastError != null) Text(sync.lastError!),
               if (sync.enabled)
                 PetalButton.outline(

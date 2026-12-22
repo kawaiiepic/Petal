@@ -5,11 +5,35 @@ import 'package:petal/theme/app_theme.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 void main() {
-  test('dock clearance counts the safe area once and responds to the mini player', () {
-    expect(DockClearance.calculate(visible: false, safeBottom: 34, miniExpanded: true), 0);
-    expect(DockClearance.calculate(visible: true, safeBottom: 34, miniExpanded: false), 110);
-    expect(DockClearance.calculate(visible: true, safeBottom: 34, miniExpanded: true), 170);
-  });
+  test(
+    'dock clearance counts the safe area once and responds to the mini player',
+    () {
+      expect(
+        DockClearance.calculate(
+          visible: false,
+          safeBottom: 34,
+          miniExpanded: true,
+        ),
+        0,
+      );
+      expect(
+        DockClearance.calculate(
+          visible: true,
+          safeBottom: 34,
+          miniExpanded: false,
+        ),
+        110,
+      );
+      expect(
+        DockClearance.calculate(
+          visible: true,
+          safeBottom: 34,
+          miniExpanded: true,
+        ),
+        170,
+      );
+    },
+  );
 
   testWidgets('iOS dock fits a compact phone and exposes all destinations', (
     tester,
@@ -53,6 +77,12 @@ void main() {
       await tester.tap(item);
     }
     expect(pressed, destinations);
+    expect(
+      tester
+          .widget<glass.GlassTabBar>(find.byType(glass.GlassTabBar))
+          .selectedIconColor,
+      AppTheme.darkScheme.primary,
+    );
     expect(
       tester
           .widget<glass.GlassTabBar>(find.byType(glass.GlassTabBar))

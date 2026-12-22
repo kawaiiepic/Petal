@@ -49,7 +49,7 @@ class _AddonTileState extends State<AddonTile> {
 
   Widget _iconAction(IconData icon, String label, VoidCallback? onPressed) =>
       Tooltip(
-        tooltip: (_) => Text(label, style: const TextStyle(fontSize: 11)),
+        tooltip: (_) => Text(label, style: const TextStyle(fontSize: 14)),
         child: PetalIconButton(
           onPressed: onPressed,
           icon: Icon(icon, size: 17, semanticLabel: label),
@@ -73,7 +73,7 @@ class _AddonTileState extends State<AddonTile> {
             Expanded(
               child: Text(
                 widget.name,
-                style: const TextStyle(fontSize: 12),
+                style: const TextStyle(fontSize: 15),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -96,7 +96,7 @@ class _AddonTileState extends State<AddonTile> {
                   onPressed: _saving ? null : () => _save(widget.onAction!),
                   child: Text(
                     widget.actionLabel!,
-                    style: const TextStyle(fontSize: 11),
+                    style: const TextStyle(fontSize: 14),
                   ),
                 ),
           ],
@@ -119,13 +119,13 @@ class _AddonTileState extends State<AddonTile> {
                         : () => _save(() => feature.change(!feature.enabled)),
                     child: Text(
                       feature.label,
-                      style: const TextStyle(fontSize: 11),
+                      style: const TextStyle(fontSize: 14),
                     ),
                   ),
                 ),
             ],
           ),
-        if (_error != null) Text(_error!, style: const TextStyle(fontSize: 11)),
+        if (_error != null) Text(_error!, style: const TextStyle(fontSize: 14)),
       ],
     ),
   );

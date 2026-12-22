@@ -138,7 +138,7 @@ class _DesktopMediaTabsViewState extends State<DesktopMediaTabsView> {
   Widget _tab(BuildContext context, DesktopMediaTab tab, bool selected) {
     final colors = Theme.of(context).colorScheme;
     final pinned = DesktopMediaTabs.contains(tab);
-    final foreground = selected ? Colors.white : colors.foreground;
+    final foreground = selected ? colors.primaryForeground : colors.foreground;
     return Padding(padding: const EdgeInsets.only(left: 8, bottom: 3),
       child: PetalContextMenu(items: [
         MenuButton(leading: const Icon(LucideIcons.pin),
@@ -155,7 +155,7 @@ class _DesktopMediaTabsViewState extends State<DesktopMediaTabsView> {
           isSelected: selected,
           shape: const glass.LiquidRoundedSuperellipse(borderRadius: 9),
           style: selected ? glass.GlassButtonStyle.prominent : glass.GlassButtonStyle.transparent,
-          tintColor: selected ? const Color(0xFF0069D9) : null,
+          tintColor: selected ? colors.primary : null,
           onTap: () { if (!selected) widget.onNavigate(tab.route); },
           child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Row(spacing: 7, children: [

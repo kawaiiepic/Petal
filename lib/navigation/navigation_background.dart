@@ -18,7 +18,8 @@ class NavigationBackground extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              dark ? const Color(0xFF15171B) : colors.secondary,
+              dark ? const Color(0xFF32212D) : const Color(0xFFFFE9F0),
+              Color.alphaBlend(colors.primary.withValues(alpha: .035), colors.background),
               colors.background,
             ],
           ),
@@ -33,7 +34,7 @@ class NavigationBackground extends StatelessWidget {
         center: Alignment.topLeft,
         radius: 1.15,
         colors: [
-          dark ? const Color(0xFF263342) : const Color(0xFFDCE8F6),
+          dark ? const Color(0xFF3C2433) : const Color(0xFFFFE3EE),
           colors.background,
         ],
       ),

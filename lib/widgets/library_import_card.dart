@@ -21,7 +21,7 @@ class _LibraryImportCardState extends State<LibraryImportCard> {
       type: FileType.custom,
       allowedExtensions: const ['zip', 'json', 'csv'],
     );
-    if (file == null) return;
+    if (!mounted || file == null) return;
 
     setState(() {
       _busy = true;
@@ -45,9 +45,9 @@ class _LibraryImportCardState extends State<LibraryImportCard> {
           });
         },
       );
-      setState(() => _status = report.summary);
-    } catch (e) {
-      setState(() => _status = 'Import failed: $e');
+      if (mounted) setState(() => _status = report.summary);
+    } catch (_) {
+      if (mounted) setState(() => _status = 'Couldn’t import this file. Check the export format and try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -88,7 +88,7 @@ class _LibraryImportCardState extends State<LibraryImportCard> {
               onPressed: _busy ? null : _pick,
               child: Text(_busy ? 'Importing…' : 'Choose export file'),
             ),
-            if (_status != null) Text(_status!),
+            if (_status != null) Semantics(liveRegion: true, child: Text(_status!)),
           ],
         ),
       ),

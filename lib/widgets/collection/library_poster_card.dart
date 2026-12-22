@@ -1,3 +1,4 @@
+import 'package:petal/utils/watch_meta.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/models/tmdb/tmdb_movie.dart';
 import 'package:petal/models/tmdb/tmdb_show.dart';
@@ -34,7 +35,8 @@ class _LibraryPosterCardState extends State<LibraryPosterCard> {
   void didUpdateWidget(LibraryPosterCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.title.tmdbId != title.tmdbId ||
-        oldWidget.title.type != title.type) _load();
+        oldWidget.title.type != title.type)
+      _load();
   }
 
   void _load() {
@@ -53,22 +55,35 @@ class _LibraryPosterCardState extends State<LibraryPosterCard> {
         // Validate both the media type and ID before reading any metadata.
         final raw = snapshot.data;
         final show = isShow && raw is TmdbShow && raw.id == title.tmdbId
-            ? raw : null;
+            ? raw
+            : null;
         final movie = !isShow && raw is TmdbMovie && raw.id == title.tmdbId
-            ? raw : null;
-        final loading = show == null && movie == null &&
+            ? raw
+            : null;
+        final loading =
+            show == null &&
+            movie == null &&
             snapshot.connectionState != ConnectionState.done;
         final path = show?.posterPath ?? movie?.posterPath;
         final name = show?.name ?? movie?.title;
-        final badge = title.rating == TitleRating.love
-            ? 'Loved'
-            : title.rating == TitleRating.like
-            ? 'Liked'
-            : 'Watchlist';
+        final seasons = show?.numberOfSeasons ?? 0;
+        final minutes = movie?.runtime ?? 0;
+        final badge = [
+          if (isShow)
+            (seasons > 0
+                ? '$seasons ${seasons == 1 ? 'season' : 'seasons'}'
+                : 'TV show')
+          else if (minutes > 0)
+            WatchMeta.minutes(minutes)
+          else
+            'Movie',
+          if (title.rating == TitleRating.love) 'Loved',
+        ].join(' · ');
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(height: PosterCardShelf.posterSize(context).height,
+            SizedBox(
+              height: PosterCardShelf.posterSize(context).height,
               child: MediaCard(
                 isLoading: loading,
                 label: name,
@@ -104,7 +119,7 @@ class _LibraryPosterCardState extends State<LibraryPosterCard> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11,
-                color: Colors.white.withValues(alpha: .6),
+                color: Theme.of(context).colorScheme.mutedForeground,
               ),
             ),
           ],

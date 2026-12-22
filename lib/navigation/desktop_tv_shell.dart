@@ -178,7 +178,7 @@ class DesktopTvShell extends StatelessWidget {
     final destination = Uri.parse(path);
     final selected = current.path == destination.path;
     final colors = Theme.of(context).colorScheme;
-    final foreground = selected ? Colors.white : colors.foreground;
+    final foreground = selected ? colors.primaryForeground : colors.foreground;
     return Padding(
       padding: const EdgeInsets.only(bottom: 3),
       child: glass.GlassButton.custom(
@@ -190,7 +190,7 @@ class DesktopTvShell extends StatelessWidget {
         style: selected
             ? glass.GlassButtonStyle.prominent
             : glass.GlassButtonStyle.transparent,
-        tintColor: selected ? const Color(0xFF0069D9) : null,
+        tintColor: selected ? colors.primary : null,
         stretch: 0,
         onTap: () => onNavigate(path),
         child: Padding(
@@ -236,10 +236,10 @@ class _CollectionNavigationRowState extends State<_CollectionNavigationRow> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final foreground = widget.selected ? Colors.white : colors.foreground;
+    final foreground = widget.selected ? colors.primaryForeground : colors.foreground;
     final highlighted = _hovered || _focused;
     final background = widget.selected
-        ? (highlighted ? const Color(0xFF167BE7) : const Color(0xFF0069D9))
+        ? (highlighted ? Color.lerp(colors.primary, colors.foreground, .1)! : colors.primary)
         : highlighted ? colors.foreground.withValues(alpha: .09) : Colors.transparent;
     return Semantics(
       button: true, selected: widget.selected, label: widget.section.label,

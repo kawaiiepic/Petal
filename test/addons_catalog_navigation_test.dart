@@ -8,7 +8,6 @@ import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/pages/addons_page.dart';
 import 'package:petal/widgets/addons/addon_tile.dart';
-import 'package:petal/widgets/back_button.dart' as petal;
 import 'package:petal/router/app_router.dart';
 import 'package:petal/theme/app_theme.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -62,7 +61,7 @@ void main() {
     expect(await BuiltinAddon.openSubtitles.enabled(), isTrue);
     expect(find.text('Install'), findsOneWidget);
     expect(find.text('Browse'), findsNothing);
-    expect(find.descendant(of: find.byType(AddonsPage), matching: find.byType(petal.BackButton)), findsNothing);
+    expect(find.descendant(of: find.byType(AddonsPage), matching: find.bySemanticsLabel('Back')), findsNothing);
     final remove = find.byIcon(LucideIcons.trash2);
     await tester.ensureVisible(remove);
     await tester.tap(remove);

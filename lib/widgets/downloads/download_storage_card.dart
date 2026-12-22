@@ -7,7 +7,9 @@ import 'package:petal/widgets/library/library_panel.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class DownloadStorageCard extends StatefulWidget {
-  const DownloadStorageCard({super.key});
+  const DownloadStorageCard({super.key, this.savedCount});
+
+  final int? savedCount;
 
   @override
   State<DownloadStorageCard> createState() => _DownloadStorageCardState();
@@ -63,13 +65,17 @@ class _DownloadStorageCardState extends State<DownloadStorageCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 4,
               children: [
-                const Text(
-                  'Device storage',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
+                Text(switch (widget.savedCount) {
+                  null => 'Device storage',
+                  0 => 'Device storage',
+                  1 => '1 title available offline',
+                  final count => '$count titles available offline',
+                }, style: const TextStyle(fontWeight: FontWeight.w700)),
                 Text(
                   storage != null
-                      ? '${formatBytes(storage.usedBytes)} in the downloads folder'
+                      ? widget.savedCount == 0 && storage.usedBytes > 0
+                            ? '${formatBytes(storage.usedBytes)} in other download files'
+                            : '${formatBytes(storage.usedBytes)} in the downloads folder'
                       : _hasResult
                       ? 'Download size unavailable'
                       : 'Calculating download size…',

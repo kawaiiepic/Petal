@@ -1,25 +1,57 @@
-import 'package:petal/widgets/ios/ios_controls.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:petal/api/playback_preferences.dart';
+import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class PlaybackPreferencesCard extends StatefulWidget {
   const PlaybackPreferencesCard({super.key});
+
   @override
   State<PlaybackPreferencesCard> createState() =>
       _PlaybackPreferencesCardState();
 }
 
 class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
-  final _audio = TextEditingController(),
-      _subtitle = TextEditingController(),
-      _rate = TextEditingController(),
-      _delay = TextEditingController(),
-      _size = TextEditingController(),
-      _outline = TextEditingController(),
-      _bottom = TextEditingController();
-  bool _background = true;
-  bool _enabled = true, _ready = false;
+  static const _languages = {
+    'en': 'English',
+    'ja': 'Japanese',
+    'es': 'Spanish',
+    'fr': 'French',
+    'de': 'German',
+    'it': 'Italian',
+    'pt': 'Portuguese',
+    'ko': 'Korean',
+    'zh': 'Chinese',
+    'hi': 'Hindi',
+    'ar': 'Arabic',
+  };
+  static const _speeds = {
+    '0.25': '0.25×',
+    '0.5': '0.5×',
+    '0.75': '0.75×',
+    '1': 'Normal (1×)',
+    '1.25': '1.25×',
+    '1.5': '1.5×',
+    '1.75': '1.75×',
+    '2': '2×',
+    '2.5': '2.5×',
+    '3': '3×',
+  };
+
+  final _audio = TextEditingController();
+  final _subtitle = TextEditingController();
+  final _rate = TextEditingController();
+  final _delay = TextEditingController();
+  final _custom = <TextEditingController>{};
+  late double _size, _outline, _bottom;
+  late bool _background, _enabled;
+  bool _ready = false, _saving = false;
   String? _message;
+
+  static String _number(double value) => value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toString();
+
   @override
   void initState() {
     super.initState();
@@ -32,40 +64,40 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
     if (!mounted) return;
     _audio.text = p.audioLanguage;
     _subtitle.text = p.subtitleLanguage;
-    _rate.text = '${p.speed}';
-    _delay.text = '${p.subtitleDelay}';
-    _size.text = '${p.subtitleSize}';
-    _outline.text = '${p.subtitleOutline}';
-    _bottom.text = '${p.subtitleBottom}';
+    _rate.text = _number(p.speed);
+    _delay.text = _number(p.subtitleDelay);
+    _size = p.subtitleSize;
+    _outline = p.subtitleOutline;
+    _bottom = p.subtitleBottom;
     _background = p.subtitleBackground;
-    setState(() {
-      _enabled = p.subtitles;
-      _ready = true;
-    });
+    _enabled = p.subtitles;
+    if (!_languages.containsKey(_audio.text)) _custom.add(_audio);
+    if (!_languages.containsKey(_subtitle.text)) _custom.add(_subtitle);
+    if (!_speeds.containsKey(_rate.text)) _custom.add(_rate);
+    setState(() => _ready = true);
   }
 
   @override
   void dispose() {
-    for (final c in [
-      _audio,
-      _subtitle,
-      _rate,
-      _delay,
-      _size,
-      _outline,
-      _bottom,
-    ]) {
+    for (final c in [_audio, _subtitle, _rate, _delay]) {
       c.dispose();
     }
     super.dispose();
   }
 
+  void _change(VoidCallback apply) => setState(() {
+    _message = null;
+    apply();
+  });
+
+  void _edited(String _) {
+    if (_message != null) setState(() => _message = null);
+  }
+
   Future<void> _save() async {
-    final rate = double.tryParse(_rate.text),
-        delay = double.tryParse(_delay.text);
-    final size = double.tryParse(_size.text),
-        outline = double.tryParse(_outline.text),
-        bottom = double.tryParse(_bottom.text);
+    if (_saving) return;
+    final rate = double.tryParse(_rate.text);
+    final delay = double.tryParse(_delay.text);
     String? problem;
     if (_audio.text.trim().isEmpty || _subtitle.text.trim().isEmpty) {
       problem = 'Enter both audio and subtitle language codes.';
@@ -73,23 +105,12 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
       problem = 'Choose a playback speed between 0.25 and 3.';
     } else if (delay == null || !delay.isFinite || delay.abs() > 60) {
       problem = 'Enter a subtitle delay between −60 and 60 seconds.';
-    } else if (size == null || !size.isFinite || size < 12 || size > 64) {
-      problem = 'Choose a subtitle size between 12 and 64.';
-    } else if (outline == null ||
-        !outline.isFinite ||
-        outline < 0 ||
-        outline > 6) {
-      problem = 'Choose a subtitle outline between 0 and 6.';
-    } else if (bottom == null ||
-        !bottom.isFinite ||
-        bottom < 0 ||
-        bottom > 240) {
-      problem = 'Choose a bottom offset between 0 and 240.';
     }
     if (problem != null) {
       setState(() => _message = problem);
       return;
     }
+    setState(() => _saving = true);
     try {
       await PlaybackPreferences.instance.update(
         audio: _audio.text,
@@ -97,105 +118,266 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
         enabled: _enabled,
         rate: rate,
         delay: delay,
-        size: size,
-        outline: outline,
-        bottom: bottom,
+        size: _size,
+        outline: _outline,
+        bottom: _bottom,
         background: _background,
       );
       if (mounted) setState(() => _message = 'Playback preferences saved.');
     } catch (_) {
       if (mounted) setState(() => _message = 'Could not save preferences.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
-  @override
-  Widget build(BuildContext context) => PetalCard(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 10,
+  Widget _row(String title, Widget control) => Row(
+    children: [
+      Expanded(child: Text(title)),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Semantics(label: title, child: control),
+        ),
+      ),
+    ],
+  );
+
+  Widget _preset(
+    String title,
+    TextEditingController controller,
+    Map<String, String> options,
+  ) {
+    final custom = _custom.contains(controller);
+    final speed = controller == _rate;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        _row(
+          title,
+          PetalPicker<String>(
+            title: title,
+            value: custom ? '' : controller.text,
+            options: {...options, '': 'Custom'},
+            onChanged: (value) => _change(() {
+              if (value.isEmpty) {
+                _custom.add(controller);
+              } else {
+                _custom.remove(controller);
+                controller.text = value;
+              }
+            }),
+          ),
+        ),
+        if (custom)
+          Semantics(
+            label: 'Custom $title',
+            child: PetalTextField(
+              controller: controller,
+              keyboardType: speed
+                  ? const TextInputType.numberWithOptions(decimal: true)
+                  : TextInputType.text,
+              placeholder: Text(
+                speed ? 'Speed from 0.25 to 3' : 'Language code, e.g. pt-BR',
+              ),
+              onChanged: _edited,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _stepDelay(int direction) {
+    final label = direction < 0
+        ? 'Show subtitles 0.1 seconds earlier'
+        : 'Show subtitles 0.1 seconds later';
+    return Semantics(
+      label: label,
+      child: PetalIconButton(
+        icon: Icon(direction < 0 ? LucideIcons.minus : LucideIcons.plus),
+        onPressed: () => _change(() {
+          final parsed = double.tryParse(_delay.text);
+          final value = parsed != null && parsed.isFinite ? parsed : 0.0;
+          final next = (value + direction * .1).clamp(-60.0, 60.0);
+          _delay.text = _number(double.parse(next.toStringAsFixed(3)));
+        }),
+      ),
+    );
+  }
+
+  Widget _slider(
+    String title,
+    double value,
+    double min,
+    double max,
+    int divisions,
+    ValueChanged<double> onChanged,
+  ) => Column(
+    children: [
+      Row(
         children: [
-          const Text(
-            'Playback preferences',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-          const Text(
-            'Language codes such as en, ja, fr. Changes apply to internal playback, including downloads.',
-          ),
-          const Text('Audio language'),
-          PetalTextField(
-            controller: _audio,
-            placeholder: const Text('Preferred audio language'),
-          ),
-          const Text('Subtitle language'),
-          PetalTextField(
-            controller: _subtitle,
-            placeholder: const Text('Preferred subtitle language'),
-          ),
-          Row(
-            children: [
-              const Expanded(child: Text('Subtitles enabled')),
-              PetalSwitch(
-                value: _enabled,
-                onChanged: (v) => setState(() => _enabled = v),
-              ),
-            ],
-          ),
-          const Text('Playback speed (0.25–3×)'),
-          PetalTextField(controller: _rate),
-          const Text('Subtitle delay in seconds (positive = later)'),
-          PetalTextField(controller: _delay),
-          const Text('Subtitle size (12–64)'),
-          PetalTextField(controller: _size, onChanged: (_) => setState(() {})),
-          const Text('Subtitle outline (0–6)'),
-          PetalTextField(
-            controller: _outline,
-            onChanged: (_) => setState(() {}),
-          ),
-          const Text('Subtitle bottom offset (0–240)'),
-          PetalTextField(controller: _bottom),
-          Row(
-            children: [
-              const Expanded(child: Text('Subtitle background')),
-              PetalSwitch(
-                value: _background,
-                onChanged: (v) => setState(() => _background = v),
-              ),
-            ],
-          ),
+          Expanded(child: Text(title)),
           Text(
-            'Subtitle preview',
-            textAlign: TextAlign.center,
+            _number(value),
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+      glass.GlassSlider(
+        label: title,
+        min: min,
+        max: max,
+        divisions: divisions,
+        value: value,
+        useOwnLayer: true,
+        activeColor: Theme.of(context).colorScheme.primary,
+        onChanged: (v) => _change(() => onChanged(v)),
+      ),
+    ],
+  );
+
+  Widget _heading(String title) => Text(
+    title,
+    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+  );
+
+  Widget _playback() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 12,
+    children: [
+      _heading('Playback preferences'),
+      Text(
+        'For the built-in player, including downloads.',
+        style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.mutedForeground),
+      ),
+      _preset('Audio language', _audio, _languages),
+      _preset('Playback speed', _rate, _speeds),
+      const Divider(),
+      _row(
+        'Subtitles enabled',
+        PetalSwitch(
+          value: _enabled,
+          onChanged: (v) => _change(() => _enabled = v),
+        ),
+      ),
+      _preset('Subtitle language', _subtitle, _languages),
+      const Text('Subtitle delay (seconds)'),
+      Row(
+        children: [
+          _stepDelay(-1),
+          Expanded(
+            child: Semantics(
+              label: 'Subtitle delay in seconds',
+              child: PetalTextField(
+                controller: _delay,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
+                onChanged: _edited,
+              ),
+            ),
+          ),
+          _stepDelay(1),
+        ],
+      ),
+      Text(
+        'Negative values show subtitles earlier. Positive values show them later.',
+        style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.mutedForeground),
+      ),
+    ],
+  );
+
+  Widget _appearance() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 10,
+    children: [
+      _heading('Subtitle style'),
+      Container(
+        height: 120,
+        alignment: Alignment.bottomCenter,
+        padding: EdgeInsets.fromLTRB(12, 8, 12, 8 + _bottom / 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF576278), Color(0xFF202335)],
+          ),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'Preview',
             style: TextStyle(
-              fontSize: double.tryParse(_size.text)?.clamp(12, 64) ?? 32,
+              fontSize: _size,
               color: Colors.white,
               shadows: [
-                for (final o in [
-                  const Offset(-1, -1),
-                  const Offset(-1, 1),
-                  const Offset(1, -1),
-                  const Offset(1, 1),
+                for (final o in const [
+                  Offset(-1, -1),
+                  Offset(-1, 1),
+                  Offset(1, -1),
+                  Offset(1, 1),
                 ])
-                  Shadow(
-                    color: const Color(0xFF000000),
-                    offset:
-                        o * (double.tryParse(_outline.text)?.clamp(0, 6) ?? 2),
-                  ),
+                  Shadow(color: const Color(0xFF000000), offset: o * _outline),
               ],
               backgroundColor: _background
                   ? const Color(0xAA000000)
                   : const Color(0x00000000),
             ),
           ),
+        ),
+      ),
+      _slider('Text size', _size, 12, 64, 52, (v) => _size = v),
+      _slider('Outline', _outline, 0, 6, 12, (v) => _outline = v),
+      _slider('Bottom offset', _bottom, 0, 240, 240, (v) => _bottom = v),
+      _row(
+        'Subtitle background',
+        PetalSwitch(
+          value: _background,
+          onChanged: (v) => _change(() => _background = v),
+        ),
+      ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) return const Center(child: PetalActivityIndicator());
+    return PetalCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          LayoutBuilder(
+            builder: (_, constraints) {
+              if (constraints.maxWidth < 680) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 16,
+                  children: [_playback(), const Divider(), _appearance()],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 32,
+                children: [
+                  Expanded(child: _playback()),
+                  Expanded(child: _appearance()),
+                ],
+              );
+            },
+          ),
           PetalButton.primary(
-            onPressed: _ready ? _save : null,
-            child: const Text('Save playback preferences'),
+            onPressed: _saving ? null : _save,
+            child: Text(_saving ? 'Saving…' : 'Save playback preferences'),
           ),
           if (_message != null)
             Semantics(liveRegion: true, child: Text(_message!)),
         ],
       ),
-    ),
-  );
+    );
+  }
 }

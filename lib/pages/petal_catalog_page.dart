@@ -2,7 +2,6 @@ import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/widgets/media/media_card.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
-import 'package:petal/widgets/back_button.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -31,6 +30,14 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
   MapEntry<int, String>? _genre;
   bool? _choosingGenre;
   String _query = '';
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   Future<List<MapEntry<int, String>>>? _choices;
   late Future<_CatalogPage> _titles;
 
@@ -127,6 +134,7 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
   }
 
   void _choose(bool genre) => setState(() {
+    _search.clear();
     _query = '';
     _choosingGenre = genre;
     _choices = _loadChoices(genre);
@@ -151,7 +159,6 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
       headers: [
         PetalNavigationBar(
           title: const Text('Browse movies and TV'),
-          leading: const BackButton(),
         ),
       ],
       child: ListView(
@@ -194,12 +201,26 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
           ),
           const SizedBox(height: 16),
           if (genre != null) ...[
-            PetalTextField(
-              key: ValueKey(genre),
-              placeholder: Text(genre ? 'Search genres' : 'Search providers'),
-              onChanged: (value) =>
-                  setState(() => _query = value.trim().toLowerCase()),
+            Row(
+              children: [
+                Expanded(
+                  child: PetalTextField(
+                    controller: _search,
+                    key: ValueKey(genre),
+                    placeholder: Text(
+                      genre ? 'Search genres' : 'Search providers',
+                    ),
+                    onChanged: (value) =>
+                        setState(() => _query = value.trim().toLowerCase()),
+                  ),
+                ),
+                PetalButton.text(
+                  onPressed: () => setState(() => _choosingGenre = null),
+                  child: const Text('Cancel'),
+                ),
+              ],
             ),
+            const SizedBox(height: 12),
             FutureBuilder<List<MapEntry<int, String>>>(
               future: _choices,
               builder: (context, snapshot) {
@@ -273,8 +294,11 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
                           ),
                       ],
                     ),
+                    const SizedBox(height: 16),
                     Wrap(
-                      spacing: 8,
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
                       children: [
                         if (_page > 1)
                           PetalButton.outline(
@@ -282,6 +306,8 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
                                 setState(() => _refresh(page: _page - 1)),
                             child: const Text('Previous'),
                           ),
+                        if (_page > 1 || pages.values.any((total) => total > 1))
+                          Text('Page $_page'),
                         if (_page < 500 &&
                             pages.values.any((total) => total > _page))
                           PetalButton.outline(

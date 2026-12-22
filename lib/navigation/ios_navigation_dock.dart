@@ -34,7 +34,7 @@ class IosNavigationDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    const selected = Color(0xFF2D91FF);
+    final selected = scheme.primary;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 440),
       child: glass.GlassTabBar.bottom(

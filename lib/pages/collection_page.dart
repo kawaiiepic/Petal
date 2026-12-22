@@ -23,12 +23,16 @@ class _CollectionPageState extends State<CollectionPage> {
   @override
   Widget build(BuildContext context) {
     final header = LibraryPageHeader(
-          title: widget.section?.label ?? 'Collection',
-          description: widget.section?.description ??
-              'Pick up where you left off or find something you saved.',
-          icon: LucideIcons.library,
-        );
-    final content = CollectionHomePage(key: ValueKey(widget.section), section: widget.section);
+      title: widget.section?.label ?? 'Collection',
+      description:
+          widget.section?.description ??
+          'Pick up where you left off or find something you saved.',
+      icon: LucideIcons.library,
+    );
+    final content = CollectionHomePage(
+      key: ValueKey(widget.section),
+      section: widget.section,
+    );
     return LibraryPageFrame(header: header, child: content);
   }
 }

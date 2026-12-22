@@ -7,7 +7,6 @@ import 'package:petal/api/device_release_alerts.dart';
 import 'package:petal/api/release_notifications.dart';
 import 'package:petal/api/upcoming_releases.dart';
 import 'package:petal/theme/app_theme.dart';
-import 'package:petal/widgets/back_button.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/library_import_card.dart';
 import 'package:petal/widgets/settings/discord_link_card.dart';
@@ -20,11 +19,36 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 enum SettingsCategory {
-  appearance('General', 'Theme, Home layout, notifications and Discord', '/settings/appearance', LucideIcons.lightbulb),
-  playback('Playback', 'Player, audio and subtitles', '/settings/playback', LucideIcons.play),
-  library('Library & Downloads', 'History, imports and offline storage', '/settings/library', LucideIcons.library),
-  storage('Downloads & Storage', 'Offline sync and image cache', '/settings/storage', LucideIcons.refreshCcwDot),
-  network('Advanced', 'Network and proxy settings', '/settings/network', LucideIcons.globe);
+  appearance(
+    'General',
+    'Theme, Home layout, notifications and Discord',
+    '/settings/appearance',
+    LucideIcons.lightbulb,
+  ),
+  playback(
+    'Playback',
+    'Player, audio and subtitles',
+    '/settings/playback',
+    LucideIcons.play,
+  ),
+  library(
+    'Library & Downloads',
+    'History, imports and offline storage',
+    '/settings/library',
+    LucideIcons.library,
+  ),
+  storage(
+    'Downloads & Storage',
+    'Offline sync and image cache',
+    '/settings/storage',
+    LucideIcons.refreshCcwDot,
+  ),
+  network(
+    'Advanced',
+    'Network and proxy settings',
+    '/settings/network',
+    LucideIcons.globe,
+  );
 
   const SettingsCategory(this.title, this.description, this.path, this.icon);
   final String title;
@@ -60,22 +84,39 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _deviceAlerts(String profile) => FutureBuilder<bool>(
-    key: ValueKey('device-alerts:$profile'), future: DeviceReleaseAlerts.enabled(profile),
-    builder: (context, snapshot) => PetalCard(child: Basic(
-      title: const Text('Device release notifications'),
-      subtitle: const Text('Notify me at 9 AM on scheduled release days, even when Petal is closed.'),
-      trailing: PetalSwitch(value: snapshot.data ?? false,
-        onChanged: !snapshot.hasData ? null : (value) async {
-          final granted = await DeviceReleaseAlerts.setEnabled(profile, value);
-          if (!mounted) return;
-          setState(() {});
-          if (!granted) {
-            showToast(context: context, builder: (_, _) => const Text('Allow Petal notifications in device settings.'));
-          } else if (value) {
-            UpcomingReleases.fetch().ignore();
-          }
-        }),
-    )),
+    key: ValueKey('device-alerts:$profile'),
+    future: DeviceReleaseAlerts.enabled(profile),
+    builder: (context, snapshot) => PetalCard(
+      child: Basic(
+        title: const Text('Device release notifications'),
+        subtitle: const Text(
+          'Notify me at 9 AM on scheduled release days, even when Petal is closed.',
+        ),
+        trailing: PetalSwitch(
+          value: snapshot.data ?? false,
+          onChanged: !snapshot.hasData
+              ? null
+              : (value) async {
+                  final granted = await DeviceReleaseAlerts.setEnabled(
+                    profile,
+                    value,
+                  );
+                  if (!mounted) return;
+                  setState(() {});
+                  if (!granted) {
+                    showToast(
+                      context: context,
+                      builder: (_, _) => const Text(
+                        'Allow Petal notifications in device settings.',
+                      ),
+                    );
+                  } else if (value) {
+                    UpcomingReleases.fetch().ignore();
+                  }
+                },
+        ),
+      ),
+    ),
   );
 
   void _authChanged() {
@@ -104,7 +145,10 @@ class _SettingsPageState extends State<SettingsPage> {
       // Some platforms throw when no external browser is available.
     }
     if (mounted) {
-      showToast(context: context, builder: (_, _) => const Text('Could not open this link.'));
+      showToast(
+        context: context,
+        builder: (_, _) => const Text('Could not open this link.'),
+      );
     }
   }
 
@@ -135,7 +179,16 @@ class _SettingsPageState extends State<SettingsPage> {
     required String path,
   }) => PetalButton.card(
     key: ValueKey('settings-category:$path'),
-    leading: Icon(icon),
+    leading: DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: .16),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Icon(icon, size: 19),
+      ),
+    ),
     trailing: const Icon(LucideIcons.chevronRight),
     onPressed: () => context.push(path),
     child: Column(
@@ -180,55 +233,52 @@ class _SettingsPageState extends State<SettingsPage> {
       info: _packageInfo,
       openUrl: _launchUrl,
     ),
-            PetalButton.card(
-              leading: const Icon(LucideIcons.newspaper),
-              trailing: Icon(LucideIcons.link2),
-              onPressed: () =>
-                  _launchUrl("https://github.com/kawaiiepic/Petal/releases"),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text("What's New"),
-                  const Text("View the changelog on GitHub"),
-                ],
-              ),
-            ),
+    PetalButton.card(
+      leading: const Icon(LucideIcons.newspaper),
+      trailing: Icon(LucideIcons.link2),
+      onPressed: () =>
+          _launchUrl("https://github.com/kawaiiepic/Petal/releases"),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text("What's New"),
+          const Text("View the changelog on GitHub"),
+        ],
+      ),
+    ),
 
-            PetalButton.card(
-              leading: const Icon(LucideIcons.bug),
-              trailing: Icon(LucideIcons.link2),
-              onPressed: () =>
-                  _launchUrl("https://github.com/kawaiiepic/Petal/issues/new"),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text("Report a Problem"),
-                  const Text("File an issue or send feedback"),
-                ],
-              ),
-            ),
-            PetalButton.card(
-              leading: const Icon(LucideIcons.badgeInfo),
-              trailing: Icon(LucideIcons.link2),
-              onPressed: () async {
-                final info = await _packageInfo;
-                if (!context.mounted) return;
-                final name = Uri.encodeQueryComponent(info.appName);
-                final version = Uri.encodeQueryComponent(
-                  '${info.version}+${info.buildNumber}',
-                );
-                context.push('/licenses?name=$name&version=$version');
-              },
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text("Licenses"),
-                  const Text("Open source licenses"),
-                ],
-              ),
-            ),
+    PetalButton.card(
+      leading: const Icon(LucideIcons.bug),
+      trailing: Icon(LucideIcons.link2),
+      onPressed: () =>
+          _launchUrl("https://github.com/kawaiiepic/Petal/issues/new"),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text("Report a Problem"),
+          const Text("File an issue or send feedback"),
+        ],
+      ),
+    ),
+    PetalButton.card(
+      leading: const Icon(LucideIcons.badgeInfo),
+      trailing: const Icon(LucideIcons.chevronRight),
+      onPressed: () async {
+        final info = await _packageInfo;
+        if (!context.mounted) return;
+        final name = Uri.encodeQueryComponent(info.appName);
+        final version = Uri.encodeQueryComponent(
+          '${info.version}+${info.buildNumber}',
+        );
+        context.push('/licenses?name=$name&version=$version');
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [const Text("Licenses"), const Text("Open source licenses")],
+      ),
+    ),
 
-            Divider(),
+    Divider(),
 
     glass.GlassContainer(
       useOwnLayer: true,
@@ -243,7 +293,12 @@ class _SettingsPageState extends State<SettingsPage> {
               spacing: 10,
               children: [
                 Icon(LucideIcons.messageSquareWarning),
-                Expanded(child: Text('Community', style: TextStyle(fontWeight: FontWeight.w600))),
+                Expanded(
+                  child: Text(
+                    'Community',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
               ],
             ),
             Row(
@@ -251,16 +306,26 @@ class _SettingsPageState extends State<SettingsPage> {
               children: [
                 Expanded(
                   child: PetalButton.secondary(
-                    onPressed: () => _launchUrl('https://discord.gg/D6a4p2G7Yn'),
+                    onPressed: () =>
+                        _launchUrl('https://discord.gg/D6a4p2G7Yn'),
                     leading: const Icon(BootstrapIcons.discord, size: 16),
-                    child: const Text('Discord', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    child: const Text(
+                      'Discord',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
                 Expanded(
                   child: PetalButton.secondary(
-                    onPressed: () => _launchUrl('https://github.com/kawaiiepic/Petal'),
+                    onPressed: () =>
+                        _launchUrl('https://github.com/kawaiiepic/Petal'),
                     leading: const Icon(LucideIcons.github, size: 16),
-                    child: const Text('GitHub', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    child: const Text(
+                      'GitHub',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ],
@@ -275,67 +340,90 @@ class _SettingsPageState extends State<SettingsPage> {
       onPressed: () => _launchUrl('https://github.com/sponsors/kawaiiepic'),
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Donate'),
-          Text('Support development of the app'),
-        ],
+        children: [Text('Donate'), Text('Support development of the app')],
       ),
     ),
   ];
 
   List<Widget> _settingsFor(SettingsCategory category) => switch (category) {
     SettingsCategory.appearance => [
-            PetalCard(
-              child: ValueListenableBuilder<ThemeMode>(
-                valueListenable: AppTheme.mode,
-                builder: (context, mode, _) => Basic(
-                  leading: const Icon(LucideIcons.lightbulb),
-                  leadingAlignment: Alignment.center,
-                  title: const Text("Theme"),
-                  subtitle: const Text("Choose light, dark, or system"),
-                  trailing: PetalPicker<ThemeMode>(title: 'Theme', value: mode,
-                    options: const {ThemeMode.system: 'System', ThemeMode.light: 'Light', ThemeMode.dark: 'Dark'}, onChanged: AppTheme.set),
-                ),
-              ),
+      PetalCard(
+        child: ValueListenableBuilder<ThemeMode>(
+          valueListenable: AppTheme.mode,
+          builder: (context, mode, _) => Basic(
+            leading: const Icon(LucideIcons.lightbulb),
+            leadingAlignment: Alignment.center,
+            title: const Text("Theme"),
+            subtitle: const Text("Choose light, dark, or system"),
+            trailing: PetalPicker<ThemeMode>(
+              title: 'Theme',
+              value: mode,
+              options: const {
+                ThemeMode.system: 'System',
+                ThemeMode.light: 'Light',
+                ThemeMode.dark: 'Dark',
+              },
+              onChanged: AppTheme.set,
             ),
+          ),
+        ),
+      ),
       _categoryLink(
         title: 'Customize Home',
         description: 'Sections and layout',
         icon: LucideIcons.library,
         path: '/home-layout',
       ),
-    if (BackendApi.profileCacheKey case final String profile)
-      FutureBuilder<bool>(
-        key: ValueKey('release-alerts:$profile'),
-        future: ReleaseNotifications.enabled(profile),
-        builder: (context, snapshot) => PetalCard(child: Basic(
-          title: const Text('New release notifications'),
-          subtitle: const Text('Show an alert in Petal on release day for watchlist movies and new episodes of shows you watch or save.'),
-          trailing: PetalSwitch(value: snapshot.data ?? false,
-            onChanged: !snapshot.hasData ? null : (value) async {
-              await ReleaseNotifications.setEnabled(profile, value);
-              if (!mounted) return;
-              setState(() {});
-              if (value) UpcomingReleases.fetch().ignore();
-            }),
-        )),
-      ),
-    if (DeviceReleaseAlerts.supported && BackendApi.profileCacheKey != null)
-      _deviceAlerts(BackendApi.profileCacheKey!),
-    if (BackendApi.authState.loggedIn)
-      DiscordLinkCard(key: ValueKey('discord-link:${BackendApi.authState.id}')),
-    ],
-    SettingsCategory.playback => [
-            PetalCard(
-              child: Basic(
-                leading: const Icon(LucideIcons.play),
-                leadingAlignment: Alignment.center,
-                title: const Text("External Player"),
-                subtitle: const Text("Choose your preferred player"),
-                trailing: PetalPicker<String>(title: 'External player', value: selectedPlayer,
-                    options: const {'Disabled':'Disabled', 'Outplayer':'Outplayer', 'MX Player':'MX Player'}, onChanged: _setSelectedPlayer),
+      if (BackendApi.profileCacheKey case final String profile)
+        FutureBuilder<bool>(
+          key: ValueKey('release-alerts:$profile'),
+          future: ReleaseNotifications.enabled(profile),
+          builder: (context, snapshot) => PetalCard(
+            child: Basic(
+              title: const Text('New release notifications'),
+              subtitle: const Text(
+                'Show an alert in Petal on release day for watchlist movies and new episodes of shows you watch or save.',
+              ),
+              trailing: PetalSwitch(
+                value: snapshot.data ?? false,
+                onChanged: !snapshot.hasData
+                    ? null
+                    : (value) async {
+                        await ReleaseNotifications.setEnabled(profile, value);
+                        if (!mounted) return;
+                        setState(() {});
+                        if (value) UpcomingReleases.fetch().ignore();
+                      },
               ),
             ),
+          ),
+        ),
+      if (DeviceReleaseAlerts.supported && BackendApi.profileCacheKey != null)
+        _deviceAlerts(BackendApi.profileCacheKey!),
+      if (BackendApi.authState.loggedIn)
+        DiscordLinkCard(
+          key: ValueKey('discord-link:${BackendApi.authState.id}'),
+        ),
+    ],
+    SettingsCategory.playback => [
+      PetalCard(
+        child: Basic(
+          leading: const Icon(LucideIcons.play),
+          leadingAlignment: Alignment.center,
+          title: const Text("External player"),
+          subtitle: const Text("Open videos in another app"),
+          trailing: PetalPicker<String>(
+            title: 'External player',
+            value: selectedPlayer,
+            options: const {
+              'Disabled': 'Disabled',
+              'Outplayer': 'Outplayer',
+              'MX Player': 'MX Player',
+            },
+            onChanged: _setSelectedPlayer,
+          ),
+        ),
+      ),
       const PlaybackPreferencesCard(),
     ],
     SettingsCategory.library => [
@@ -353,18 +441,18 @@ class _SettingsPageState extends State<SettingsPage> {
     ],
     SettingsCategory.storage => [
       const OfflineSyncCard(),
-            PetalButton.card(
-              leading: const Icon(LucideIcons.refreshCcwDot),
-              trailing: _clearingCache ? const PetalActivityIndicator() : null,
-              onPressed: _clearingCache ? null : _clearImageCache,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text("Clear Image Cache"),
-                  const Text("Free up space used by cached thumbnails"),
-                ],
-              ),
-            ),
+      PetalButton.card(
+        leading: const Icon(LucideIcons.refreshCcwDot),
+        trailing: _clearingCache ? const PetalActivityIndicator() : null,
+        onPressed: _clearingCache ? null : _clearImageCache,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text("Clear Image Cache"),
+            const Text("Free up space used by cached thumbnails"),
+          ],
+        ),
+      ),
     ],
     SettingsCategory.network => [const ProxySettingsCard()],
   };
@@ -374,17 +462,22 @@ class _SettingsPageState extends State<SettingsPage> {
     headers: [
       PetalNavigationBar(
         title: Text(widget.category?.title ?? 'Settings & About'),
-        leading: widget.category == null ? null : const BackButton(),
       ),
     ],
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        spacing: 12,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: widget.category == null
-            ? _mainSettings()
-            : _settingsFor(widget.category!),
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 860),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            spacing: 12,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: widget.category == null
+                ? _mainSettings()
+                : _settingsFor(widget.category!),
+          ),
+        ),
       ),
     ),
   );

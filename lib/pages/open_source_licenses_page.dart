@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart' as ios;
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:flutter/foundation.dart';
 import 'package:petal/models/package_license.dart';
-import 'package:petal/widgets/back_button.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class OpenSourceLicensesPage extends StatefulWidget {
@@ -20,7 +19,14 @@ class OpenSourceLicensesPage extends StatefulWidget {
 }
 
 class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
-  late final Future<List<PackageLicense>> _licenses = _load();
+  late Future<List<PackageLicense>> _licenses = _load();
+  final _filter = TextEditingController();
+
+  @override
+  void dispose() {
+    _filter.dispose();
+    super.dispose();
+  }
 
   Future<List<PackageLicense>> _load() async {
     final byName = <String, PackageLicense>{};
@@ -47,14 +53,19 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
       headers: [
         PetalNavigationBar(
           title: const Text('Open Source Licenses'),
-          leading: const BackButton(),
+          dismissible: true,
         ),
       ],
       child: FutureBuilder<List<PackageLicense>>(
         future: _licenses,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(child: Text("Couldn't load licenses"));
+            return Center(
+              child: PetalButton.outline(
+                onPressed: () => setState(() => _licenses = _load()),
+                child: const Text('Retry loading licenses'),
+              ),
+            );
           }
           if (!snapshot.hasData) {
             return const Center(child: PetalActivityIndicator());
@@ -65,21 +76,56 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
               ? ''
               : ' ${widget.applicationVersion}';
 
-          return ListView(
-            padding: const EdgeInsets.all(16),
+          return Column(
             children: [
-              Text('${widget.applicationName}$version'),
-              const SizedBox(height: 4),
-              Text('${packages.length} packages'),
-              const SizedBox(height: 16),
-              for (final package in packages)
-                ios.CupertinoExpansionTile(
-                  title: Text(package.name),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: SelectableText(package.texts.join('\n\n')),
-                  ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: PetalTextField(
+                  controller: _filter,
+                  placeholder: const Text('Search packages'),
                 ),
+              ),
+              Expanded(
+                child: ValueListenableBuilder(
+                  valueListenable: _filter,
+                  builder: (context, value, _) {
+                    final query = value.text.trim().toLowerCase();
+                    final results = packages
+                        .where((p) => p.name.toLowerCase().contains(query))
+                        .toList();
+                    return ListView.builder(
+                      key: ValueKey(query),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                      itemCount: results.length + 1,
+                      itemBuilder: (context, index) {
+                        if (index == 0)
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              results.isEmpty
+                                  ? 'No matching packages'
+                                  : '${widget.applicationName}$version · ${results.length} ${results.length == 1 ? 'package' : 'packages'}',
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .mutedForeground,
+                              ),
+                            ),
+                          );
+                        final package = results[index - 1];
+                        return ios.CupertinoExpansionTile(
+                          key: ValueKey(package.name),
+                          title: Text(package.name),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: SelectableText(package.texts.join('\n\n')),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
             ],
           );
         },

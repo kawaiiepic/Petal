@@ -4,6 +4,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 class AppTheme {
   static final ValueNotifier<ThemeMode> mode = ValueNotifier(ThemeMode.system);
 
+  static final lightScheme = ColorSchemes.lightGray.pink.copyWith(
+    primary: () => const Color(0xFFB51258),
+    primaryForeground: () => const Color(0xFFFFFFFF),
+  );
+
   static final darkScheme = ColorSchemes.darkGray.pink.copyWith(
     background: () => const Color(0xFF100C15),
     card: () => const Color(0xFF1B1423),
@@ -15,7 +20,9 @@ class AppTheme {
     input: () => const Color(0xFF3C3046),
   );
 
-  static final desktopDarkScheme = ColorSchemes.darkGray.blue.copyWith(
+  static final desktopDarkScheme = ColorSchemes.darkGray.pink.copyWith(
+    primary: () => const Color(0xFFFF80AC),
+    primaryForeground: () => const Color(0xFF300C1C),
     background: () => const Color(0xFF101113),
     card: () => const Color(0xFF1B1D20),
     popover: () => const Color(0xFF25272B),

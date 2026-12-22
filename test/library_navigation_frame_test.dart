@@ -9,7 +9,6 @@ import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/router/app_router.dart';
 import 'package:petal/pages/downloads_page.dart';
-import 'package:petal/widgets/back_button.dart';
 import 'package:petal/widgets/library/library_page_frame.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -63,7 +62,7 @@ void main() {
         router.go(path);
         await draw();
         expect(find.byType(IosNavigationDock), findsOneWidget);
-        expect(find.byType(BackButton), findsNothing);
+        expect(find.bySemanticsLabel('Back'), findsNothing);
         expect(router.canPop(), isFalse);
         final heading = find.byWidgetPredicate(
           (widget) => widget is CompactPageTitle && widget.title == title,
@@ -90,7 +89,7 @@ void main() {
       await draw();
       expect(find.byType(DesktopTvShell), findsOneWidget);
       expect(find.text('Add-ons'), findsOneWidget);
-      expect(find.byType(BackButton), findsNothing);
+      expect(find.bySemanticsLabel('Back'), findsNothing);
 
       await tester.tap(find.text('Search'));
       await draw();

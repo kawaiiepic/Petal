@@ -197,6 +197,7 @@ class SubtitleAudioMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ControlButton(
+    label: 'Audio and subtitles',
     onTap: () => _open(context),
     icon: Icon(LucideIcons.typeOutline, size: AppTypography.normalIconSize),
   );

@@ -212,11 +212,11 @@ class _AppNavigationState extends State<AppNavigation> {
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 440),
                             child: AnimatedSize(
-                              duration: const Duration(milliseconds: 320),
+                              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 320),
                               curve: Curves.easeInOutCubic,
                               alignment: Alignment.bottomCenter,
                               child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 260),
+                                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 260),
                                 switchInCurve: Curves.easeOutCubic,
                                 switchOutCurve: Curves.easeInCubic,
                                 transitionBuilder: (child, animation) => FadeTransition(

@@ -104,14 +104,15 @@ class _FeaturedDetailsButtonState extends State<FeaturedDetailsButton> {
 
   Widget _button({required String label, required IconData icon, required VoidCallback? onTap,
       bool primary = false, bool iconOnly = false, bool loading = false}) {
-    final color = primary ? const Color(0xFF17171A) : Colors.white;
+    final scheme = Theme.of(context).colorScheme;
+    final color = primary ? scheme.primaryForeground : Colors.white;
     return glass.GlassButton.custom(
       label: label, height: 44, width: iconOnly ? 44 : null,
       enabled: onTap != null, onTap: onTap ?? () {},
       useOwnLayer: true,
       shape: const glass.LiquidRoundedSuperellipse(borderRadius: 22),
       surfaceStyle: primary ? glass.GlassSurfaceStyle.solid : glass.GlassSurfaceStyle.glass,
-      color: primary ? const Color(0xFFF7F7F8) : null,
+      color: primary ? scheme.primary : null,
       style: glass.GlassButtonStyle.filled,
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: iconOnly ? 0 : 12),

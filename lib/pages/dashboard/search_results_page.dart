@@ -7,7 +7,7 @@ import 'package:petal/api/api.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/widgets/media/media_artwork.dart';
 import 'package:petal/models/tmdb/person_search_result.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
+import 'package:petal/widgets/ios/petal_filters.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/api_cache.dart';
@@ -159,7 +159,6 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
   }
 
   Widget _filterBar() {
-    final colors = Theme.of(context).colorScheme;
     const labels = {
       _ResultFilter.all: 'All',
       _ResultFilter.movies: 'Movies',
@@ -167,25 +166,9 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
       _ResultFilter.actors: 'Actors',
       _ResultFilter.profiles: 'Profiles',
     };
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(spacing: 8, children: [
-        for (final entry in labels.entries)
-          glass.GlassButton.custom(
-            label: entry.value, height: 36, useOwnLayer: true,
-            isSelected: _filter == entry.key,
-            shape: const glass.LiquidRoundedSuperellipse(borderRadius: 18),
-            style: _filter == entry.key ? glass.GlassButtonStyle.prominent :
-              glass.GlassButtonStyle.filled,
-            tintColor: _filter == entry.key ? colors.primary : null,
-            onTap: () => _select(entry.key),
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(entry.value, style: TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w600,
-                color: _filter == entry.key ? colors.primaryForeground : colors.foreground))),
-          ),
-      ]),
+    return PetalFilters<_ResultFilter>(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      options: labels, value: _filter, onChanged: _select,
     );
   }
 

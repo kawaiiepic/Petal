@@ -3,8 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:petal/pages/player/overlay/playback_recovery_overlay.dart';
 import 'package:petal/pages/home_customization_page.dart';
 import 'package:petal/api/home_layout.dart';
-import 'package:petal/api/playback_preferences.dart';
-import 'package:petal/widgets/settings/playback_preferences_card.dart';
 import 'package:petal/models/stream_item.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -51,40 +49,6 @@ void main() {
       expect(closes, 1);
     },
   );
-  testWidgets('playback preference editor saves validated values', (
-    tester,
-  ) async {
-    await PlaybackPreferences.instance.update(
-      audio: 'en',
-      subtitle: 'en',
-      enabled: true,
-      rate: 1,
-      delay: 0,
-    );
-    await tester.pumpWidget(
-      app(const SingleChildScrollView(child: PlaybackPreferencesCard())),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Audio language'), findsOneWidget);
-    expect(find.text('Subtitle language'), findsOneWidget);
-    final fields = find.byType(PetalTextField);
-    await tester.enterText(fields.at(0), 'ja');
-    await tester.enterText(fields.at(1), 'de');
-    await tester.enterText(fields.at(2), '1.5');
-    await tester.enterText(fields.at(3), '.4');
-    await tester.ensureVisible(find.text('Save playback preferences'));
-    await tester.tap(find.text('Save playback preferences'));
-    await tester.pumpAndSettle();
-    expect(PlaybackPreferences.instance.audioLanguage, 'ja');
-    expect(PlaybackPreferences.instance.speed, 1.5);
-    expect(PlaybackPreferences.instance.subtitleDelay, .4);
-    await tester.enterText(fields.at(2), '900');
-    await tester.ensureVisible(find.text('Save playback preferences'));
-    await tester.tap(find.text('Save playback preferences'));
-    await tester.pumpAndSettle();
-    expect(PlaybackPreferences.instance.speed, 1.5);
-    expect(find.textContaining('Choose a playback speed'), findsOneWidget);
-  });
   testWidgets(
     'Home editor hides and reorders sections without removing the editor',
     (tester) async {

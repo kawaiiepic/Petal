@@ -57,7 +57,14 @@ class LibraryPageHeader extends StatelessWidget {
               ],
             ),
           ],
-          Text(description, style: TextStyle(color: colors.mutedForeground)),
+          Text(
+            description,
+            style: TextStyle(
+              fontSize: 15,
+              height: 1.35,
+              color: colors.mutedForeground,
+            ),
+          ),
         ],
       ),
     );

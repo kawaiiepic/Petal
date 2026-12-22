@@ -8,7 +8,6 @@ import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/router/app_router.dart';
 import 'package:petal/theme/app_theme.dart';
-import 'package:petal/widgets/back_button.dart';
 import 'package:petal/widgets/library/library_page_header.dart';
 import 'package:petal/widgets/catalog/catalog_item_widget.dart';
 import 'package:petal/widgets/home/featured_autoplay.dart';
@@ -186,7 +185,7 @@ void main() {
         expect(text.softWrap, isFalse);
         expect(tester.getSize(watching).height, lessThan(35));
       }
-      expect(find.byType(BackButton), findsNothing);
+      expect(find.bySemanticsLabel('Back'), findsNothing);
       expect(tab('Home'), findsOneWidget);
       expect(selected(), destination);
       expect(router.canPop(), isFalse);
@@ -226,7 +225,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await draw();
     expect(find.text('No results found'), findsOneWidget);
-    expect(find.byType(BackButton), findsNothing);
+    expect(find.bySemanticsLabel('Back'), findsNothing);
     expect(selected(), DockDestination.search);
     await tester.tap(tab('Search'));
     await draw();
@@ -246,6 +245,19 @@ void main() {
     await tester.tap(tab('Home'));
     await draw();
     expect(hero, findsOneWidget);
+    router.push('/collection/watching');
+    await draw();
+    expect(find.bySemanticsLabel('Back'), findsNothing);
+    expect(router.canPop(), isTrue);
+    await draw();
+    await tester.timedDragFrom(
+      const Offset(2, 340),
+      const Offset(330, 0),
+      const Duration(milliseconds: 320),
+    );
+    await draw();
+    await draw();
+    expect(router.state.uri.path, '/');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 10));

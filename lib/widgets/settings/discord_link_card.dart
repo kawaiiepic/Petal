@@ -6,7 +6,6 @@ import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:url_launcher/url_launcher.dart';
 
 class DiscordLinkCard extends StatefulWidget {
@@ -182,11 +181,7 @@ class _DiscordLinkCardState extends State<DiscordLinkCard>
   Widget build(BuildContext context) {
     if (!_allowed) return const SizedBox.shrink();
     final username = _username;
-    return glass.GlassContainer(
-      useOwnLayer: true,
-      shape: const glass.LiquidRoundedSuperellipse(borderRadius: 16),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
+    return PetalCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 10,
@@ -201,7 +196,7 @@ class _DiscordLinkCardState extends State<DiscordLinkCard>
                     ? 'Discord authorized. Confirm the account below.'
                     : _waiting
                         ? 'Authorize Petal in your browser, then return here.'
-                        : 'Optional. Connect the selected profile to use personalized Discord commands.'),
+                        : 'Connect this profile to use personalized Discord commands.'),
             if (_linked)
               const Text('Your watchlist and stats remain private.'),
             if (_status == 'failed')
@@ -240,7 +235,6 @@ class _DiscordLinkCardState extends State<DiscordLinkCard>
               ),
           ],
         ),
-      ),
     );
   }
 }

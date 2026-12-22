@@ -50,6 +50,7 @@ class _VolumeButtonState extends State<VolumeButton> {
         mainAxisSize: MainAxisSize.min,
         children: [
           ControlButton(
+            label: _volume == 0 ? 'Unmute' : 'Mute',
             icon: Icon(
               size: AppTypography.normalIconSize,
               _volume == 0

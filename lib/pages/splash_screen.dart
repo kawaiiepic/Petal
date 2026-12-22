@@ -19,12 +19,22 @@ class _SplashScreenState extends State<SplashScreen>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 2), // time for one fade direction
-    )..repeat(reverse: true); // fade in, then out, then in, forever
+    );
 
     _opacity = Tween<double>(
       begin: 0.2,
       end: 1.0,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
   }
 
   @override
@@ -37,11 +47,14 @@ class _SplashScreenState extends State<SplashScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       child: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: RadialGradient(
             center: Alignment.center,
             radius: 1.2,
-            colors: [Color(0xFF1A1A2E), Color(0xFF0A0A0F)],
+            colors: [
+              Color.alphaBlend(const Color(0x25ed537c), Theme.of(context).colorScheme.background),
+              Theme.of(context).colorScheme.background,
+            ],
           ),
         ),
         child: Center(
@@ -50,6 +63,7 @@ class _SplashScreenState extends State<SplashScreen>
             child: SvgPicture.asset(
               'assets/images/logo-clean.svg',
               height: 100,
+              semanticsLabel: 'Loading Petal',
             ),
           ),
         ),

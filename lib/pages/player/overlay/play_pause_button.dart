@@ -42,6 +42,7 @@ class _PlayPauseButtonState extends State<PlayPauseButton> {
   @override
   Widget build(BuildContext context) {
     return ControlButton(
+      label: _playing ? 'Pause' : 'Play',
       filled: true,
       padding: 16,
       onTap: () => widget.player.playOrPause(),

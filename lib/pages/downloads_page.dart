@@ -1,3 +1,5 @@
+import 'package:petal/widgets/ios/petal_status.dart';
+import 'package:go_router/go_router.dart';
 import 'package:petal/widgets/library/library_page_frame.dart';
 import 'package:petal/api/download_manager.dart';
 import 'package:petal/models/downloads/download_entry.dart';
@@ -26,11 +28,10 @@ class _DownloadsPageState extends State<DownloadsPage> {
   @override
   Widget build(BuildContext context) => LibraryPageFrame(
     header: const LibraryPageHeader(
-        title: 'Downloads',
-        description:
-            'Manage offline playback and see what’s saved on this device.',
-        icon: LucideIcons.download,
-      ),
+      title: 'Downloads',
+      description: 'Watch saved movies and episodes without a connection.',
+      icon: LucideIcons.download,
+    ),
     child: ValueListenableBuilder(
       valueListenable: DownloadManager.items,
       builder: (context, items, _) {
@@ -43,7 +44,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
           children: [
-            const DownloadStorageCard(),
+            DownloadStorageCard(savedCount: saved.length),
             const SizedBox(height: 8),
             LibraryPanel(
               child: Column(
@@ -85,21 +86,14 @@ class _DownloadsPageState extends State<DownloadsPage> {
             ..._group('Download queue', queue),
             ..._group('Available offline', saved),
             if (items.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 24),
-                child: LibraryPanel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 6,
-                    children: [
-                      Icon(LucideIcons.download, size: 22),
-                      Text(
-                        'No titles saved offline.',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      Text('Download a movie or episode to watch it offline.'),
-                    ],
-                  ),
+              PetalStatus(
+                icon: LucideIcons.download,
+                title: 'No downloads yet',
+                message: 'Choose a movie or episode, then tap Download to watch it offline.',
+                action: PetalButton.primary(
+                  leading: const Icon(LucideIcons.search, size: 18),
+                  onPressed: () => context.go('/search'),
+                  child: const Text('Find something to watch'),
                 ),
               ),
           ],

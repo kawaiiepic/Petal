@@ -21,14 +21,14 @@ class PlaybackRecoveryOverlay extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) => ColoredBox(
-    color: const Color(0xE6101018),
+    color: Theme.of(context).colorScheme.background.withValues(alpha: .94),
     child: Center(
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: SingleChildScrollView(
-            child: Column(
+            child: PetalCard(padding: const EdgeInsets.all(20), child: Column(
               mainAxisSize: MainAxisSize.min,
               spacing: 12,
               children: [
@@ -43,6 +43,7 @@ class PlaybackRecoveryOverlay extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 Wrap(
+                  alignment: WrapAlignment.center,
                   spacing: 8,
                   runSpacing: 8,
                   children: [
@@ -64,7 +65,7 @@ class PlaybackRecoveryOverlay extends StatelessWidget {
                 if (loading) const PetalActivityIndicator(),
                 if (sources != null && sources!.isEmpty)
                   const Text(
-                    'No other playable sources found. Retry or check your addons.',
+                    'No other playable sources found. Retry or check your add-ons.',
                   ),
                 if (sources != null)
                   for (final source in sources!)
@@ -77,7 +78,7 @@ class PlaybackRecoveryOverlay extends StatelessWidget {
                       ),
                     ),
               ],
-            ),
+            )),
           ),
         ),
       ),

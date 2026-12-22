@@ -65,7 +65,7 @@ class _ProxySettingsCardState extends State<ProxySettingsCard> {
             leadingAlignment: Alignment.center,
             title: const Text('Proxy all queries'),
             subtitle: const Text(
-              'Send catalog, search and add-on requests through your backend.',
+              'Route catalog, search and add-on requests through your server.',
             ),
             trailing: PetalSwitch(
               value: proxyOn,

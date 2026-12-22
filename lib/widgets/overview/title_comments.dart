@@ -1,3 +1,5 @@
+import 'package:petal/api/backend/backend_api.dart';
+import 'package:flutter/services.dart' show TextInputAction;
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/social_api.dart';
@@ -23,6 +25,9 @@ class _TitleCommentsState extends State<TitleComments> {
   List<TitleComment> _comments = const [];
   bool _loading = true;
   bool _posting = false;
+  bool _loadFailed = false;
+  String? _postError;
+  int _revision = 0;
 
   @override
   void initState() {
@@ -35,6 +40,10 @@ class _TitleCommentsState extends State<TitleComments> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.mediaType != widget.mediaType ||
         oldWidget.tmdbId != widget.tmdbId) {
+      _controller.clear();
+      _comments = const [];
+      _posting = false;
+      _postError = null;
       _load();
     }
   }
@@ -46,33 +55,55 @@ class _TitleCommentsState extends State<TitleComments> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    final revision = ++_revision;
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
     try {
       final comments = await SocialApi.comments(
         widget.mediaType,
         widget.tmdbId,
       );
-      if (mounted) {
+      if (mounted && revision == _revision) {
         setState(() {
           _comments = comments;
           _loading = false;
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && revision == _revision)
+        setState(() {
+          _loading = false;
+          _loadFailed = true;
+        });
     }
   }
 
   Future<void> _post() async {
     final text = _controller.text.trim();
-    if (text.isEmpty) return;
-    setState(() => _posting = true);
+    if (text.isEmpty || _posting) return;
+    if (BackendApi.authState.selectedProfile == null) {
+      setState(() => _postError = 'Select a profile before posting.');
+      return;
+    }
+    final revision = _revision;
+    bool current() => mounted && revision == _revision;
+    setState(() {
+      _posting = true;
+      _postError = null;
+    });
     try {
       await SocialApi.postComment(widget.mediaType, widget.tmdbId, text);
+      if (!current()) return;
       _controller.clear();
+      setState(() => _posting = false);
       await _load();
+    } catch (_) {
+      if (current())
+        setState(() => _postError = 'Couldn’t post. Your draft is still here.');
     } finally {
-      if (mounted) setState(() => _posting = false);
+      if (current()) setState(() => _posting = false);
     }
   }
 
@@ -85,6 +116,12 @@ class _TitleCommentsState extends State<TitleComments> {
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Center(child: PetalActivityIndicator()),
+          )
+        else if (_loadFailed)
+          PetalButton.outline(
+            leading: const Icon(LucideIcons.refreshCw, size: 16),
+            onPressed: _posting ? null : _load,
+            child: const Text('Retry loading comments'),
           )
         else if (_comments.isEmpty)
           const Padding(
@@ -103,25 +140,44 @@ class _TitleCommentsState extends State<TitleComments> {
                   children: [
                     Text(
                       comment.name,
-                      style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.foreground),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.foreground,
+                      ),
                     ),
-                    Text(comment.body, style: TextStyle(color: Theme.of(context).colorScheme.foreground)),
+                    Text(
+                      comment.body,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.foreground,
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
+        if (_postError != null)
+          Semantics(liveRegion: true, child: Text(_postError!)),
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
               child: PetalTextField(
+                enabled: !_posting,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _post(),
                 controller: _controller,
                 placeholder: const Text('Write a comment'),
               ),
             ),
             const SizedBox(width: 8),
-            PetalButton.primary(
-              onPressed: _posting ? null : _post,
-              child: const Text('Post'),
+            ValueListenableBuilder(
+              valueListenable: _controller,
+              builder: (_, value, _) => PetalButton.primary(
+                onPressed: _posting || value.text.trim().isEmpty ? null : _post,
+                child: _posting
+                    ? const PetalActivityIndicator(size: 18)
+                    : const Text('Post'),
+              ),
             ),
           ],
         ),
@@ -174,9 +230,18 @@ class _CollapsibleTitleCommentsState extends State<CollapsibleTitleComments> {
         },
         child: Row(
           children: [
-            Expanded(child: Text('Comments', style: TextStyle(color: Theme.of(context).colorScheme.foreground)).h4),
-            Icon(_expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-              color: Theme.of(context).colorScheme.foreground),
+            Expanded(
+              child: Text(
+                'Comments',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.foreground,
+                ),
+              ).h4,
+            ),
+            Icon(
+              _expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+              color: Theme.of(context).colorScheme.foreground,
+            ),
           ],
         ),
       ),
