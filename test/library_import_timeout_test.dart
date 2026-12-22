@@ -1,5 +1,3 @@
-import 'package:petal/models/imports/library_import_report.dart';
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -7,8 +5,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/library_import.dart';
+import 'package:petal/api/library_import_session.dart';
+import 'package:petal/models/imports/library_import_report.dart';
 import 'package:petal/models/profile.dart';
-import 'package:petal/widgets/library_import_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/recording_adapter.dart';
@@ -50,6 +49,69 @@ void main() {
   );
   Iterable<RequestOptions> writes() =>
       adapter.requests.where((r) => r.method == 'PUT');
+
+  Future<LibraryExport> pick() async => (
+    name: 'watchlist.json',
+    read: () async => Uint8List.fromList(utf8.encode('[{"tmdb_id":42}]')),
+  );
+
+  test(
+    'retrying a preflight timeout and then refreshing never repeats a write',
+    () async {
+      final task = LibraryImportSession();
+      addTearDown(task.dispose);
+      timeoutAt = '/track/states/';
+      await task.start(pick);
+      expect(task.canRetry, isTrue);
+      expect(task.retryName, 'watchlist.json');
+      expect(writes(), isEmpty);
+      timeoutAt = '/track/continue/';
+      await task.retry();
+      expect(task.report?.refreshPending, isTrue);
+      expect(task.report?.watchlisted, 1);
+      expect(task.retryName, isNull);
+      await task.retry();
+      await task.refresh();
+      expect(task.report?.refreshPending, isTrue);
+      timeoutAt = '';
+      await task.refresh();
+      expect(task.report?.refreshPending, isFalse);
+      expect(task.report?.watchlisted, 1);
+      expect(writes(), hasLength(1));
+    },
+  );
+
+  test('switching profiles discards the retry handle and result', () async {
+    final task = LibraryImportSession();
+    addTearDown(task.dispose);
+    timeoutAt = '/track/states/';
+    await task.start(pick);
+    expect(task.canRetry, isTrue);
+    final original = BackendApi.authState.selectedProfile!;
+    BackendApi.authState.setProfile(
+      Profile(id: 'another', userId: 'reader', name: 'Other', createdAt: ''),
+    );
+    BackendApi.authState.setProfile(original);
+    expect(task.canRetry, isFalse);
+    expect(task.status, isNull);
+    expect(task.retryName, isNull);
+    await task.retry();
+    expect(writes(), isEmpty);
+  });
+
+  test(
+    'switching away and back during preflight still stops all writes',
+    () async {
+      final original = BackendApi.authState.selectedProfile!;
+      final pending = runImport();
+      BackendApi.authState.setProfile(
+        Profile(id: 'another', userId: 'reader', name: 'Other', createdAt: ''),
+      );
+      BackendApi.authState.setProfile(original);
+      await expectLater(pending, throwsA(isA<ImportProfileChanged>()));
+      expect(writes(), isEmpty);
+    },
+  );
 
   for (final path in ['/track/states/', '/track/library/']) {
     test('timeout checking $path stops before any writes', () async {

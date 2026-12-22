@@ -10,6 +10,11 @@ class LibraryImportReport {
   bool refreshPending = false;
   int unconfirmed = 0;
 
+  bool get needsReview =>
+      refreshPending ||
+      unconfirmed > 0 ||
+      moviesWatched + episodesWatched + watchlisted + rated + existing == 0;
+
   String get summary {
     final changes = [
       if (moviesWatched > 0)

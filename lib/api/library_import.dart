@@ -19,9 +19,11 @@ import 'package:petal/models/media_type.dart';
 
 class LibraryImport {
   static String? _activeProfile;
+  static bool _interrupted = false;
 
   static void _checkProfile() {
-    if (_activeProfile == null ||
+    if (_interrupted ||
+        _activeProfile == null ||
         _activeProfile != BackendApi.profileCacheKey) {
       throw const ImportProfileChanged();
     }
@@ -71,7 +73,9 @@ class LibraryImport {
     Future<void> worker() async {
       while (true) {
         // No await between checking and claiming an index.
-        if (next >= total || _activeProfile != BackendApi.profileCacheKey)
+        if (next >= total ||
+            _interrupted ||
+            _activeProfile != BackendApi.profileCacheKey)
           return;
         final index = next++;
 
@@ -91,6 +95,15 @@ class LibraryImport {
     await Future.wait(List.generate(workers, (_) => worker()));
   }
 
+  /// Reload the library after an import without replaying any writes.
+  static Future<void> refreshLibrary() async {
+    await Future.wait([
+      BackendCache.fetchWatchHistory(force: true),
+      BackendCache.fetchContinueWatching(force: true),
+      UserLibrary.load(force: true, requireSuccess: true),
+    ]);
+  }
+
   static Future<LibraryImportReport> importFile({
     required String name,
     required Uint8List bytes,
@@ -99,10 +112,18 @@ class LibraryImport {
   }) async {
     if (_activeProfile != null) throw const ImportInProgress();
     _activeProfile = BackendApi.profileCacheKey;
+    // Once the owner changes, switching back cannot resume claiming records.
+    void onAuthChanged() {
+      if (_activeProfile != BackendApi.profileCacheKey) _interrupted = true;
+    }
+
+    _interrupted = false;
+    BackendApi.authState.addListener(onAuthChanged);
     try {
       _checkProfile();
       return await _run(name, bytes, source, onProgress);
     } finally {
+      BackendApi.authState.removeListener(onAuthChanged);
       _activeProfile = null;
     }
   }
@@ -186,11 +207,7 @@ class LibraryImport {
     _checkProfile();
     // A failed read after the writes must never prompt another upload.
     try {
-      await Future.wait([
-        BackendCache.fetchWatchHistory(force: true),
-        BackendCache.fetchContinueWatching(force: true),
-        UserLibrary.load(force: true, requireSuccess: true),
-      ]);
+      await refreshLibrary();
     } catch (_) {
       report.refreshPending = true;
     }
