@@ -1,7 +1,7 @@
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/widgets/ios/petal_status.dart';
-import 'package:petal/widgets/ios/petal_filters.dart';
+import 'package:petal/widgets/streams/source_filter.dart';
 import 'package:petal/api/download_manager.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/stream_api.dart';
@@ -231,10 +231,9 @@ class _StreamsPageState extends State<StreamsPage> {
                         ),
                         if (addons.length > 1) ...[
                           const SizedBox(height: 16),
-                          PetalFilters<String?>(
-                            options: {null: 'All', ...addons},
-                            pinFirst: true,
-                            value: selected,
+                          SourceFilter(
+                            providers: addons,
+                            selected: selected,
                             onChanged: (id) =>
                                 setState(() => _selectedAddon = id),
                           ),

@@ -95,12 +95,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('3 sources'), findsOneWidget);
       expect(find.text('Open Archive'), findsOneWidget);
+      await tester.tap(find.text('All add-ons'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('garden'));
       await tester.pumpAndSettle();
       expect(find.text('Garden 4K'), findsOneWidget);
       expect(find.text('1 of 3 sources'), findsOneWidget);
       expect(find.text('Cinema HD'), findsNothing);
-      await tester.tap(find.text('All'));
+      await tester.tap(find.text('garden'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All add-ons'));
       await tester.pumpAndSettle();
       expect(find.text('Cinema HD'), findsOneWidget);
       await tester.pumpWidget(
