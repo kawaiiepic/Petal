@@ -65,6 +65,8 @@ void main() {
       app(const SingleChildScrollView(child: PlaybackPreferencesCard())),
     );
     await tester.pumpAndSettle();
+    expect(find.text('Audio language'), findsOneWidget);
+    expect(find.text('Subtitle language'), findsOneWidget);
     final fields = find.byType(PetalTextField);
     await tester.enterText(fields.at(0), 'ja');
     await tester.enterText(fields.at(1), 'de');
@@ -81,7 +83,7 @@ void main() {
     await tester.tap(find.text('Save playback preferences'));
     await tester.pumpAndSettle();
     expect(PlaybackPreferences.instance.speed, 1.5);
-    expect(find.textContaining('Enter language codes'), findsOneWidget);
+    expect(find.textContaining('Choose a playback speed'), findsOneWidget);
   });
   testWidgets(
     'Home editor hides and reorders sections without removing the editor',

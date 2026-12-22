@@ -1,3 +1,4 @@
+import 'package:petal/widgets/overview/overview_back_button.dart';
 import 'package:petal/widgets/overview/overview_hero_shade.dart';
 import 'package:petal/widgets/home/featured_title.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
@@ -282,6 +283,7 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                         isLoading: loading,
                       ),
                       const OverviewHeroShade(),
+                      const OverviewBackButton(),
                       if (show != null)
                         OverviewPlatformBadge(tmdbId: show.id, type: MediaType.show),
                       Positioned(

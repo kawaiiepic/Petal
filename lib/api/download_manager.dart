@@ -98,7 +98,20 @@ class DownloadManager {
   static final _removed = <String>{};
 
   static Future<Directory> _dir() async {
-    final root = await getApplicationDocumentsDirectory();
+    Directory root;
+    try {
+      root = await getApplicationDocumentsDirectory();
+    } on MissingPlatformDirectoryException {
+      // Minimal Linux desktops may omit xdg-user-dir. Prefer the existing
+      // Documents index when present so saved titles survive the fallback.
+      if (!Platform.isLinux) rethrow;
+      root = await getApplicationSupportDirectory();
+      final home = Platform.environment['HOME'];
+      if (home != null && home.isNotEmpty &&
+          await File('$home/Documents/downloads/index.json').exists()) {
+        root = Directory('$home/Documents');
+      }
+    }
     final dir = Directory('${root.path}/downloads');
     if (!await dir.exists()) await dir.create(recursive: true);
     return dir;

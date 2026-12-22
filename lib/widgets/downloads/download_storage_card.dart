@@ -69,7 +69,7 @@ class _DownloadStorageCardState extends State<DownloadStorageCard> {
                 ),
                 Text(
                   storage != null
-                      ? '${formatBytes(storage.usedBytes)} used by downloads'
+                      ? '${formatBytes(storage.usedBytes)} in the downloads folder'
                       : _hasResult
                       ? 'Download size unavailable'
                       : 'Calculating download size…',

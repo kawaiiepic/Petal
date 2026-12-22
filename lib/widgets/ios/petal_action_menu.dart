@@ -45,7 +45,9 @@ Future<T?> showPetalActionMenu<T extends Object>(
                     entry.value,
                     style: entry.key == destructive
                         ? ios.TextStyle(
-                            color: sh.Theme.of(context).colorScheme.destructive,
+                            color: sh.Theme.of(context).brightness == ios.Brightness.dark
+                                ? const ios.Color(0xFFFF969E)
+                                : const ios.Color(0xFFAB1528),
                           )
                         : null,
                   ),

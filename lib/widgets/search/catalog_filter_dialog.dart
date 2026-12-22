@@ -13,14 +13,17 @@ Future<CatalogFilters?> editCatalogFilters(
   String region,
 ) {
   if (!usesTouchMenus(context)) {
-    return sh
-        .showOverlay<CatalogFilters>(
-          context,
-          const sh.DialogConfiguration(),
-          builder: (_) =>
-              _FilterDialog(initial: initial, region: region, desktop: true),
-        )
-        .future;
+    return showGeneralDialog<CatalogFilters>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close search filters',
+      barrierColor: const Color(0x77000000),
+      transitionDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 150),
+      pageBuilder: (_, _, _) =>
+          _FilterDialog(initial: initial, region: region, desktop: true),
+    );
   }
   return showCupertinoModalPopup<CatalogFilters>(
     context: context,
@@ -145,6 +148,13 @@ class _FilterDialogState extends State<_FilterDialog> {
                       child: Text(
                         entry?.value ??
                             (editing ? 'Any genre' : 'Any provider'),
+                        style: widget.desktop
+                            ? TextStyle(
+                                color: sh.Theme.of(context)
+                                    .colorScheme
+                                    .foreground,
+                              )
+                            : null,
                       ),
                     );
                   },
@@ -166,38 +176,56 @@ class _FilterDialogState extends State<_FilterDialog> {
           child: SizedBox(
             width: 380,
             child: PetalCard(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Search filters',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 16),
-                  content,
-                  const SizedBox(height: 12),
-                  Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      PetalButton.text(
-                        onPressed: cancel,
-                        child: const Text('Cancel'),
+              padding: EdgeInsets.zero,
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  color: sh.Theme.of(context).colorScheme.popover
+                      .withValues(alpha: .78),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Search filters',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
                       ),
-                      PetalButton.outline(
-                        onPressed: clear,
-                        child: const Text('Clear'),
-                      ),
-                      PetalButton.primary(
-                        onPressed: apply,
-                        child: const Text('Apply'),
-                      ),
-                    ],
-                  ),
-                ],
+                    ),
+                    const SizedBox(height: 16),
+                    content,
+                    const SizedBox(height: 12),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        PetalButton.text(
+                          onPressed: cancel,
+                          child: Text(
+                            'Cancel',
+                            style: TextStyle(
+                              color: sh.Theme.of(context)
+                                  .colorScheme
+                                  .foreground,
+                            ),
+                          ),
+                        ),
+                        PetalButton.outline(
+                          onPressed: clear,
+                          child: const Text('Clear'),
+                        ),
+                        PetalButton.primary(
+                          onPressed: apply,
+                          child: const Text('Apply'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

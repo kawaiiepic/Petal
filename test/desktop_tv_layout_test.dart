@@ -209,7 +209,8 @@ void main() {
     tester.view.physicalSize = const Size(680, 740);
     await tester.pumpAndSettle();
     expect(shell, findsNothing);
-    expect(find.text('Playback history'), findsOneWidget);
+    expect(find.text('History'), findsWidgets);
+    expect(find.text('Refresh'), findsOneWidget);
     tester.view.physicalSize = const Size(1100, 740);
     await tester.pumpAndSettle();
     expect(

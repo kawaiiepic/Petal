@@ -104,7 +104,8 @@ void main() {
             child: ShadcnApp.router(
               routerConfig: router,
               themeMode: ThemeMode.dark,
-              darkTheme: ThemeData(colorScheme: AppTheme.desktopDarkScheme),
+              darkTheme: ThemeData(colorScheme: AppTheme.desktopDarkScheme)
+                  .copyWith(platform: () => TargetPlatform.iOS),
             ),
           ),
         ),
@@ -159,12 +160,21 @@ void main() {
         .selectedDestination;
     for (final (label, heading, destination) in [
       ('Collection', 'Watchlist', DockDestination.collection),
-      ('History', 'Playback history', DockDestination.history),
+      ('History', 'History', DockDestination.history),
       ('Downloads', 'Download on Wi-Fi only', DockDestination.downloads),
     ]) {
       await tester.tap(tab(label));
       await draw();
-      expect(find.text(heading).hitTestable(), findsOneWidget);
+      final headingFinder = destination == DockDestination.history
+          ? find.descendant(
+              of: find.byType(LibraryPageHeader),
+              matching: find.text(heading),
+            )
+          : find.text(heading);
+      expect(headingFinder.hitTestable(), findsOneWidget);
+      if (destination == DockDestination.history) {
+        expect(tester.getSize(headingFinder).height, lessThan(50));
+      }
       final libraryHeader = find.byType(LibraryPageHeader);
       expect(libraryHeader, findsOneWidget);
       expect(tester.getTopLeft(libraryHeader).dy, greaterThanOrEqualTo(54));
@@ -190,6 +200,13 @@ void main() {
     await tester.tap(tab('Search'));
     await draw();
     expect(selected(), DockDestination.search);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await draw();
+    expect(find.byType(IosNavigationDock), findsNothing);
+    expect(find.byType(EditableText).hitTestable(), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding();
+    await draw();
+    expect(tab('Search'), findsOneWidget);
     await tester.tap(find.text('Drama'));
     await draw();
     expect(find.text('All categories'), findsOneWidget);
@@ -232,5 +249,5 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 10));
-  }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 }

@@ -1,3 +1,4 @@
+import 'package:petal/widgets/overview/overview_back_button.dart';
 import 'package:petal/widgets/overview/overview_hero_shade.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/home/featured_title.dart';
@@ -138,6 +139,7 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                         isLoading: loading,
                       ),
                       const OverviewHeroShade(),
+                      const OverviewBackButton(),
                       if (movie != null)
                         OverviewPlatformBadge(tmdbId: movie.id, type: MediaType.movie),
                       Positioned(

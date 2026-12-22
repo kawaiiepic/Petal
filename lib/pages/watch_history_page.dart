@@ -1,3 +1,4 @@
+import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/widgets/library/library_page_frame.dart';
 import 'package:petal/api/backend/backend_cache.dart';
@@ -42,8 +43,8 @@ class _WatchHistoryPageState extends State<WatchHistoryPage> {
 
   @override
   Widget build(BuildContext context) => LibraryPageFrame(
-    header: const LibraryPageHeader(
-        title: 'Playback history',
+    header: LibraryPageHeader(
+        title: TvLayout.isCompact(context) ? 'History' : 'Playback history',
         description: 'Revisit what you watched and manage your progress.',
         icon: LucideIcons.history,
       ),
@@ -70,13 +71,15 @@ class _WatchHistoryPageState extends State<WatchHistoryPage> {
                   ),
                   ValueListenableBuilder(
                     valueListenable: HistoryActions.canUndo,
-                    builder: (context, canUndo, _) => PetalButton.secondary(
-                      leading: const Icon(LucideIcons.undo2, size: 16),
-                      onPressed: !canUndo || _busy
-                          ? null
-                          : () => _run(HistoryActions.undo),
-                      child: const Text('Undo last history edit'),
-                    ),
+                    builder: (context, canUndo, _) => !canUndo
+                        ? const SizedBox.shrink()
+                        : PetalButton.secondary(
+                            leading: const Icon(LucideIcons.undo2, size: 16),
+                            onPressed: _busy
+                                ? null
+                                : () => _run(HistoryActions.undo),
+                            child: const Text('Undo last edit'),
+                          ),
                   ),
                 ],
               ),

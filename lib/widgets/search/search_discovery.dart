@@ -22,8 +22,11 @@ Map<String, String?> categoryPosters(Map<String, List<CatalogItem>> groups) {
   final used = <String>{};
   final covers = <String, String?>{};
   for (final category in categories) {
-    final posters = category.value.map((item) => item.poster).where((p) => p.isNotEmpty);
-    covers[category.key] = posters.where(used.add).firstOrNull ?? posters.firstOrNull;
+    final posters = category.value
+        .map((item) => item.poster)
+        .where((p) => p.isNotEmpty);
+    covers[category.key] =
+        posters.where(used.add).firstOrNull ?? posters.firstOrNull;
   }
   return covers;
 }
@@ -40,7 +43,8 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
   Future<Map<String, List<CatalogItem>>>? _groups;
   static const _browseDelay = Duration(milliseconds: 300);
   final _scroll = ScrollController();
-  String? get _selected => GoRouterState.of(context).uri.queryParameters['category'];
+  String? get _selected =>
+      GoRouterState.of(context).uri.queryParameters['category'];
 
   @override
   void dispose() {
@@ -50,7 +54,12 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
 
   void _select(String? name) {
     if (_scroll.hasClients) _scroll.jumpTo(0);
-    context.go(Uri(path: '/search', queryParameters: name == null ? null : {'category': name}).toString());
+    context.go(
+      Uri(
+        path: '/search',
+        queryParameters: name == null ? null : {'category': name},
+      ).toString(),
+    );
   }
 
   Future<Map<String, List<CatalogItem>>> _loadGroups(GoRouter router) async {
@@ -74,7 +83,8 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
       final results = await Future.wait(
         catalogs.map((catalog) async {
           try {
-            return await ApiCache.getCatalogItems(catalog).timeout(const Duration(seconds: 8));
+            return await ApiCache.getCatalogItems(catalog)
+                .timeout(const Duration(seconds: 8));
           } catch (_) {
             return const <CatalogItem>[];
           }
@@ -117,7 +127,10 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
     final bottom = compact
         ? IosNavigationDock.clearance + MediaQuery.viewPaddingOf(context).bottom
         : 24.0;
-    final columns = screen == ScreenType.tablet ? 5 : 3;
+    final width = MediaQuery.sizeOf(context).width;
+    final columns = (width / MediaQuery.textScalerOf(context).scale(120))
+        .floor()
+        .clamp(2, screen == ScreenType.tablet ? 5 : 3);
     return FutureBuilder<Map<String, List<CatalogItem>>>(
       future: _groups ??= _loadGroups(GoRouter.of(context)),
       builder: (context, snapshot) {
@@ -179,7 +192,9 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 sliver: SliverGrid.builder(
-                  gridDelegate: selected != null ? PosterGridDelegate(context) : compact
+                  gridDelegate: selected != null
+                      ? PosterGridDelegate(context)
+                      : compact
                       ? SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: columns,
                           mainAxisSpacing: 12,
@@ -248,14 +263,25 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
           left: 9,
           bottom: 10,
           right: 8,
-          child: Text(
-            name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
+          child: LayoutBuilder(
+            builder: (_, constraints) => FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.bottomLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth.clamp(114.0, double.infinity),
+                ),
+                child: Text(
+                  name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             ),
           ),
         ),

@@ -66,30 +66,28 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
     final size = double.tryParse(_size.text),
         outline = double.tryParse(_outline.text),
         bottom = double.tryParse(_bottom.text);
-    if (size == null ||
-        !size.isFinite ||
-        size < 12 ||
-        size > 64 ||
-        outline == null ||
+    String? problem;
+    if (_audio.text.trim().isEmpty || _subtitle.text.trim().isEmpty) {
+      problem = 'Enter both audio and subtitle language codes.';
+    } else if (rate == null || !rate.isFinite || rate < .25 || rate > 3) {
+      problem = 'Choose a playback speed between 0.25 and 3.';
+    } else if (delay == null || !delay.isFinite || delay.abs() > 60) {
+      problem = 'Enter a subtitle delay between −60 and 60 seconds.';
+    } else if (size == null || !size.isFinite || size < 12 || size > 64) {
+      problem = 'Choose a subtitle size between 12 and 64.';
+    } else if (outline == null ||
         !outline.isFinite ||
         outline < 0 ||
-        outline > 6 ||
-        bottom == null ||
+        outline > 6) {
+      problem = 'Choose a subtitle outline between 0 and 6.';
+    } else if (bottom == null ||
         !bottom.isFinite ||
         bottom < 0 ||
-        bottom > 240 ||
-        rate == null ||
-        !rate.isFinite ||
-        rate < .25 ||
-        rate > 3 ||
-        delay == null ||
-        !delay.isFinite ||
-        delay.abs() > 60 ||
-        _audio.text.trim().isEmpty ||
-        _subtitle.text.trim().isEmpty) {
-      setState(
-        () => _message = 'Enter language codes, speed 0.25–3, delay −60–60 seconds, subtitle size 12–64, outline 0–6, and bottom offset 0–240.',
-      );
+        bottom > 240) {
+      problem = 'Choose a bottom offset between 0 and 240.';
+    }
+    if (problem != null) {
+      setState(() => _message = problem);
       return;
     }
     try {
@@ -125,10 +123,12 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
           const Text(
             'Language codes such as en, ja, fr. Changes apply to internal playback, including downloads.',
           ),
+          const Text('Audio language'),
           PetalTextField(
             controller: _audio,
             placeholder: const Text('Preferred audio language'),
           ),
+          const Text('Subtitle language'),
           PetalTextField(
             controller: _subtitle,
             placeholder: const Text('Preferred subtitle language'),
@@ -149,7 +149,10 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
           const Text('Subtitle size (12–64)'),
           PetalTextField(controller: _size, onChanged: (_) => setState(() {})),
           const Text('Subtitle outline (0–6)'),
-          PetalTextField(controller: _outline, onChanged: (_) => setState(() {})),
+          PetalTextField(
+            controller: _outline,
+            onChanged: (_) => setState(() {}),
+          ),
           const Text('Subtitle bottom offset (0–240)'),
           PetalTextField(controller: _bottom),
           Row(
@@ -189,7 +192,8 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
             onPressed: _ready ? _save : null,
             child: const Text('Save playback preferences'),
           ),
-          if (_message != null) Text(_message!),
+          if (_message != null)
+            Semantics(liveRegion: true, child: Text(_message!)),
         ],
       ),
     ),

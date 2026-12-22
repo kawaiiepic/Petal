@@ -94,7 +94,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                     children: [
                       Icon(LucideIcons.download, size: 22),
                       Text(
-                        'Nothing downloaded yet.',
+                        'No titles saved offline.',
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                       Text('Download a movie or episode to watch it offline.'),

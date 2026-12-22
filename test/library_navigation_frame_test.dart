@@ -57,7 +57,7 @@ void main() {
       for (final (path, title) in [
         ('/addons', 'Add-ons'),
         ('/collection', 'Collection'),
-        ('/history', 'Playback history'),
+        ('/history', 'History'),
         ('/downloads', 'Downloads'),
       ]) {
         router.go(path);
