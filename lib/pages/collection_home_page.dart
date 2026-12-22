@@ -1,4 +1,5 @@
 import 'package:petal/widgets/ios/ios_controls.dart';
+import 'package:petal/widgets/ios/petal_status.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'dart:math' as math;
 import 'package:go_router/go_router.dart';
@@ -38,16 +39,18 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
 
   bool _matches(MediaType type) => _mediaFilter == null || _mediaFilter == type;
 
+  void _setFilter(MediaType? type) {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() => _mediaFilter = type);
+  }
+
   Widget _filters(BuildContext context) {
     return PetalFilters<MediaType?>(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
       options: const {null: 'All', MediaType.show: 'TV Shows', MediaType.movie: 'Movies'},
       value: _mediaFilter,
       keyFor: (type) => ValueKey('collection-filter:${type?.name ?? 'all'}'),
-      onChanged: (type) {
-        if (_scroll.hasClients) _scroll.jumpTo(0);
-        setState(() => _mediaFilter = type);
-      },
+      onChanged: _setFilter,
     );
   }
 
@@ -132,6 +135,70 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
     },
   );
 
+  bool _hasTitles(CollectionSection section) => switch (section) {
+    CollectionSection.watching => _entries.any((e) =>
+        isWatching(e.item, tmdbEpisodeCount: e.episodeCount)),
+    CollectionSection.watched => _entries.any((e) =>
+        isFinished(e.item, tmdbEpisodeCount: e.episodeCount)),
+    CollectionSection.planned => _entries.any((e) => isPlanned(e.item)),
+    CollectionSection.watchlist => UserLibrary.watchlistTitles().isNotEmpty,
+    CollectionSection.liked => UserLibrary.ratedTitles().isNotEmpty,
+  };
+
+  Widget _emptySection(CollectionSection section) {
+    if (_mediaFilter != null && _hasTitles(section)) {
+      final shows = _mediaFilter == MediaType.show;
+      return PetalStatus(
+        icon: shows ? LucideIcons.tv : LucideIcons.clapperboard,
+        title: shows ? 'No TV shows here' : 'No movies here',
+        action: PetalButton.primary(
+          onPressed: () => _setFilter(null),
+          child: const Text('Show all titles'),
+        ),
+      );
+    }
+    final (icon, title, hint) = switch (section) {
+      CollectionSection.watching => (
+        LucideIcons.play, 'Nothing in progress',
+        'Start a movie or episode and you can resume it here.',
+      ),
+      CollectionSection.watchlist => (
+        LucideIcons.bookmark, 'Save something for later',
+        'Tap the bookmark on a movie or show to add it here.',
+      ),
+      CollectionSection.liked => (
+        LucideIcons.heart, 'No favorites yet',
+        'Like or love a title to keep it here and personalize your matches.',
+      ),
+      CollectionSection.watched => (
+        LucideIcons.circleCheck, 'Nothing finished yet',
+        'Finish a movie or the last episode of a show to see it here.',
+      ),
+      CollectionSection.planned => (
+        LucideIcons.listVideo, 'No unstarted titles',
+        'To save a movie or show for later, add it to your watchlist.',
+      ),
+    };
+    final openList = (section == CollectionSection.watching ||
+        section == CollectionSection.planned) && UserLibrary.watchlistTitles().isNotEmpty;
+    return PetalStatus(
+      icon: icon,
+      title: title,
+      message: hint,
+      action: PetalButton.primary(
+        leading: Icon(openList ? LucideIcons.bookmark : LucideIcons.search, size: 18),
+        onPressed: () {
+          if (openList) {
+            context.push(CollectionSection.watchlist.route);
+          } else {
+            context.go('/search');
+          }
+        },
+        child: Text(openList ? 'Open watchlist' : 'Find a title'),
+      ),
+    );
+  }
+
   Widget _shelf(
     CollectionSection section,
     int? count, {
@@ -197,7 +264,9 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
           ),
         ),
       ),
-      if (itemCount == 0)
+      if (itemCount == 0 && widget.section != null)
+        _emptySection(section)
+      else if (itemCount == 0)
         EmptyCollectionRow(text: _mediaFilter != null
           ? 'No ${_mediaFilter == MediaType.show ? 'shows' : 'movies'} here. Select All to see both.'
           : switch (section) {

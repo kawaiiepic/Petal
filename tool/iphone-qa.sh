@@ -13,7 +13,7 @@ xcrun simctl launch --stdout="$PWD/captures/app.log" --stderr="$PWD/captures/err
 for mode in dark light; do
   if [[ "$mode" = dark ]]; then ui=light; else ui=dark; fi
   xcrun simctl ui "$device" appearance "$ui"
-  for path in friends collection collection/liked collection/watched collection/planned collection/watching collection/watchlist history profile/p2 settings/admin settings/admin/profiles person/12 petal-catalog comments trakt-import episode streams search results home switcher offline login; do
+  for path in collection/watchlist collection/watching collection/planned settings/library trakt-import letterboxd timeout home movie series offline register downloads player; do
     name="$mode-${path//\//-}"
     echo "$name"
     case "$path" in
@@ -36,5 +36,9 @@ for mode in dark light; do
     done
     xcrun simctl io "$device" screenshot "captures/$name.png"
     test "$(cat "$dir/ready")" = "/$path"
+    if [[ "$name" == *-player ]]; then
+      sleep 4
+      xcrun simctl io "$device" screenshot "captures/$name-video.png"
+    fi
   done
 done

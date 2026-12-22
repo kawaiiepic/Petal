@@ -1,4 +1,11 @@
-import 'package:petal/widgets/profile/profile_picker_dialog.dart';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:petal/api/api.dart';
+import 'package:petal/models/stream_item.dart';
+import 'package:petal/api/library_import_session.dart';
+import 'package:petal/models/imports/import_source.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -36,10 +43,29 @@ void main(List<String> args) async {
   await DownloadManager.load();
   await OfflineProgressSync.instance.load();
 
+  final art = (await rootBundle.load('assets/images/qa.jpg')).buffer
+      .asUint8List();
+  for (final width in ['w342', 'w500', 'w780', 'w1280', 'original']) {
+    final url = 'https://image.tmdb.org/t/p/$width/sample.jpg';
+    for (final key in [url, Api.proxyImage(url)]) {
+      await DefaultCacheManager().putFile(
+        key,
+        art,
+        fileExtension: 'jpg',
+        maxAge: const Duration(days: 1),
+      );
+    }
+  }
+  var timeout = false;
   BackendApi.dio = Dio()
     ..httpClientAdapter = (RecordingAdapter()
       ..respond = (request) {
         final path = request.uri.path;
+        if (timeout && path.startsWith('/track/states/'))
+          throw DioException(
+            requestOptions: request,
+            type: DioExceptionType.receiveTimeout,
+          );
         if (path.startsWith('/track/states/')) {
           final now = DateTime.now();
           int when(int ago, int h) =>
@@ -177,6 +203,8 @@ void main(List<String> args) async {
           for (int i = 0; i < names.length; i++)
             {
               'id': i + 1100,
+              'poster_path': '/sample.jpg',
+              'backdrop_path': '/sample.jpg',
               'media_type': i.isEven ? 'movie' : 'tv',
               'title': names[i],
               'name': names[i],
@@ -379,6 +407,7 @@ void main(List<String> args) async {
           return jsonBody({
             'id': id,
             'name': 'The Disappearance of Eleanor Birch',
+            'backdrop_path': '/sample.jpg',
             'title': id > 10
                 ? 'The Disappearance of Eleanor Birch'
                 : [
@@ -452,6 +481,10 @@ void main(List<String> args) async {
   BackendApi.authState.setInitializing(false);
   AppRouter.appRouter.go('/downloads');
   final dir = await getApplicationDocumentsDirectory();
+  final movie = File('${dir.path}/test.mp4');
+  await movie.writeAsBytes(
+    (await rootBundle.load('assets/images/qa.mp4')).buffer.asUint8List(),
+  );
   final next = File('${dir.path}/next');
   final ready = File('${dir.path}/ready');
   var previous = '';
@@ -464,19 +497,60 @@ void main(List<String> args) async {
     AppTheme.mode.value = route.queryParameters['appearance'] == 'light'
         ? ThemeMode.light
         : ThemeMode.dark;
-    if (route.path == '/switcher') {
-      AppRouter.appRouter.go('/downloads');
-      await WidgetsBinding.instance.endOfFrame;
-      await Future<void>.delayed(const Duration(milliseconds: 600));
-      unawaited(showProfilePicker(PetalApp.rootNavigatorKey.currentContext!));
-    } else {
-      if (previous.contains('/login'))
-        BackendApi.authState.setInitializing(false);
-      BackendApi.authState.setInitializing(route.path == '/offline');
-      AppRouter.appRouter.go(path);
+    final router = AppRouter.appRouter;
+    Api.restoreFailed.value = route.path == '/offline';
+    BackendApi.authState.setInitializing(route.path == '/offline');
+    final task = LibraryImportSession.shared;
+    task.clear();
+    task.selectSource(ImportSource.auto);
+    switch (route.path) {
+      case '/player':
+        router.go(
+          '/player?media=41',
+          extra: StreamItem.localFile(
+            path: movie.path,
+            title: 'The Disappearance of Eleanor Birch',
+          ),
+        );
+      case '/timeout':
+        router.go('/settings/library');
+        timeout = true;
+        await task.start(
+          () async => (
+            name: 'watchlist.json',
+            read: () async => Uint8List.fromList("[]".codeUnits),
+          ),
+        );
+        timeout = false;
+      case '/letterboxd':
+        task.selectSource(ImportSource.letterboxd);
+        router.go('/trakt-import');
+      case '/register':
+        router.go('/login');
+        await Future<void>.delayed(const Duration(milliseconds: 950));
+        void tapLabel(Element element) {
+          final widget = element.widget;
+          if (widget is Text && widget.data == 'Create an account') {
+            final render = element.findRenderObject() as RenderBox;
+            final point = render.localToGlobal(render.size.center(Offset.zero));
+            WidgetsBinding.instance.handlePointerEvent(
+              PointerDownEvent(pointer: 7, position: point),
+            );
+            WidgetsBinding.instance.handlePointerEvent(
+              PointerUpEvent(pointer: 7, position: point),
+            );
+            return;
+          }
+          element.visitChildren(tapLabel);
+        }
+        tapLabel(WidgetsBinding.instance.rootElement!);
+      default:
+        router.go(path);
     }
     await WidgetsBinding.instance.endOfFrame;
-    await Future<void>.delayed(const Duration(milliseconds: 1900));
+    await Future<void>.delayed(
+      Duration(milliseconds: route.path == '/player' ? 1250 : 1900),
+    );
     ready.writeAsStringSync(path);
   });
   MediaKit.ensureInitialized();

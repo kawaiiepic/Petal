@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/library_import_session.dart';
 import 'package:petal/models/profile.dart';
+import 'package:petal/models/imports/import_source.dart';
 import 'package:petal/widgets/library_import_card.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,6 +15,33 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/recording_adapter.dart';
 
 void main() {
+  testWidgets('file instructions follow the selected import source', (
+    tester,
+  ) async {
+    final task = LibraryImportSession();
+    addTearDown(task.dispose);
+    await tester.pumpWidget(
+      ShadcnApp(
+        home: Scaffold(
+          child: LibraryImportCard(session: task, showHeading: false),
+        ),
+      ),
+    );
+    expect(find.text('Import library'), findsNothing);
+    expect(find.textContaining('Trakt, Letterboxd or Simkl'), findsOneWidget);
+    for (final option in {
+      ImportSource.letterboxd: 'Letterboxd ZIP',
+      ImportSource.trakt: 'Trakt ZIP',
+      ImportSource.simkl: 'Simkl JSON',
+      ImportSource.generic: 'TMDB IDs',
+    }.entries) {
+      task.selectSource(option.key);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(option.value), findsOneWidget);
+      expect(find.text('Choose export file'), findsOneWidget);
+    }
+  });
+
   testWidgets(
     'import status survives leaving the screen and offers a safe retry',
     (tester) async {
