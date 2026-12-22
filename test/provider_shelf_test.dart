@@ -68,6 +68,7 @@ void main() {
       await tester.tap(name);
       await tester.pumpAndSettle();
       expect(router.state.uri.toString(), '/petal-catalog?provider=8');
+      expect(router.state.extra, 'Example Streaming Service');
       expect(find.text('Provider catalog'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     },

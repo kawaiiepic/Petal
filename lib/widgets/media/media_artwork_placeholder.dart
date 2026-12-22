@@ -10,8 +10,27 @@ class MediaArtworkPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = title?.trim() ?? '';
+    final colors = Theme.of(context).colorScheme;
+    final hasTitle = !loading && name.isNotEmpty;
     final surface = Container(
-      color: Theme.of(context).colorScheme.muted,
+      decoration: BoxDecoration(
+        color: colors.muted,
+        gradient: hasTitle
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color.alphaBlend(
+                    colors.primary.withValues(
+                      alpha: .10 + (name.hashCode % 5) * .04,
+                    ),
+                    colors.muted,
+                  ),
+                  colors.card,
+                ],
+              )
+            : null,
+      ),
       child: loading
           ? null
           : Center(
@@ -23,10 +42,11 @@ class MediaArtworkPlaceholder extends StatelessWidget {
                         child: Text(
                           name,
                           textAlign: TextAlign.center,
-                          maxLines: 3,
+                          maxLines: 4,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 14,
+                            height: 1.15,
                             fontWeight: FontWeight.w600,
                             color: Theme.of(context).colorScheme.foreground,
                           ),
