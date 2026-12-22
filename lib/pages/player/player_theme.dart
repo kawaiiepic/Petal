@@ -1,3 +1,4 @@
+import 'package:petal/theme/status_bar.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -8,19 +9,23 @@ class PlayerTheme extends StatelessWidget {
   const PlayerTheme({super.key, required this.child});
 
   @override
-  Widget build(BuildContext context) => Theme(
-    data: Theme.of(context).copyWith(
-      colorScheme: () => ColorSchemes.darkGray.pink,
-    ),
-    child: glass.GlassTheme(
-      data: const glass.GlassThemeData.ios27().copyWith(brightness: Brightness.dark),
-      child: DefaultTextStyle.merge(
-      style: const TextStyle(color: Colors.white),
-      child: IconTheme.merge(
-        data: const IconThemeData(color: Colors.white),
-        child: child,
+  Widget build(BuildContext context) => PetalStatusBar(
+    brightness: Brightness.dark,
+    child: Theme(
+      data: Theme.of(context)
+          .copyWith(colorScheme: () => ColorSchemes.darkGray.pink),
+      child: glass.GlassTheme(
+        data: const glass.GlassThemeData.ios27().copyWith(
+          brightness: Brightness.dark,
+        ),
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(color: Colors.white),
+          child: IconTheme.merge(
+            data: const IconThemeData(color: Colors.white),
+            child: child,
+          ),
+        ),
       ),
-    ),
     ),
   );
 }

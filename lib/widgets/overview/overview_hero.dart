@@ -1,3 +1,4 @@
+import 'package:petal/theme/status_bar.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/widgets/home/featured_title.dart';
 import 'package:petal/widgets/media/media_artwork.dart';
@@ -62,7 +63,35 @@ class OverviewHero extends StatelessWidget {
     final hasImage = backdrop?.isNotEmpty == true;
     return Stack(
       children: [
-        Positioned.fill(child: OverviewBackdrop(url: backdrop)),
+        Positioned.fill(
+          child: PetalStatusBar(
+            brightness: Brightness.dark,
+            child: OverviewBackdrop(url: backdrop),
+          ),
+        ),
+        if (top > 0)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: top + 30,
+            child: const IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x99000000),
+                      Color(0x88000000),
+                      Color(0x00000000),
+                    ],
+                    stops: [0, .6, 1],
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (id != null) OverviewPlatformBadge(tmdbId: id!, type: type),
         Container(
           width: double.infinity,
