@@ -4,7 +4,8 @@ import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class PlaybackPreferencesCard extends StatefulWidget {
-  const PlaybackPreferencesCard({super.key});
+  const PlaybackPreferencesCard({super.key, this.onSaveAvailable});
+  final ValueChanged<VoidCallback?>? onSaveAvailable;
 
   @override
   State<PlaybackPreferencesCard> createState() =>
@@ -47,6 +48,8 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
   late bool _background, _enabled;
   bool _ready = false, _saving = false;
   String? _message;
+  int _revision = 0;
+  final _feedback = GlobalKey();
 
   static String _number(double value) => value == value.roundToDouble()
       ? value.toStringAsFixed(0)
@@ -85,17 +88,29 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
     super.dispose();
   }
 
-  void _change(VoidCallback apply) => setState(() {
-    _message = null;
-    apply();
-  });
+  void _change(VoidCallback apply) {
+    setState(apply);
+    _edited('');
+  }
 
   void _edited(String _) {
+    _revision++;
     if (_message != null) setState(() => _message = null);
+    if (!_saving) widget.onSaveAvailable?.call(_save);
+  }
+
+  void _reportProblem(String problem) {
+    setState(() => _message = problem);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _feedback.currentContext;
+      if (target != null) Scrollable.ensureVisible(target, alignment: .5);
+    });
   }
 
   Future<void> _save() async {
-    if (_saving) return;
+    if (_saving || !_ready || !mounted) return;
+    FocusScope.of(context).focusedChild?.unfocus();
+    final revision = _revision;
     final rate = double.tryParse(_rate.text);
     final delay = double.tryParse(_delay.text);
     String? problem;
@@ -107,10 +122,12 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
       problem = 'Enter a subtitle delay between −60 and 60 seconds.';
     }
     if (problem != null) {
-      setState(() => _message = problem);
+      _reportProblem(problem);
       return;
     }
     setState(() => _saving = true);
+    widget.onSaveAvailable?.call(null);
+    var saved = false;
     try {
       await PlaybackPreferences.instance.update(
         audio: _audio.text,
@@ -123,11 +140,17 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
         bottom: _bottom,
         background: _background,
       );
-      if (mounted) setState(() => _message = 'Playback preferences saved.');
+      saved = true;
+      if (mounted && revision == _revision) {
+        setState(() => _message = 'Playback preferences saved.');
+      }
     } catch (_) {
-      if (mounted) setState(() => _message = 'Could not save preferences.');
+      if (mounted) _reportProblem('Could not save preferences.');
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+        if (!saved || revision != _revision) widget.onSaveAvailable?.call(_save);
+      }
     }
   }
 
@@ -375,7 +398,7 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
             child: Text(_saving ? 'Saving…' : 'Save playback preferences'),
           ),
           if (_message != null)
-            Semantics(liveRegion: true, child: Text(_message!)),
+            Semantics(key: _feedback, liveRegion: true, child: Text(_message!)),
         ],
       ),
     );

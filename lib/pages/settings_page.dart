@@ -70,6 +70,7 @@ class _SettingsPageState extends State<SettingsPage> {
   String selectedPlayer = "Disabled";
   late final Future<PackageInfo> _packageInfo;
   bool _clearingCache = false;
+  VoidCallback? _savePlayback;
 
   @override
   void initState() {
@@ -418,7 +419,11 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
       ),
-      const PlaybackPreferencesCard(),
+      PlaybackPreferencesCard(
+        onSaveAvailable: (save) {
+          if (mounted && _savePlayback != save) setState(() => _savePlayback = save);
+        },
+      ),
     ],
     SettingsCategory.library => [
       PetalButton.outline(
@@ -456,6 +461,9 @@ class _SettingsPageState extends State<SettingsPage> {
     headers: [
       PetalNavigationBar(
         title: Text(widget.category?.title ?? 'Settings & About'),
+        trailing: widget.category == SettingsCategory.playback && _savePlayback != null
+            ? PetalButton.ghost(onPressed: _savePlayback, child: const Text('Save'))
+            : null,
       ),
     ],
     child: Align(

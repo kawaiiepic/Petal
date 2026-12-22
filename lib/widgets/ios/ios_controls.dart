@@ -469,7 +469,9 @@ class PetalNavigationBar extends ios.StatelessWidget {
     super.key,
     required this.title,
     this.dismissible = false,
-  });
+    this.trailing,
+  }) : assert(!dismissible || trailing == null);
+  final ios.Widget? trailing;
   final ios.Widget title;
   final bool dismissible;
 
@@ -490,7 +492,7 @@ class PetalNavigationBar extends ios.StatelessWidget {
             },
             child: const ios.Text('Done'),
           )
-        : null,
+        : trailing,
     border: null,
     backgroundColor: sh.Theme.of(context).colorScheme.background
         .withValues(alpha: .84),

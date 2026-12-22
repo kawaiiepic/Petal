@@ -1,3 +1,4 @@
+import 'package:petal/api/playback_preferences.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart'
     show CupertinoNavigationBarBackButton, DefaultCupertinoLocalizations;
@@ -128,6 +129,14 @@ void main() {
     expect(find.bySemanticsLabel('Back'), findsNothing);
     expect(find.text('External player'), findsNothing);
     expect(find.text('Playback preferences'), findsOneWidget);
+    expect(find.text('Save'), findsNothing);
+    await tester.tap(find.byIcon(LucideIcons.plus).first);
+    await draw();
+    expect(find.text('Save').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await draw();
+    expect(PlaybackPreferences.instance.subtitleDelay, .1);
+    expect(find.text('Save'), findsNothing);
     expect(search.hitTestable(), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await draw();
