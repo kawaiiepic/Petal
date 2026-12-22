@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/poster_monogram.dart';
 import 'package:flutter/cupertino.dart' as ios;
 
 import 'dart:async';
@@ -321,7 +322,7 @@ void main() {
       expect(
         find.descendant(
           of: watching,
-          matching: find.byIcon(LucideIcons.imageOff),
+          matching: find.byType(PosterMonogram),
         ),
         findsNWidgets(2),
       );
@@ -359,7 +360,8 @@ void main() {
       await tester.pumpWidget(harness(const CollectionHomePage()));
       await tester.pumpAndSettle();
       expect(find.byType(CollectionCard), findsOneWidget);
-      expect(find.byIcon(LucideIcons.imageOff), findsOneWidget);
+      expect(find.byType(PosterMonogram), findsOneWidget);
+      expect(tester.widget<PosterMonogram>(find.byType(PosterMonogram)).title, 'Show 77');
       expect(tester.binding.hasScheduledFrame, isFalse);
       expect(tester.takeException(), isNull);
     },

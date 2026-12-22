@@ -13,10 +13,21 @@ xcrun simctl launch --stdout="$PWD/captures/app.log" --stderr="$PWD/captures/err
 for mode in dark light; do
   if [[ "$mode" = dark ]]; then ui=light; else ui=dark; fi
   xcrun simctl ui "$device" appearance "$ui"
-  for path in downloads settings settings/library settings/appearance settings/storage settings/playback settings/network collection history friends notifications profile/p2 stats home-layout addons licenses search movie series login; do
+  for path in friends collection collection/liked collection/watched collection/planned collection/watching collection/watchlist history profile/p2 settings/admin settings/admin/profiles person/12 petal-catalog comments trakt-import episode streams search results home switcher offline login; do
     name="$mode-${path//\//-}"
     echo "$name"
+    case "$path" in
+      home) path="" ;;
+      results) path="search" ;;
+    esac
     path="$path?appearance=$mode"
+    case "$name" in
+      *-results) path="$path&q=Summer" ;;
+      *-settings-admin-profiles) path="$path&user=user-5672-0" ;;
+      *-episode) path="$path&tmdb=41&s=1&e=1" ;;
+      *-comments) path="$path&tmdb=41&type=movie&title=The%20Disappearance%20of%20Eleanor%20Birch" ;;
+      *-streams) path="$path&movie=41" ;;
+    esac
     if [[ "$path" == movie* || "$path" == series* ]]; then path="$path&tmdb=41"; fi
     echo "/$path" > "$dir/next"
     for n in {1..45}; do

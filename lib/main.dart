@@ -1,3 +1,5 @@
+import 'package:petal/widgets/profile/profile_picker_dialog.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -86,6 +88,257 @@ void main(List<String> args) async {
         final uri = Uri.parse(
           request.queryParameters['url']?.toString() ?? path,
         );
+        if (path == '/admin/registration') return jsonBody({'enabled': true});
+        if (path.startsWith('/admin/')) {
+          final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+          final suspended =
+              request.uri.queryParameters['status'] == 'suspended';
+          final items = path == '/admin/users'
+              ? [
+                  for (int i = 0; i < 4; i++)
+                    {
+                      'id': 'user-5672-$i',
+                      'username': ['alexanderdw', 'hana', 'casey', 'amelia'][i],
+                      'full_name': [
+                        'Alexander Delacroix-Williams',
+                        'Hana Park',
+                        'Casey Clark',
+                        'Amelia',
+                      ][i],
+                      'email': i == 0
+                          ? 'alexander.delacroix-williams@example.org'
+                          : 'person$i@example.org',
+                      'profile_count': i + 1,
+                      'active_sessions': i,
+                      'created_at': now - i * 75321,
+                      'last_active_at': i == 0 ? null : now - 60 * i,
+                      'is_admin': i == 1 ? 1 : 0,
+                      if (suspended) 'suspended_at': now - 3600,
+                    },
+                ]
+              : path == '/admin/audit'
+              ? [
+                  {
+                    'target_username': 'alexanderdw',
+                    'actor_username': 'hana',
+                    'action': 'view_profile_activity',
+                    'reason': 'watchlist',
+                    'profile_name': 'Alexander Delacroix-Williams',
+                    'created_at': now - 300,
+                  },
+                ]
+              : path.endsWith('/profiles')
+              ? [
+                  {'name': 'Alexander Delacroix-Williams', 'id': 'p1'},
+                  {'name': 'Hana Park', 'id': 'p2'},
+                ]
+              : request.uri.queryParameters['section'] == 'watchlist'
+              ? []
+              : [
+                  {
+                    'media_type': 'episode',
+                    'tmdb_id': 42,
+                    'episode': 3,
+                    'season': 1,
+                    'plays': 2,
+                    'watches': [now - 120, now - 88888],
+                    'updated_at': now,
+                    'completion': .64,
+                  },
+                  {
+                    'media_type': 'movie',
+                    'tmdb_id': 231,
+                    'plays': 1,
+                    'completion': 1,
+                    'updated_at': now,
+                  },
+                ];
+          return jsonBody({
+            'success': true,
+            'items': items,
+            'total': items.length,
+          });
+        }
+        const names = [
+          'The Last Summer',
+          'Midnight Harbor',
+          'A Small Light',
+          'Come Back Soon',
+          'Brooklyn',
+          'Cold Water',
+          'One More Day',
+          'Sweet Tooth',
+          'The Blue Hour',
+          'Star Chasers',
+          'The Long Weekend',
+          'Northbound',
+        ];
+        final credits = [
+          for (int i = 0; i < names.length; i++)
+            {
+              'id': i + 1100,
+              'media_type': i.isEven ? 'movie' : 'tv',
+              'title': names[i],
+              'name': names[i],
+              'character': ['Amelia', 'Zoe', 'Diana'][i % 3],
+              'release_date': '${2026 - i}-04-08',
+              'popularity': 100 - i,
+            },
+        ];
+        if (uri.path.startsWith('/person/'))
+          return jsonBody({
+            'name': 'Alexandra Delacroix-Williams',
+            'id': 12,
+            'known_for_department': 'Acting',
+            'birthday': '1985-01-08',
+            'place_of_birth': 'Vancouver, British Columbia, Canada',
+            'biography': 'Alexandra is a Canadian stage and screen actor.',
+            'combined_credits': {'cast': credits},
+          });
+        if (uri.path.startsWith('/discover/'))
+          return jsonBody({
+            'total_pages': 2,
+            'results': uri.queryParameters['with_genres'] == '4'
+                ? []
+                : credits
+                      .where((e) => e['media_type'] == uri.pathSegments.last)
+                      .toList(),
+          });
+        if (uri.path.startsWith('/genre/'))
+          return jsonBody({
+            'genres': [
+              for (int i = 0; i < 6; i++)
+                {
+                  'id': i + 1,
+                  'name': [
+                    'Drama',
+                    'Fantasy',
+                    'Action & Adventure',
+                    'Thriller',
+                    'Comedy',
+                    'Science Fiction',
+                  ][i],
+                },
+            ],
+          });
+        if (uri.path.startsWith('/watch/providers'))
+          return jsonBody({
+            'results': [
+              for (int i = 0; i < 5; i++)
+                {
+                  'provider_id': i + 1,
+                  'provider_name': [
+                    'Stream One',
+                    'Cinema Channel',
+                    'Television Plus',
+                    'Watch Now',
+                    'Super Pictures',
+                  ][i],
+                },
+            ],
+          });
+        if (path.startsWith('/social/comments/'))
+          return jsonBody({
+            'result': [
+              for (int i = 0; i < 4; i++)
+                {
+                  'id': 'c$i',
+                  'name': [
+                    'Hana Park',
+                    'Alexander Delacroix-Williams',
+                    'Maya',
+                    'Jun Park',
+                  ][i],
+                  'profile_id': 'p2',
+                  'created_at':
+                      DateTime.now().millisecondsSinceEpoch ~/ 1000 - i * 4200,
+                  'body': [
+                    'The score in the final scene was incredible.',
+                    'I went back to the first episode after the finale and noticed the painting in the kitchen. It was there the whole time!',
+                    'Does anyone know the song that plays over the credits?',
+                    'I’ve been looking for it too.',
+                  ][i],
+                },
+            ],
+          });
+        if (path == '/addons')
+          return jsonBody({
+            'result': [
+              for (final name in ['garden', 'cinema', 'archive'])
+                {
+                  'id': name,
+                  'user_id': 'reader',
+                  'manifest_url': 'https://$name.example.org/manifest.json',
+                  'resources': ['stream'],
+                },
+            ],
+          });
+        final source = request.uri.host.split('.').first;
+        final display = {
+          'garden': 'Garden',
+          'cinema': 'Cinema Library and Community Editions',
+          'archive': 'Archive',
+        }[source];
+        if (path == '/manifest.json')
+          return jsonBody({
+            'name': display,
+            'id': source,
+            'resources': ['stream'],
+          });
+        if (path.startsWith('/stream/'))
+          return jsonBody({
+            'streams': [
+              if (source == 'garden') ...[
+                {
+                  'name': 'Garden 4K HDR',
+                  'title': 'The.Disappearance.of.Eleanor.Birch.2024.2160p.WEB-DL.DDP5.1.Atmos.DV.HDR.H265.mkv\nEnglish • Dolby Atmos • 18.6 GB',
+                  'url': 'https://example.org/4k.mkv',
+                },
+                {
+                  'name': 'Garden 1080p',
+                  'title': '1080p • English • 3.4 GB',
+                  'url': 'https://example.org/hd.mp4',
+                },
+                {
+                  'name': 'Garden 720p',
+                  'title': '720p • French • 1.2 GB',
+                  'url': 'https://example.org/small.mp4',
+                },
+              ],
+              if (source == 'cinema')
+                {
+                  'name': '',
+                  'title': 'Director’s commentary • English • 2.9 GB',
+                  'url': 'https://example.org/movie.mp4',
+                },
+              if (source == 'archive')
+                {
+                  'name': 'Watch on Archive',
+                  'externalUrl': 'https://example.org/archive',
+                },
+            ],
+          });
+
+        if (uri.path.startsWith('/trending/') ||
+            uri.path.startsWith('/search/'))
+          return jsonBody({'total_pages': 1, 'results': credits});
+        if (path == '/profiles')
+          return jsonBody({
+            'result': [
+              {
+                'id': 'me',
+                'name': 'Mia',
+                'user_id': 'reader',
+                'created_at': '',
+              },
+              {
+                'id': 'p2',
+                'name': 'Alexander Delacroix-Williams',
+                'user_id': 'reader',
+                'created_at': '',
+              },
+            ],
+          });
         if (path.startsWith('/sync/')) return jsonBody({}, status: 404);
         if (path.startsWith('/track/library/'))
           return jsonBody({
@@ -135,6 +388,8 @@ void main(List<String> args) async {
                     'Long Weekend',
                     'Blue Hour',
                   ][id],
+            'imdb_id': 'tt000001',
+            'external_ids': {'imdb_id': 'tt000001'},
             'release_date': '2024-07-12',
             'first_air_date': '2024-07-12',
             'runtime': 121,
@@ -190,7 +445,7 @@ void main(List<String> args) async {
           });
         return jsonBody({'result': []});
       });
-  BackendApi.authState.setLoggedIn({'id': 'reader'});
+  BackendApi.authState.setLoggedIn({'id': 'reader', 'is_admin': true});
   BackendApi.authState.setProfile(
     Profile(id: 'me', name: 'Mia', userId: 'reader', createdAt: ''),
   );
@@ -209,7 +464,17 @@ void main(List<String> args) async {
     AppTheme.mode.value = route.queryParameters['appearance'] == 'light'
         ? ThemeMode.light
         : ThemeMode.dark;
-    AppRouter.appRouter.go(path);
+    if (route.path == '/switcher') {
+      AppRouter.appRouter.go('/downloads');
+      await WidgetsBinding.instance.endOfFrame;
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      unawaited(showProfilePicker(PetalApp.rootNavigatorKey.currentContext!));
+    } else {
+      if (previous.contains('/login'))
+        BackendApi.authState.setInitializing(false);
+      BackendApi.authState.setInitializing(route.path == '/offline');
+      AppRouter.appRouter.go(path);
+    }
     await WidgetsBinding.instance.endOfFrame;
     await Future<void>.delayed(const Duration(milliseconds: 1900));
     ready.writeAsStringSync(path);

@@ -45,7 +45,10 @@ class _PublicHistoryCardState extends State<PublicHistoryCard> {
             : '/${item.mediaType == MediaType.movie ? 'movie' : 'series'}?tmdb=${item.tmdbId}'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(height: PosterCardShelf.posterSize(context).height,child: ClipRRect(borderRadius: BorderRadius.circular(10),
-              child: SizedBox(width: double.infinity, child: MediaArtwork(imageUrl: poster == null ? null :
+              child: SizedBox(width: double.infinity, child: MediaArtwork(
+                monogramTitle: title,
+                isLoading: snapshot.connectionState != ConnectionState.done,
+                imageUrl: poster == null ? null :
                 Api.proxyImage('https://image.tmdb.org/t/p/w342$poster'))))),
             const SizedBox(height: 6),
             Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
