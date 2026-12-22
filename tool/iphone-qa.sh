@@ -11,10 +11,13 @@ app=dev.blossomvale.petal
 dir=$(xcrun simctl get_app_container "$device" "$app" data)/Documents
 xcrun simctl launch --stdout="$PWD/captures/app.log" --stderr="$PWD/captures/error.log" "$device" "$app"
 for mode in dark light; do
-  xcrun simctl ui "$device" appearance "$mode"
-  for path in downloads settings settings/library settings/appearance settings/storage settings/playback settings/network collection history friends notifications stats home-layout addons licenses search login; do
+  if [[ "$mode" = dark ]]; then ui=light; else ui=dark; fi
+  xcrun simctl ui "$device" appearance "$ui"
+  for path in downloads settings settings/library settings/appearance settings/storage settings/playback settings/network collection history friends notifications profile/p2 stats home-layout addons licenses search movie series login; do
     name="$mode-${path//\//-}"
     echo "$name"
+    path="$path?appearance=$mode"
+    if [[ "$path" == movie* || "$path" == series* ]]; then path="$path&tmdb=41"; fi
     echo "/$path" > "$dir/next"
     for n in {1..45}; do
       if [[ "$(cat "$dir/ready" 2>/dev/null || true)" = "/$path" ]]; then break; fi

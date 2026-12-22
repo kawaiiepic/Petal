@@ -34,60 +34,65 @@ class PopupPage extends Page<void> {
     barrierDismissible: true,
     barrierLabel: 'Close $title',
     barrierColor: const Color(0x99000000),
-    pageBuilder: (context, animation, secondaryAnimation) => SafeArea(
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              Navigator.of(context).pop(),
-        },
-        child: Focus(
-          autofocus: true,
-          child: Padding(
-            padding: EdgeInsets.all(
-              MediaQuery.sizeOf(context).width < 600 ? 8 : 16,
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: maxWidth,
-                  maxHeight: maxHeight,
-                ),
-                child: _surface(
-                  context,
-                  Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                        child: Row(
+    pageBuilder: (context, animation, secondaryAnimation) =>
+        AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light,
+          child: SafeArea(
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape): () =>
+                    Navigator.of(context).pop(),
+              },
+              child: Focus(
+                autofocus: true,
+                child: Padding(
+                  padding: EdgeInsets.all(
+                    MediaQuery.sizeOf(context).width < 600 ? 8 : 16,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: maxWidth,
+                        maxHeight: maxHeight,
+                      ),
+                      child: _surface(
+                        context,
+                        Column(
                           children: [
-                            Expanded(
-                              child: Text(
-                                title,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      title,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  Semantics(
+                                    label: 'Close $title',
+                                    button: true,
+                                    child: IconButton.ghost(
+                                      icon: const Icon(LucideIcons.x),
+                                      onPressed: () =>
+                                          Navigator.of(context).pop(),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            Semantics(
-                              label: 'Close $title',
-                              button: true,
-                              child: IconButton.ghost(
-                                icon: const Icon(LucideIcons.x),
-                                onPressed: () => Navigator.of(context).pop(),
-                              ),
-                            ),
+                            Expanded(child: child),
                           ],
                         ),
                       ),
-                      Expanded(child: child),
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    ),
   );
 }
