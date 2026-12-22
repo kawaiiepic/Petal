@@ -348,6 +348,7 @@ class _AdminPageState extends State<AdminPage> {
                       path: '/settings/admin/profiles',
                       queryParameters: {'user': id},
                     ).toString(),
+                    extra: {'accountName': name},
                   ),
             leading: const Icon(LucideIcons.users, size: 17),
             child: Text(

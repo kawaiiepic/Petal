@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,8 @@ void main() {
       BackendApi.authState.setProfile(
         Profile(id: 'me', userId: 'u', name: 'Me', createdAt: ''),
       );
+      SharedPreferences.setMockInitialValues({});
+      var roomReads = 0;
       bool invited = false, dismissed = false;
       BackendApi.dio = Dio()
         ..httpClientAdapter = (RecordingAdapter()
@@ -32,8 +35,13 @@ void main() {
               dismissed = true;
               return jsonBody({});
             }
-            if (path == '/watch-parties/BBBBBBBBBBBB')
-              return jsonBody({'media': 42, 'season': null, 'episode': null});
+            if (path == '/watch-parties/BBBBBBBBBBBB') {
+              roomReads++;
+              return jsonBody({'media': 42, 'season': 2, 'episode': 3});
+            }
+            if (path == '/tmdb/proxy') {
+              return jsonBody({'id': 42, 'name': 'Midnight Harbor'});
+            }
             expect(path, '/watch-parties/friends/me/list');
             return jsonBody({
               'friends': [
@@ -62,12 +70,17 @@ void main() {
       addTearDown(router.dispose);
       await tester.pumpWidget(CupertinoApp.router(routerConfig: router));
       await tester.pumpAndSettle();
+      expect(find.text('Midnight Harbor · S2 E3'), findsOneWidget);
       await tester.tap(find.text('Invite'));
       await tester.pumpAndSettle();
       expect(find.text('Invited'), findsOneWidget);
+      expect(roomReads, 1);
       await tester.tap(find.text('Join'));
       await tester.pumpAndSettle();
-      expect(find.text('/player?party=BBBBBBBBBBBB&media=42'), findsOneWidget);
+      expect(
+        find.text('/player?party=BBBBBBBBBBBB&media=42&s=2&e=3'),
+        findsOneWidget,
+      );
       expect(dismissed, isTrue);
       await tester.pumpWidget(const SizedBox.shrink());
     },

@@ -1,3 +1,5 @@
+import 'package:petal/models/downloads/download_entry.dart';
+import 'package:petal/models/downloads/download_status.dart';
 import 'package:petal/widgets/profile/profile_picker_dialog.dart';
 import 'dart:typed_data';
 
@@ -458,6 +460,8 @@ void main(List<String> args) async {
               'following': true,
             },
           });
+        if (path == '/watch-parties/BBBBBBBBBBBB')
+          return jsonBody({'media': 42, 'season': 1, 'episode': 2});
         if (request.uri.path.contains('/watch-parties/friends/'))
           return jsonBody({
             'friends': [
@@ -506,6 +510,8 @@ void main(List<String> args) async {
     task.clear();
     task.selectSource(ImportSource.auto);
     switch (route.path) {
+      case '/settings/admin/profiles':
+        router.go(path, extra: {'accountName':'Alexander Delacroix-Williams'});
       case '/settings/playback':
         router.go('/settings/playback');
         await Future<void>.delayed(const Duration(milliseconds: 1000));
@@ -525,10 +531,17 @@ void main(List<String> args) async {
         router.go('/downloads');
         await Future<void>.delayed(const Duration(milliseconds: 800));
         showProfilePicker(PetalApp.rootNavigatorKey.currentState!.overlay!.context);
+      case '/saved':
       case '/downloads':
-        if (PetalApp.rootNavigatorKey.currentState!.canPop()) {
-          PetalApp.rootNavigatorKey.currentState!.pop();
-        }
+        await Directory("${dir.path}/downloads").create(recursive: true);
+        final sample = await movie.copy('${dir.path}/downloads/test.mp4');
+        DownloadManager.items.value = [
+          if (route.path == '/downloads') ...[
+            DownloadEntry(id: 'paused', title: 'The Disappearance of Eleanor Birch', mediaTitle: 'The Disappearance of Eleanor Birch', episodeTitle: 'The Waiting Room', tmdbId: 42, season: 1, episode: 2, status: DownloadStatus.paused, downloadedBytes: 469000000, totalBytes: 1000000000, progress: .469),
+            DownloadEntry(id: 'failed', title: 'Northbound', mediaTitle: 'Northbound', tmdbId: 1, error: 'Download timed out. Try again.', status: DownloadStatus.failed),
+          ],
+          DownloadEntry(id: 'saved', title: 'Midnight Harbor', mediaTitle: 'Midnight Harbor', tmdbId: 2, status: DownloadStatus.done, path: sample.path, playbackProgress: .46, progress: 1),
+        ];
         router.go('/downloads');
       case '/player':
         router.go(

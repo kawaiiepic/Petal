@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart' as ios;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:petal/widgets/ios/petal_welcome.dart';
 import 'package:flutter/services.dart' show TextInputAction, TextInput;
 import 'package:flutter_svg/flutter_svg.dart';
@@ -24,6 +26,46 @@ class _LoginPageState extends State<LoginPage> {
   bool loading = false;
   bool register = false;
   String? error;
+  static const _credentialsError =
+      'Check your email and password and try again.';
+
+  Future<void> _signInHelp() async {
+    final open = await ios.showCupertinoDialog<bool>(
+      context: context,
+      builder: (dialog) => ios.CupertinoAlertDialog(
+        title: const Text('Trouble signing in?'),
+        content: const Text(
+          'Use the email you registered with. Check your saved passwords for Petal. '
+          'For more help, visit the Petal community on Discord. Never post your password or email address.',
+        ),
+        actions: [
+          ios.CupertinoDialogAction(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Done'),
+          ),
+          ios.CupertinoDialogAction(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Open Discord'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || open != true) return;
+    try {
+      if (await launchUrl(
+        Uri.parse('https://discord.gg/D6a4p2G7Yn'),
+        mode: LaunchMode.externalApplication,
+      ))
+        return;
+    } catch (_) {
+      // A browser may not be installed on this device.
+    }
+    if (mounted)
+      setState(
+        () => error =
+            'Couldn’t open Discord. Try discord.gg/D6a4p2G7Yn in your browser.',
+      );
+  }
 
   final _usernameFocus = FocusNode();
   FocusNode? _invalidField;
@@ -122,7 +164,16 @@ class _LoginPageState extends State<LoginPage> {
     if (status == 429) return 'Too many attempts. Wait a moment and try again.';
     if (status >= 500)
       return 'Petal is temporarily unavailable. Please try again later.';
-    if (!register) return 'Check your email and password and try again.';
+    if (register &&
+        (status == 403 ||
+            (data is Map &&
+                const {
+                  'registration-disabled',
+                  'registration-closed',
+                }.contains(data['status'])))) {
+      return 'New accounts are unavailable right now. If you already have an account, sign in.';
+    }
+    if (!register) return _credentialsError;
     if (status == 409 || (data is Map && data['status'] == 'already-exist')) {
       return 'This account already exists. Try signing in.';
     }
@@ -247,6 +298,11 @@ class _LoginPageState extends State<LoginPage> {
         ),
         if (error != null && _invalidField == _passwordFocus) feedback(),
         if (error != null && _invalidField == null) feedback(),
+        if (!register && error == _credentialsError)
+          PetalButton.text(
+            onPressed: _signInHelp,
+            child: const Text('Sign-in help'),
+          ),
         const SizedBox(height: 22),
         PetalButton.primary(
           onPressed: loading ? null : _submit,

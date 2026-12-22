@@ -13,7 +13,7 @@ xcrun simctl launch --stdout="$PWD/captures/app.log" --stderr="$PWD/captures/err
 for mode in dark light; do
   if [[ "$mode" = dark ]]; then ui=light; else ui=dark; fi
   xcrun simctl ui "$device" appearance "$ui"
-  for path in settings/playback player home replay downloads; do
+  for path in friends notifications settings/admin/profiles settings/library settings/storage downloads saved login; do
     name="$mode-${path//\//-}"
     echo "$name"
     case "$path" in
