@@ -157,6 +157,7 @@ class PetalButton extends ios.StatelessWidget {
 class PetalTextField extends ios.StatefulWidget {
   final ios.TextEditingController? controller;
   final ios.Widget? placeholder;
+  final ios.IconData? prefixIcon;
   final ios.ValueChanged<String>? onChanged;
   final ios.ValueChanged<String>? onSubmitted;
   final ios.VoidCallback? onEditingComplete;
@@ -174,6 +175,7 @@ class PetalTextField extends ios.StatefulWidget {
     super.key,
     this.controller,
     this.placeholder,
+    this.prefixIcon,
     this.onChanged,
     this.onSubmitted,
     this.onEditingComplete,
@@ -194,6 +196,7 @@ class PetalTextField extends ios.StatefulWidget {
 
 class _PetalTextFieldState extends ios.State<PetalTextField> {
   bool _revealed = false;
+  bool _focused = false;
 
   @override
   void didUpdateWidget(covariant PetalTextField oldWidget) {
@@ -221,63 +224,105 @@ class _PetalTextFieldState extends ios.State<PetalTextField> {
   }
 
   ios.Widget _field(sh.ColorScheme colors, String? hint, bool canClear) {
-    return glass.GlassTextField(
-      autofillHints: widget.autofillHints ?? const [],
-      controller: widget.controller,
-      placeholder: hint,
-      onChanged: widget.onChanged,
-      onSubmitted: (value) {
-        widget.onEditingComplete?.call();
-        widget.onSubmitted?.call(value);
+    // GlassTextField paints a fixed blue keyboard ring outside its surface.
+    // Preserve native text editing and draw the focus cue in Petal's accent.
+    final focused = _focused && widget.enabled;
+    const radius = ios.BorderRadius.all(ios.Radius.circular(14));
+    return ios.Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (value) {
+        if (mounted && value != _focused) setState(() => _focused = value);
       },
-      obscureText: widget.obscureText && !_revealed,
-      autocorrect:
-          !widget.obscureText &&
-          widget.autofillHints == null &&
-          widget.keyboardType != ios.TextInputType.url &&
-          widget.keyboardType != ios.TextInputType.emailAddress,
-      enableSuggestions: !widget.obscureText,
-      autofocus: widget.autofocus,
-      enabled: widget.enabled,
-      maxLines: widget.maxLines ?? 1,
-      maxLength: widget.maxLength,
-      keyboardType: widget.keyboardType,
-      focusNode: widget.focusNode,
-      textInputAction: widget.textInputAction,
-      useOwnLayer: true,
-      shape: const glass.LiquidRoundedRectangle(borderRadius: 14),
-      suffixIcon: widget.obscureText
-          ? ios.Icon(
-              _revealed ? ios.CupertinoIcons.eye_slash : ios.CupertinoIcons.eye,
+      child: ios.DecoratedBox(
+        position: ios.DecorationPosition.foreground,
+        decoration: ios.BoxDecoration(
+          borderRadius: radius,
+          border: focused
+              ? ios.Border.all(color: colors.primary, width: 2)
+              : null,
+        ),
+        child: ios.ClipRRect(
+          borderRadius: radius,
+          clipBehavior: focused ? ios.Clip.antiAlias : ios.Clip.none,
+          child: glass.GlassTextField(
+            autofillHints: widget.autofillHints ?? const [],
+            controller: widget.controller,
+            placeholder: hint,
+            prefixIcon: widget.prefixIcon == null
+                ? null
+                : ios.ExcludeSemantics(
+                    child: ios.Icon(
+                      widget.prefixIcon,
+                      color: colors.mutedForeground,
+                      size: 18,
+                    ),
+                  ),
+            onChanged: widget.onChanged,
+            onSubmitted: (value) {
+              widget.onEditingComplete?.call();
+              widget.onSubmitted?.call(value);
+            },
+            obscureText: widget.obscureText && !_revealed,
+            autocorrect:
+                !widget.obscureText &&
+                widget.autofillHints == null &&
+                widget.keyboardType != ios.TextInputType.url &&
+                widget.keyboardType != ios.TextInputType.emailAddress,
+            enableSuggestions: !widget.obscureText,
+            autofocus: widget.autofocus,
+            enabled: widget.enabled,
+            maxLines: widget.maxLines ?? 1,
+            maxLength: widget.maxLength,
+            keyboardType: widget.keyboardType,
+            focusNode: widget.focusNode,
+            textInputAction: widget.textInputAction,
+            useOwnLayer: true,
+            shape: const glass.LiquidRoundedRectangle(borderRadius: 14),
+            suffixIcon: widget.obscureText
+                ? ios.Icon(
+                    _revealed
+                        ? ios.CupertinoIcons.eye_slash
+                        : ios.CupertinoIcons.eye,
+                    color: colors.mutedForeground,
+                    size: 18,
+                  )
+                : canClear
+                ? ios.Icon(
+                    ios.CupertinoIcons.clear_circled,
+                    color: colors.mutedForeground,
+                    size: 18,
+                  )
+                : null,
+            suffixSemanticLabel: widget.obscureText
+                ? (_revealed ? 'Hide password' : 'Show password')
+                : 'Clear text',
+            onSuffixTap: !widget.enabled
+                ? null
+                : widget.obscureText
+                ? () => setState(() => _revealed = !_revealed)
+                : canClear
+                ? () {
+                    widget.controller!.clear();
+                    widget.onChanged?.call('');
+                  }
+                : null,
+            padding: ios.EdgeInsets.symmetric(
+              horizontal: widget.prefixIcon == null ? 12 : 14,
+              vertical: widget.prefixIcon == null ? 11 : 15,
+            ),
+            textStyle:
+                widget.style ??
+                ios.TextStyle(
+                  color: colors.foreground,
+                  fontSize: widget.prefixIcon == null ? 15 : 17,
+                ),
+            placeholderStyle: ios.TextStyle(
               color: colors.mutedForeground,
-              size: 18,
-            )
-          : canClear
-          ? ios.Icon(
-              ios.CupertinoIcons.clear_circled,
-              color: colors.mutedForeground,
-              size: 18,
-            )
-          : null,
-      suffixSemanticLabel: widget.obscureText
-          ? (_revealed ? 'Hide password' : 'Show password')
-          : 'Clear text',
-      onSuffixTap: !widget.enabled
-          ? null
-          : widget.obscureText
-          ? () => setState(() => _revealed = !_revealed)
-          : canClear
-          ? () {
-              widget.controller!.clear();
-              widget.onChanged?.call('');
-            }
-          : null,
-      padding: const ios.EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-      textStyle:
-          widget.style ?? ios.TextStyle(color: colors.foreground, fontSize: 15),
-      placeholderStyle: ios.TextStyle(
-        color: colors.mutedForeground,
-        fontSize: 15,
+              fontSize: widget.prefixIcon == null ? 15 : 17,
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/petal_welcome.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -22,7 +23,7 @@ class _SplashScreenState extends State<SplashScreen>
     );
 
     _opacity = Tween<double>(
-      begin: 0.2,
+      begin: 0.55,
       end: 1.0,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
@@ -45,27 +46,13 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment.center,
-            radius: 1.2,
-            colors: [
-              Color.alphaBlend(const Color(0x25ed537c), Theme.of(context).colorScheme.background),
-              Theme.of(context).colorScheme.background,
-            ],
-          ),
-        ),
-        child: Center(
-          child: FadeTransition(
-            opacity: _opacity,
-            child: SvgPicture.asset(
-              'assets/images/logo-clean.svg',
-              height: 100,
-              semanticsLabel: 'Loading Petal',
-            ),
-          ),
+    return PetalWelcome(
+      child: FadeTransition(
+        opacity: _opacity,
+        child: SvgPicture.asset(
+          'assets/images/logo-clean.svg',
+          height: 84,
+          semanticsLabel: 'Loading Petal',
         ),
       ),
     );

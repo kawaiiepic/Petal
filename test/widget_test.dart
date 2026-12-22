@@ -59,11 +59,69 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Enter a username.'), findsOneWidget);
       expect(adapter.requests, hasLength(1));
+      expect(
+        tester.widget<EditableText>(inputs.first).focusNode.hasFocus,
+        isTrue,
+      );
+      expect(
+        tester.getBottomLeft(find.text('Enter a username.')).dy,
+        lessThan(tester.getTopLeft(inputs.at(1)).dy),
+      );
+      await tester.enterText(inputs.first, 'viewer');
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a username.'), findsNothing);
+      expect(
+        tester.widget<EditableText>(inputs.at(1)).controller.text,
+        '  viewer@example.org ',
+      );
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 300);
       addTearDown(tester.view.reset);
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Already a member? Sign in'));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'phone keyboard leaves the focused field and submit action visible',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        glass.LiquidGlassWidgets.wrap(
+          theme: glass.GlassThemeData.simple(
+            quality: glass.GlassQuality.minimal,
+          ),
+          child: const ShadcnApp(home: LoginPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create an account'));
+      await tester.pumpAndSettle();
+      final inputs = find.byType(EditableText);
+      await tester.enterText(inputs.first, 'viewer');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 335);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<EditableText>(inputs.first).focusNode.hasFocus,
+        isTrue,
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<EditableText>(inputs.at(1)).focusNode.hasFocus,
+        isTrue,
+      );
+      await tester.tap(find.text('Create account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a valid email address.'), findsOneWidget);
+      expect(
+        tester.getBottomLeft(find.text('Create account')).dy,
+        lessThan(844 - 335),
+      );
+      expect(tester.getTopLeft(inputs.first).dy, greaterThan(0));
       expect(tester.takeException(), isNull);
     },
   );

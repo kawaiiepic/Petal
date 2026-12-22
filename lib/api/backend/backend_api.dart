@@ -171,16 +171,16 @@ class BackendApi {
         return false;
       }
 
-      authState.setLoggedIn(user);
-      authState.setInitializing(false);
-
+      // Keep the launch screen retryable until the library profile is ready.
       stage = 'profiles';
       authDebug('Token verified; loading profiles');
       final profiles = await BackendApi.profiles();
       authDebug('Profile load succeeded: count=${profiles.length}');
+      authState.setLoggedIn(user);
       if (profiles.isNotEmpty) {
         authState.setProfile(profiles.first);
       }
+      authState.setInitializing(false);
       return true;
     } on DioException catch (e) {
       authDebug('$stage failed: status=${e.response?.statusCode} '
