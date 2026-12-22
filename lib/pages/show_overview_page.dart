@@ -1,3 +1,4 @@
+import 'package:petal/utils/taste_match.dart';
 import 'package:petal/widgets/overview/overview_back_button.dart';
 import 'package:petal/widgets/overview/overview_hero_shade.dart';
 import 'package:petal/widgets/home/featured_title.dart';
@@ -434,7 +435,7 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                           ],
                         ),
                       if (show != null)
-                        TitleAffinity(tmdbId: show.id, type: MediaType.show),
+                        TitleAffinity(target: TasteTitle.show(show)),
                       const SizedBox(height: 32),
                       Skeleton.keep(
                         child: Row(

@@ -1,3 +1,4 @@
+import 'package:petal/utils/taste_match.dart';
 import 'package:petal/widgets/overview/overview_back_button.dart';
 import 'package:petal/widgets/overview/overview_hero_shade.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
@@ -306,7 +307,7 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                         ),
                       ],
                       if (movie != null)
-                        TitleAffinity(tmdbId: movie.id, type: MediaType.movie),
+                        TitleAffinity(target: TasteTitle.movie(movie)),
                       const SizedBox(height: 24),
                       TrailersShelf(videos: movie?.videos?.results ?? const []),
                       const SizedBox(height: 20),
