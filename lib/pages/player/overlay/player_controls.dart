@@ -42,6 +42,7 @@ class PlayerControls extends StatefulWidget {
 
   final ValueChanged<BuildContext>? onParty;
   final bool partyActive;
+  final bool audioUnavailable;
   final VoidCallback? onAudioSelected;
   final ValueChanged<SubtitleTrack>? onSubtitleSelected;
 
@@ -50,6 +51,7 @@ class PlayerControls extends StatefulWidget {
     required this.state,
     this.onParty,
     this.partyActive = false,
+    this.audioUnavailable = false,
     this.onAudioSelected,
     this.onSubtitleSelected,
   });
@@ -536,7 +538,14 @@ class _PlayerControlsState extends State<PlayerControls> {
       children: [
         Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
-        if (subtitle != null && subtitle.isNotEmpty)
+        if (widget.audioUnavailable)
+          Semantics(
+            liveRegion: true,
+            child: const Text('Sound unavailable. Check your audio output.',
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500)),
+          )
+        else if (subtitle != null && subtitle.isNotEmpty)
           Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 12)),
       ],

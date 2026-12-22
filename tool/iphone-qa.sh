@@ -13,12 +13,12 @@ xcrun simctl launch --stdout="$PWD/captures/app.log" --stderr="$PWD/captures/err
 for mode in dark light; do
   if [[ "$mode" = dark ]]; then ui=light; else ui=dark; fi
   xcrun simctl ui "$device" appearance "$ui"
-  for path in search profile/p2 streams switcher downloads player home; do
+  for path in settings/playback player home replay downloads; do
     name="$mode-${path//\//-}"
     echo "$name"
     case "$path" in
       home) path="" ;;
-      results) path="search" ;;
+      replay) path="player" ;;
     esac
     path="$path?appearance=$mode"
     case "$name" in
@@ -36,7 +36,7 @@ for mode in dark light; do
     done
     xcrun simctl io "$device" screenshot "captures/$name.png"
     test "$(cat "$dir/ready")" = "/$path"
-    if [[ "$name" == *-player ]]; then
+    if [[ "$name" == *-player || "$name" == *-replay ]]; then
       sleep 4
       xcrun simctl io "$device" screenshot "captures/$name-video.png"
     fi

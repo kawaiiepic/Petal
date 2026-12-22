@@ -2,6 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:petal/pages/player/playback_error_guard.dart';
 
 void main() {
+  test('an unavailable audio device is distinct from a video failure', () {
+    expect(PlaybackErrorGuard.isAudioOutputWarning(
+      'Could not open/initialize audio device -> no sound.'), isTrue);
+    expect(PlaybackErrorGuard.isAudioOutputWarning('Could not open stream'), isFalse);
+  });
+
   testWidgets('only persistent playback failures interrupt the player', (
     tester,
   ) async {

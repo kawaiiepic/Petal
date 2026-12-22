@@ -1,3 +1,4 @@
+import 'dart:io' as qa;
 import 'package:petal/pages/player/playback_error_guard.dart';
 import 'package:petal/api/watch_party.dart';
 import 'package:petal/widgets/watch_party_dialog.dart';
@@ -237,14 +238,11 @@ class StreamPlayerState extends State<StreamPlayer> {
 
     _subscriptions.add(
       player.stream.error.listen((event) {
+        qa.stderr.writeln('QA media error: $event');
         if (!mounted || !_ownsPlayer || _switching || _leaving || _failure != null) return;
-        if (!_warnedAudio && event.toLowerCase().contains('audio device -> no sound')) {
-          _warnedAudio = true;
-          showToast(
-            context: context,
-            location: ToastLocation.topCenter,
-            builder: (_, _) => const Text('Sound unavailable. Check your audio output.'),
-          );
+        if (PlaybackErrorGuard.isAudioOutputWarning(event)) {
+          if (!_warnedAudio) setState(() => _warnedAudio = true);
+          return;
         }
         final item = _item;
         _errorGuard.check(
@@ -436,6 +434,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   void _watchPlayback() {
     _subscriptions.add(
       player.stream.position.listen((position) {
+        if (position.inSeconds < 10) qa.stderr.writeln('QA video $_lease position $position');
         if (!_ownsPlayer || _switching || _failure != null) return;
         if (_ratio() > 0) _lastGoodProgress = _ratio();
         if (_finishedThisSession &&
@@ -496,6 +495,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   }
 
   void _handleFailure() {
+    qa.stderr.writeln('QA failure $_lease ${StackTrace.current}');
     _errorGuard.cancel();
     if (!mounted || !_ownsPlayer || _failure != null) return;
     if (!_switching && _ratio() > 0) _lastGoodProgress = _ratio();
@@ -720,7 +720,8 @@ class StreamPlayerState extends State<StreamPlayer> {
       if (_party.code != null) unawaited(_party.sync());
       setState(() => _switching = false);
       if (!isOffline) { _setupDiscord(); unawaited(_loadPresenceTitle()); }
-    } catch (_) {
+    } catch (error, trace) {
+      qa.stderr.writeln('QA startup: $error $trace');
       if (mounted) _handleFailure();
     }
   }
@@ -951,6 +952,7 @@ class StreamPlayerState extends State<StreamPlayer> {
                     child: PlayerTheme(
                       child: PlayerControls(
                         state: state,
+                        audioUnavailable: _warnedAudio,
                         partyActive: _party.code != null,
                         onParty: isOffline || _profileKey == null ? null : _openParty,
                         onAudioSelected: () => _manualAudio = true,

@@ -5,6 +5,10 @@ import 'dart:async';
 class PlaybackErrorGuard {
   Timer? _pending;
 
+  // libmpv reports a missing audio output even when video is playable.
+  static bool isAudioOutputWarning(String message) =>
+      message.toLowerCase().contains('audio device -> no sound');
+
   void check({
     required Duration Function() position,
     required bool Function() completed,

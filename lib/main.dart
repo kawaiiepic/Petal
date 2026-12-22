@@ -506,6 +506,21 @@ void main(List<String> args) async {
     task.clear();
     task.selectSource(ImportSource.auto);
     switch (route.path) {
+      case '/settings/playback':
+        router.go('/settings/playback');
+        await Future<void>.delayed(const Duration(milliseconds: 1000));
+        void changeDelay(Element element) {
+          final widget = element.widget;
+          if (widget is Icon && widget.icon == LucideIcons.plus) {
+            final render = element.findRenderObject() as RenderBox;
+            final point = render.localToGlobal(render.size.center(Offset.zero));
+            WidgetsBinding.instance.handlePointerEvent(PointerDownEvent(pointer: 12, position: point));
+            WidgetsBinding.instance.handlePointerEvent(PointerUpEvent(pointer: 12, position: point));
+            return;
+          }
+          element.visitChildren(changeDelay);
+        }
+        changeDelay(WidgetsBinding.instance.rootElement!);
       case '/switcher':
         router.go('/downloads');
         await Future<void>.delayed(const Duration(milliseconds: 800));

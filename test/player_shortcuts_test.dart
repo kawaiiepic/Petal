@@ -97,13 +97,15 @@ void main() {
               child: SizedBox(
                 width: 800,
                 height: 500,
-                child: PlayerControls(state: video),
+                child: PlayerControls(state: video, audioUnavailable: true),
               ),
             ),
           ),
         ),
       );
       await tester.pump();
+      expect(tester.getTopLeft(find.textContaining('Sound unavailable')).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(find.text('Local video')).dy));
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pump();
       expect(player.state.playing, isTrue);
