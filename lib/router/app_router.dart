@@ -179,7 +179,13 @@ class AppRouter {
           GoRoute(
             path: '/settings/admin/profiles',
             pageBuilder: (context, state) => _navigationPage(context, state,
-              AdminProfileActivityPage(userId: state.uri.queryParameters['user'] ?? '')),
+              AdminProfileActivityPage(
+                userId: state.uri.queryParameters['user'] ?? '',
+                accountName: switch (state.extra) {
+                  {'accountName': final String name} => name,
+                  _ => null,
+                },
+              )),
           ),
           GoRoute(
             path: '/friends',

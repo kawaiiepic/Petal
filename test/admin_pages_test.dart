@@ -114,7 +114,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(adapter.count('/old/profiles'), 1);
       await tester.pumpWidget(
-        app(const AdminProfileActivityPage(userId: 'new')),
+        app(const AdminProfileActivityPage(userId: 'new', accountName: 'Alex')),
       );
       await tester.pumpAndSettle();
       pending.complete(
@@ -127,10 +127,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Old profile'), findsNothing);
+      expect(find.text('Alex'), findsOneWidget);
       await tester.tap(find.text('New profile'));
       await tester.pumpAndSettle();
       expect(find.text('Midnight Harbor'), findsOneWidget);
       expect(find.text('62%'), findsOneWidget);
+      expect(find.text('Alex'), findsOneWidget);
       expect(find.textContaining('null'), findsNothing);
       await tester.tap(find.text('View watch dates (2)'));
       await tester.pumpAndSettle();
@@ -140,6 +142,7 @@ void main() {
       expect(find.text('Administrator access required'), findsOneWidget);
       expect(find.text('Midnight Harbor'), findsNothing);
       expect(find.text('New profile'), findsNothing);
+      expect(find.text('Alex'), findsNothing);
     },
   );
 }

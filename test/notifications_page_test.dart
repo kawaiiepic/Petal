@@ -84,6 +84,9 @@ void main() {
             return jsonBody({}, status: 404);
           if (!request.path.contains('/watch-parties/'))
             return jsonBody({'result': []});
+          if (request.uri.path == '/watch-parties/AAAAAAAAAAAA') {
+            return jsonBody({}, status: 503);
+          }
           expect(request.uri.path, '/watch-parties/friends/viewer/list');
           return jsonBody({
             'friends': [
@@ -111,6 +114,7 @@ void main() {
       await tester.pumpWidget(CupertinoApp.router(routerConfig: router));
       await tester.pumpAndSettle();
       expect(find.text('Alex'), findsOneWidget);
+      expect(find.text('Invited you to a watch party'), findsOneWidget);
       expect(find.text('Join'), findsOneWidget);
       expect(find.text('Following'), findsNothing);
       expect(find.text('Blake followed you'), findsOneWidget);

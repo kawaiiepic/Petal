@@ -14,8 +14,9 @@ import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class AdminProfileActivityPage extends StatefulWidget {
-  const AdminProfileActivityPage({super.key, required this.userId});
+  const AdminProfileActivityPage({super.key, required this.userId, this.accountName});
   final String userId;
+  final String? accountName;
 
   @override
   State<AdminProfileActivityPage> createState() =>
@@ -224,6 +225,8 @@ class _AdminProfileActivityPageState extends State<AdminProfileActivityPage> {
         spacing: 10,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (widget.accountName case final name? when name.trim().isNotEmpty)
+            Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
           const AdminCaption(
             'Read only. Opening a profile’s activity is recorded in the audit log.',
           ),

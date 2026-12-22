@@ -1,3 +1,4 @@
+import 'package:petal/widgets/profile/party_invitation_title.dart';
 import 'package:petal/widgets/profile/social_avatar.dart';
 import 'package:petal/widgets/profile/social_section.dart';
 import 'package:petal/widgets/ios/petal_status.dart';
@@ -94,6 +95,7 @@ class _FriendsListState extends State<_FriendsList> {
   late final Timer timer;
   bool busy = false;
   int revision = 0;
+  int previewRevision = 0;
   bool refreshing = false;
   late Future<List<ProfileNotification>?> _activity;
   late Future<List<UpcomingItem>> _releases;
@@ -131,7 +133,10 @@ class _FriendsListState extends State<_FriendsList> {
   }
 
   void _refreshAll() {
-    if (widget.notificationsOnly) setState(_loadNotifications);
+    setState(() {
+      previewRevision++;
+      if (widget.notificationsOnly) _loadNotifications();
+    });
     _refresh();
   }
 
@@ -204,7 +209,7 @@ class _FriendsListState extends State<_FriendsList> {
         16,
         12,
         16,
-        widget.notificationsOnly || inviteOnly ? 24 : 100,
+        24,
       ),
       children: [
         if (message != null) Text(message!),
@@ -216,6 +221,7 @@ class _FriendsListState extends State<_FriendsList> {
               children: [
                 for (final invitation in list.invitations)
                   Padding(
+                    key: ValueKey(invitation.code),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Row(
                       children: [
@@ -231,12 +237,9 @@ class _FriendsListState extends State<_FriendsList> {
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              Text(
-                                'Invited you to watch',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: secondary,
-                                ),
+                              PartyInvitationTitle(
+                                key: ValueKey((invitation.code, previewRevision)),
+                                code: invitation.code,
                               ),
                               const SizedBox(height: 6),
                               Wrap(

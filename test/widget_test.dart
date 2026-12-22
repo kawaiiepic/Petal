@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show DefaultCupertinoLocalizations;
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +22,10 @@ void main() {
           theme: glass.GlassThemeData.simple(
             quality: glass.GlassQuality.minimal,
           ),
-          child: const ShadcnApp(home: LoginPage()),
+          child: const ShadcnApp(
+            localizationsDelegates: [DefaultCupertinoLocalizations.delegate],
+            home: LoginPage(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -51,6 +55,12 @@ void main() {
         find.text('Check your email and password and try again.'),
         findsOneWidget,
       );
+      await tester.tap(find.text('Sign-in help'));
+      await tester.pumpAndSettle();
+      expect(find.text('Open Discord'), findsOneWidget);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(adapter.requests, hasLength(1));
       await tester.tap(find.text('Create an account'));
       await tester.pumpAndSettle();
       expect(inputs, findsNWidgets(3));
@@ -74,6 +84,14 @@ void main() {
         tester.widget<EditableText>(inputs.at(1)).controller.text,
         '  viewer@example.org ',
       );
+      adapter.respond = (_) => jsonBody({}, status: 403);
+      await tester.enterText(inputs.last, 'sample-password');
+      await tester.tap(find.text('Create account'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('New accounts are unavailable'),
+        findsOneWidget,
+      );
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 300);
       addTearDown(tester.view.reset);
@@ -94,7 +112,10 @@ void main() {
           theme: glass.GlassThemeData.simple(
             quality: glass.GlassQuality.minimal,
           ),
-          child: const ShadcnApp(home: LoginPage()),
+          child: const ShadcnApp(
+            localizationsDelegates: [DefaultCupertinoLocalizations.delegate],
+            home: LoginPage(),
+          ),
         ),
       );
       await tester.pumpAndSettle();

@@ -1,3 +1,4 @@
+import 'package:petal/widgets/downloads/download_network_card.dart';
 import 'package:petal/api/external_player.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:go_router/go_router.dart';
@@ -40,7 +41,7 @@ enum SettingsCategory {
   ),
   storage(
     'Downloads & Storage',
-    'Offline sync and image cache',
+    'Wi-Fi, offline sync and image cache',
     '/settings/storage',
     LucideIcons.refreshCcwDot,
   ),
@@ -433,12 +434,13 @@ class _SettingsPageState extends State<SettingsPage> {
       const LibraryImportCard(),
       _categoryLink(
         title: 'Downloads & Storage',
-        description: 'Offline sync and image cache',
+        description: 'Wi-Fi, offline sync and image cache',
         icon: LucideIcons.refreshCcwDot,
         path: SettingsCategory.storage.path,
       ),
     ],
     SettingsCategory.storage => [
+      const DownloadNetworkCard(),
       const OfflineSyncCard(),
       PetalButton.card(
         leading: const Icon(LucideIcons.refreshCcwDot),
