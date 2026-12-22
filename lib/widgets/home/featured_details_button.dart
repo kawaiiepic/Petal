@@ -129,9 +129,11 @@ class _FeaturedDetailsButtonState extends State<FeaturedDetailsButton> {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
-      final compact = constraints.maxWidth < 390;
+      final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+      final compact = constraints.maxWidth < 390 * scale.clamp(1.0, 2.0);
       return Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
         _button(label: 'Play Now', icon: LucideIcons.play, primary: true,
+          iconOnly: compact && constraints.maxWidth < 152 + 66 * scale,
           loading: _busy, onTap: _busy ? null : _play),
         FutureBuilder(future: _identity, builder: (context, snapshot) {
           // A changed future retains the previous title's ID while waiting.

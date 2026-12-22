@@ -10,7 +10,8 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 class CatalogItemWidget extends StatelessWidget {
   final CatalogItem? catalogItem;
   final int? rank;
-  const CatalogItemWidget({super.key, required this.catalogItem, this.rank});
+  final bool showYear;
+  const CatalogItemWidget({super.key, required this.catalogItem, this.rank, this.showYear = true});
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +21,7 @@ class CatalogItemWidget extends StatelessWidget {
         .where((genre) => genre.trim().isNotEmpty)
         .firstOrNull;
     final subtitle =
-        genre ?? (item != null && item.year > 0 ? '${item.year}' : null);
+        genre ?? (showYear && item != null && item.year > 0 ? '${item.year}' : null);
     return MediaCard(
       showTitleOnArtworkError: true,
       isLoading: item == null,

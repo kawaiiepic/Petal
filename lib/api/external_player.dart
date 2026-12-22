@@ -73,9 +73,18 @@ class ExternalPlayer {
         defaultTargetPlatform == TargetPlatform.android;
   }
 
+  static Map<String, String> get options => {
+    'Disabled': 'Disabled',
+    if (isMobile && defaultTargetPlatform == TargetPlatform.iOS)
+      'Outplayer': 'Outplayer',
+    if (isMobile && defaultTargetPlatform == TargetPlatform.android)
+      'MX Player': 'MX Player',
+  };
+
   static Future<String> selected() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(prefsKey) ?? 'Disabled';
+    final saved = prefs.getString(prefsKey);
+    return options[saved] ?? 'Disabled';
   }
 
   static Future<bool> isEnabled() async {

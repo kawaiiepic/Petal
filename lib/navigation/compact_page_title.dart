@@ -39,6 +39,7 @@ class CompactHeading extends StatelessWidget {
     header: true,
     child: Align(
       alignment: AlignmentDirectional.centerStart,
+      heightFactor: 1,
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(

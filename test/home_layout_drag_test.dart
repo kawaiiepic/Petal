@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show DefaultCupertinoLocalizations;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,7 @@ void main() {
     final deck = layout.order.indexOf('deck');
     await tester.pumpWidget(
       ShadcnApp(
+        localizationsDelegates: const [DefaultCupertinoLocalizations.delegate],
         home: Scaffold(
           child: MediaQuery(
             data: const MediaQueryData(size: Size(320, 700)),
@@ -50,6 +52,18 @@ void main() {
     final restored = HomeLayout();
     await restored.load();
     expect(restored.order, layout.order);
+    final restore = find.text('Restore defaults');
+    await tester.scrollUntilVisible(restore, 220);
+    await tester.tap(restore);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(layout.order, restored.order);
+    await tester.tap(restore);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Restore'));
+    await tester.pumpAndSettle();
+    expect(layout.order, HomeLayout.labels.keys.toList());
     expect(tester.takeException(), isNull);
   });
 }

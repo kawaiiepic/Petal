@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/confirm_change.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/api/builtin_addons.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
@@ -117,6 +118,14 @@ class _AddonsPageState extends State<AddonsPage> {
               onAction: addon.forced == 1 && !addon.isCinemeta
                   ? null
                   : () async {
+                      final owner = BackendApi.authState.id;
+                      final remove = await confirmChange(
+                        context,
+                        title: 'Remove ${addon.manifest?['name'] ?? 'this add-on'}?',
+                        message: 'You’ll need the manifest URL to install it again.',
+                        confirm: 'Remove',
+                      );
+                      if (!mounted || !remove || owner != BackendApi.authState.id) return;
                       await BackendApi.deleteUserAddon(addon.id);
                       if (mounted) _reloadAddons();
                     },

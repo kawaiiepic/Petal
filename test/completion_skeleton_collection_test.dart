@@ -354,7 +354,7 @@ void main() {
     'failed collection metadata leaves visible cards instead of skeletons or holes',
     (tester) async {
       BackendCache.watchHistory.value = [
-        history(77, episodes: [.5]),
+        history(77, episodes: [1]),
       ];
       adapter.respond = (_) => throw StateError('Offline');
       await tester.pumpWidget(harness(const CollectionHomePage()));

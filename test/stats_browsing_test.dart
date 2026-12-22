@@ -29,6 +29,44 @@ void main() {
       ],
     ),
   ];
+  test('ongoing rewatches retain past plays and undated plays stay off the calendar', () {
+    final stats = WatchStatsSnapshot.fromHistory([
+      WatchHistoryItem(
+        tmdbId: 7,
+        mediaType: MediaType.movie,
+        completion: .3,
+        updatedAt: evening,
+        watches: [morning],
+      ),
+      WatchHistoryItem(
+        tmdbId: 8,
+        mediaType: MediaType.movie,
+        completion: 1,
+        updatedAt: evening,
+      ),
+      WatchHistoryItem(
+        tmdbId: 7,
+        mediaType: MediaType.show,
+        completion: .2,
+        updatedAt: evening,
+        episodes: [
+          EpisodeProgress(
+            season: 1,
+            episode: 1,
+            completion: .2,
+            watches: [morning],
+          ),
+          EpisodeProgress(season: 1, episode: 2, completion: 1),
+        ],
+      ),
+    ], month: morning);
+    expect(stats.movies, 2);
+    expect(stats.episodes, 2);
+    expect(stats.plays, 4);
+    expect(stats.moviesThisMonth, 1);
+    expect(stats.episodesThisMonth, 1);
+    expect(stats.activityByDay, {DateTime(2024, 2, 29): 2});
+  });
   test('replays count as plays and only one distinct episode per month', () {
     final stats = WatchStatsSnapshot.fromHistory(history, month: morning);
     expect(stats.episodes, 1);

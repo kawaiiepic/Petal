@@ -328,6 +328,11 @@ class BackendApi {
     final profile = profileCacheKey;
     final id = authState.selectedProfile?.id;
     if (profile == null || id == null) return [];
+    return historyForProfile(id);
+  }
+
+  static Future<List<WatchHistoryItem>> historyForProfile(String id) async {
+    final profile = profileCacheKey;
     final items = <WatchHistoryItem>[];
     final cursors = <String>{};
     String? cursor;

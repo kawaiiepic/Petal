@@ -256,7 +256,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
       context.push('/$type?$key=${Uri.encodeQueryComponent(item.id)}');
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      AspectRatio(aspectRatio: 2 / 3, child: CatalogItemWidget(catalogItem: item)),
+      AspectRatio(aspectRatio: 2 / 3, child: CatalogItemWidget(catalogItem: item, showYear: false)),
       const SizedBox(height: 6),
       if (item == null) ...[
         Container(height: 12, width: 74, decoration: BoxDecoration(
@@ -267,10 +267,10 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
       ] else
         GestureDetector(behavior: HitTestBehavior.opaque, onTap: open,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, height: 1.1, fontWeight: FontWeight.w600)),
             Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11, color: colors.mutedForeground)),
+              style: TextStyle(fontSize: 11, height: 1.15, color: colors.mutedForeground)),
           ])),
     ]);
   }
@@ -333,13 +333,16 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                 ),
               _filtersButton(),
             ]),
-          SearchField(
-            key: const ValueKey('search-field'),
-            initialQuery: _query,
-            onQueryChanged: _changeQuery,
-            placeholder: largeType && compact ? 'Search' :
-                _filtered ? 'Movies and TV shows' : 'Movies, shows, actors, profiles',
-          ),
+          Row(key: const ValueKey('search-controls'), children: [
+            Expanded(child: SearchField(
+              key: const ValueKey('search-field'),
+              initialQuery: _query,
+              onQueryChanged: _changeQuery,
+              placeholder: typing || (largeType && compact) ? 'Search' :
+                  _filtered ? 'Movies and TV shows' : 'Movies, shows, actors, profiles',
+            )),
+            if (typing) _filtersButton(),
+          ]),
         ]),
       )),
       if (_filtered)

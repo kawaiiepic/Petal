@@ -1,3 +1,4 @@
+import 'package:petal/api/external_player.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
@@ -66,8 +67,6 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  static const _playerPrefsKey = 'external_player';
-
   String selectedPlayer = "Disabled";
   late final Future<PackageInfo> _packageInfo;
   bool _clearingCache = false;
@@ -78,7 +77,7 @@ class _SettingsPageState extends State<SettingsPage> {
     BackendApi.authState.addListener(_authChanged);
     if (widget.category == null) {
       _packageInfo = PackageInfo.fromPlatform();
-    } else if (widget.category == SettingsCategory.playback) {
+    } else if (widget.category == SettingsCategory.playback && ExternalPlayer.isMobile) {
       _loadSelectedPlayer();
     }
   }
@@ -88,7 +87,7 @@ class _SettingsPageState extends State<SettingsPage> {
     future: DeviceReleaseAlerts.enabled(profile),
     builder: (context, snapshot) => PetalCard(
       child: Basic(
-        title: const Text('Device release notifications'),
+        title: const Text('Release alerts on this device'),
         subtitle: const Text(
           'Notify me at 9 AM on scheduled release days, even when Petal is closed.',
         ),
@@ -124,9 +123,8 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _loadSelectedPlayer() async {
-    final prefs = await SharedPreferences.getInstance();
-    final stored = prefs.getString(_playerPrefsKey);
-    if (stored != null && mounted) {
+    final stored = await ExternalPlayer.selected();
+    if (mounted) {
       setState(() => selectedPlayer = stored);
     }
   }
@@ -134,7 +132,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _setSelectedPlayer(String value) async {
     setState(() => selectedPlayer = value);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_playerPrefsKey, value);
+    await prefs.setString(ExternalPlayer.prefsKey, value);
   }
 
   void _launchUrl(String url) async {
@@ -223,7 +221,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (BackendApi.authState.isAdmin)
       _categoryLink(
         title: 'Administration',
-        description: 'Accounts and registration invitations',
+        description: 'Accounts, registration and audit log',
         icon: LucideIcons.lock,
         path: '/settings/admin',
       ),
@@ -380,7 +378,7 @@ class _SettingsPageState extends State<SettingsPage> {
           future: ReleaseNotifications.enabled(profile),
           builder: (context, snapshot) => PetalCard(
             child: Basic(
-              title: const Text('New release notifications'),
+              title: const Text('Release alerts in Petal'),
               subtitle: const Text(
                 'Show an alert in Petal on release day for watchlist movies and new episodes of shows you watch or save.',
               ),
@@ -406,7 +404,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
     ],
     SettingsCategory.playback => [
-      PetalCard(
+      if (ExternalPlayer.isMobile) PetalCard(
         child: Basic(
           leading: const Icon(LucideIcons.play),
           leadingAlignment: Alignment.center,
@@ -415,11 +413,7 @@ class _SettingsPageState extends State<SettingsPage> {
           trailing: PetalPicker<String>(
             title: 'External player',
             value: selectedPlayer,
-            options: const {
-              'Disabled': 'Disabled',
-              'Outplayer': 'Outplayer',
-              'MX Player': 'MX Player',
-            },
+            options: ExternalPlayer.options,
             onChanged: _setSelectedPlayer,
           ),
         ),

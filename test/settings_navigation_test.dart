@@ -95,7 +95,7 @@ void main() {
     expect(find.textContaining('build is behind'), findsNothing);
     await tester.tap(find.text('About Petal'));
     await draw();
-    await QueryProxy.setEnabled(true);
+    await QueryProxy.setEnabled(false);
     await tester.ensureVisible(find.text('Advanced'));
     await tester.tap(find.text('Advanced'));
     await draw();
@@ -126,11 +126,8 @@ void main() {
     await draw();
     expect(router.state.uri.path, '/settings/playback');
     expect(find.bySemanticsLabel('Back'), findsNothing);
-    await tester.tap(find.text('Disabled').first);
-    await draw();
-    await tester.tap(find.text('Outplayer').last);
-    await draw();
-    expect((await SharedPreferences.getInstance()).getString('external_player'), 'Outplayer');
+    expect(find.text('External player'), findsNothing);
+    expect(find.text('Playback preferences'), findsOneWidget);
     expect(search.hitTestable(), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await draw();

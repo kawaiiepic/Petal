@@ -14,8 +14,9 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 /// Shared episode actions for overview playback and season episode rows.
 class EpisodeActionMenu extends StatefulWidget {
   final int tmdbId, season, episode;
+  final bool upcoming;
   final Widget Function(BuildContext, bool, bool, VoidCallback) builder;
-  const EpisodeActionMenu({super.key, required this.tmdbId,
+  const EpisodeActionMenu({super.key, this.upcoming = false, required this.tmdbId,
     required this.season, required this.episode, required this.builder});
 
   @override
@@ -103,6 +104,7 @@ class _EpisodeActionMenuState extends State<EpisodeActionMenu> {
       final disabled = _busy || BackendApi.profileCacheKey == null ||
           UserLibrary.isChangingWatched(widget.tmdbId, MediaType.show);
       void play() => _run(play: true, rewatch: watched);
+      if (widget.upcoming) return widget.builder(context, watched, true, () {});
       return PetalContextMenu(
         items: [
           MenuButton(

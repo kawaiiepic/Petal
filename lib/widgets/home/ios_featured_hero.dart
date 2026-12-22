@@ -86,7 +86,8 @@ class _IosFeaturedHeroState extends State<IosFeaturedHero> {
     final hasArt = items.isNotEmpty;
 
     final viewportHeight = MediaQuery.sizeOf(context).height;
-    final height = (viewportHeight * .60).clamp(350.0, 1000.0);
+    final largeType = MediaQuery.textScalerOf(context).scale(14) > 21;
+    final height = (viewportHeight * .60).clamp(largeType ? 420.0 : 350.0, 1000.0);
     // Keep controls above the dock on unusually short viewports.
     final dockTop =
         viewportHeight -

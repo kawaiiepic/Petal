@@ -36,6 +36,8 @@ class TmdbEpisode {
 
   String? get stillUrl => stillPath != null ? '$_imageBase$stillPath' : null;
 
+  bool get isUpcoming => airDate?.isAfter(DateTime.now()) ?? false;
+
   String get releaseLabel {
     final date = airDate;
     if (date == null) return 'TBA';

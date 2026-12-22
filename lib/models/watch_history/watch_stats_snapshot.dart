@@ -1,7 +1,7 @@
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/watch_history/day_watch.dart';
 import 'package:petal/models/watch_history/watch_history_item.dart';
-import 'package:petal/utils/watch_progress.dart';
+import 'package:petal/utils/history_timeline.dart';
 
 class WatchStatsSnapshot {
   final int shows;
@@ -55,107 +55,67 @@ class WatchStatsSnapshot {
     final monthStart = DateTime(focus.year, focus.month);
     final monthEnd = DateTime(focus.year, focus.month + 1);
 
-    final latest = <(MediaType, int), WatchHistoryItem>{};
-    for (final item in history) {
-      final key = (item.mediaType, item.tmdbId);
-      final existing = latest[key];
-      if (existing == null || item.updatedAt.isAfter(existing.updatedAt)) {
-        latest[key] = item;
-      }
-    }
-
-    var shows = 0;
-    var movies = 0;
-    var episodes = 0;
-    var plays = 0;
-    var showsThisMonth = 0;
-    var moviesThisMonth = 0;
-    var episodesThisMonth = 0;
+    // Use the same completed plays as History, including previous watches
+    // while a rewatch is still in progress.
+    final timeline = historyTimeline(history);
+    final shows = <int>{}, movies = <int>{};
+    final episodes = <(int, int, int)>{};
+    final datedEpisodes = <(int, int, int)>{};
+    final monthlyShows = <int>{}, monthlyMovies = <int>{};
+    final monthlyEpisodes = <(int, int, int)>{};
     DateTime? first;
     final activity = <DateTime, int>{};
     final titles = <DateTime, List<DayWatch>>{};
 
-    void addEvent(DateTime raw, DayWatch watch) {
-      final day = DateTime(raw.year, raw.month, raw.day);
-      activity[day] = (activity[day] ?? 0) + 1;
-      titles.putIfAbsent(day, () => []).add(watch);
-      first = first == null || raw.isBefore(first!) ? raw : first;
-    }
-
-    bool inMonth(DateTime local) =>
-        !local.isBefore(monthStart) && local.isBefore(monthEnd);
-
-    List<DateTime> datesFor(List<DateTime> watches, DateTime? fallback) {
-      if (watches.isNotEmpty) return watches.map((d) => d.toLocal()).toList();
-      if (fallback != null) return [fallback.toLocal()];
-      return const [];
-    }
-
-    for (final item in latest.values) {
+    for (final play in timeline) {
+      final item = play.item;
+      final id = item.tmdbId;
+      final ep = play.episode;
+      final when = play.date?.toLocal();
+      final inMonth =
+          when != null && !when.isBefore(monthStart) && when.isBefore(monthEnd);
       if (item.mediaType == MediaType.movie) {
-        if (!WatchProgress.isWatched(item.completion)) continue;
-        movies++;
-        final dates = datesFor(item.watches, item.watchedAt ?? item.updatedAt);
-        plays += dates.length;
-        var monthHit = false;
-        for (final when in dates) {
-          addEvent(
-            when,
-            DayWatch(tmdbId: item.tmdbId, type: MediaType.movie, at: when),
-          );
-          if (inMonth(when)) monthHit = true;
+        movies.add(id);
+        if (inMonth) monthlyMovies.add(id);
+      } else if (ep != null) {
+        final key = (id, ep.season, ep.episode);
+        shows.add(id);
+        episodes.add(key);
+        if (when != null) datedEpisodes.add(key);
+        if (inMonth) {
+          monthlyShows.add(id);
+          monthlyEpisodes.add(key);
         }
-        if (monthHit) moviesThisMonth++;
-      } else {
-        final watchedEps = item.episodes
-            .where((e) => WatchProgress.isWatched(e.completion))
-            .toList();
-        if (watchedEps.isEmpty) continue;
-        shows++;
-        var monthHit = false;
-        for (final ep in watchedEps) {
-          episodes++;
-          final dates = datesFor(ep.watches, ep.watchedAt ?? item.updatedAt);
-          plays += dates.length;
-          var episodeInMonth = false;
-          for (final when in dates) {
-            addEvent(
-              when,
-              DayWatch(
-                tmdbId: item.tmdbId,
-                type: MediaType.show,
-                at: when,
-                season: ep.season,
-                episode: ep.episode,
-              ),
-            );
-            if (inMonth(when)) episodeInMonth = true;
-          }
-          if (episodeInMonth) {
-            episodesThisMonth++;
-            monthHit = true;
-          }
-        }
-        if (monthHit) showsThisMonth++;
       }
+      // An undated play counts toward lifetime totals only. Updating a
+      // progress record doesn't establish when the viewer finished it.
+      if (when == null) continue;
+      final day = DateTime(when.year, when.month, when.day);
+      activity[day] = (activity[day] ?? 0) + 1;
+      (titles[day] ??= []).add(
+        DayWatch(
+          tmdbId: id,
+          type: item.mediaType,
+          at: when,
+          season: ep?.season,
+          episode: ep?.episode,
+        ),
+      );
+      first = when; // historyTimeline is newest first.
     }
 
-    // Replays belong on the timeline, but each episode counts only once.
-    for (final day in titles.values) {
-      day.sort((a, b) => b.at.compareTo(a.at));
-    }
     final spanDays = first == null
         ? 1
-        : now.difference(first!).inDays.clamp(1, 36500);
+        : now.difference(first).inDays.clamp(1, 36500);
     return WatchStatsSnapshot(
-      shows: shows,
-      movies: movies,
-      episodes: episodes,
-      plays: plays,
-      showsThisMonth: showsThisMonth,
-      moviesThisMonth: moviesThisMonth,
-      episodesThisMonth: episodesThisMonth,
-      episodesPerDay: episodes / spanDays,
+      shows: shows.length,
+      movies: movies.length,
+      episodes: episodes.length,
+      plays: timeline.length,
+      showsThisMonth: monthlyShows.length,
+      moviesThisMonth: monthlyMovies.length,
+      episodesThisMonth: monthlyEpisodes.length,
+      episodesPerDay: datedEpisodes.length / spanDays,
       streak: _streakFor(activity),
       activityByDay: activity,
       titlesByDay: titles,
