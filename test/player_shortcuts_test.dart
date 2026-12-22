@@ -107,9 +107,16 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pump();
       expect(player.state.playing, isTrue);
+      double visibility() => tester
+          .widget<AnimatedOpacity>(find.byType(AnimatedOpacity).first)
+          .opacity;
+      await tester.pump(const Duration(seconds: 4));
+      expect(visibility(), 0);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
       await tester.pump();
       expect(player.state.playing, isFalse);
+      await tester.pump(const Duration(seconds: 4));
+      expect(visibility(), 1);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pump();
       expect(native.seeks.last, const Duration(seconds: 30));

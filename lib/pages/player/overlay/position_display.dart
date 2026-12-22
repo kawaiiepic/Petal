@@ -21,12 +21,16 @@ class PositionDisplay extends StatefulWidget {
 class _PositionDisplayState extends State<PositionDisplay> {
   late Duration _position = widget.player.state.position;
   StreamSubscription<Duration>? _sub;
+  StreamSubscription<Duration>? _durationSub;
 
   @override
   void initState() {
     super.initState();
+    _durationSub = widget.player.stream.duration.listen((_) {
+      if (mounted && widget.visible) setState(() {});
+    });
     _sub = widget.player.stream.position
-        .throttleTime(const Duration(seconds: 1))
+        .throttleTime(const Duration(milliseconds: 250), trailing: true)
         .listen(_onPosition);
   }
 
@@ -48,6 +52,7 @@ class _PositionDisplayState extends State<PositionDisplay> {
   @override
   void dispose() {
     _sub?.cancel();
+    _durationSub?.cancel();
     super.dispose();
   }
 
@@ -57,9 +62,9 @@ class _PositionDisplayState extends State<PositionDisplay> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(MediaFormatting.fmt(_position),
-          style: const TextStyle(fontSize: 12, color: Colors.white)),
+          style: const TextStyle(fontSize: 14, color: Colors.white)),
         Text(MediaFormatting.fmt(widget.player.state.duration),
-          style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: .75))),
+          style: TextStyle(fontSize: 14, color: Colors.white.withValues(alpha: .92))),
       ],
     ),
   );

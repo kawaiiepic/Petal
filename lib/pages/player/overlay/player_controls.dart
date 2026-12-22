@@ -87,6 +87,13 @@ class _PlayerControlsState extends State<PlayerControls> {
   bool init = false;
   bool _offline = false;
   StreamSubscription? _playlistSub;
+  StreamSubscription<bool>? _playingSub;
+  final _activePointers = <int>{};
+
+  void _releasePointer(PointerEvent event) {
+    _activePointers.remove(event.pointer);
+    _startHideTimer();
+  }
 
   void _seekBackward() {
     final newPosition =
@@ -174,9 +181,13 @@ class _PlayerControlsState extends State<PlayerControls> {
   @override
   void initState() {
     super.initState();
-    _startHideTimer();
-
     player = widget.state.widget.controller.player;
+    _playingSub = player.stream.playing.listen((playing) {
+      if (!mounted) return;
+      if (!playing && !_showControls) setState(() => _showControls = true);
+      _startHideTimer();
+    });
+    _startHideTimer();
 
     final currentPlaylist = player.state.playlist;
     if (currentPlaylist.medias.isNotEmpty) {
@@ -335,7 +346,7 @@ class _PlayerControlsState extends State<PlayerControls> {
 
   void _startHideTimer() {
     _hideTimer?.cancel();
-    if (_showDebug) return;
+    if (_showDebug || !player.state.playing || _activePointers.isNotEmpty) return;
     _hideTimer = Timer(const Duration(seconds: 3), () {
       if (mounted) {
         setState(() => _showControls = false);
@@ -351,6 +362,8 @@ class _PlayerControlsState extends State<PlayerControls> {
     } else if (toggle) {
       setState(() => _showControls = false);
       _hideTimer?.cancel();
+    } else {
+      _startHideTimer();
     }
   }
 
@@ -391,6 +404,7 @@ class _PlayerControlsState extends State<PlayerControls> {
     _rightSeekTimer?.cancel();
     _hideTimer?.cancel();
     _playlistSub?.cancel();
+    _playingSub?.cancel();
     _commentMarkers.dispose();
     super.dispose();
   }
@@ -424,9 +438,9 @@ class _PlayerControlsState extends State<PlayerControls> {
         onTap: () => _onMouseMove(toggle: true),
         child: MouseRegion(
           onHover: (event) => _onMouseMove(),
-          onEnter: (_) => setState(() => _showControls = true),
+          onEnter: (_) => _onMouseMove(),
           onExit: (_) {
-            if (!_showDebug) setState(() => _showControls = false);
+            if (!_showDebug && player.state.playing && _activePointers.isEmpty) setState(() => _showControls = false);
           },
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -447,7 +461,15 @@ class _PlayerControlsState extends State<PlayerControls> {
                     duration: const Duration(milliseconds: 300),
                     child: TickerMode(
                       enabled: _showControls,
-                      child: IgnorePointer(ignoring: !_showControls, child: _buildControlsBar()),
+                      child: IgnorePointer(ignoring: !_showControls, child: Listener(
+                        onPointerDown: (event) {
+                          _activePointers.add(event.pointer);
+                          _hideTimer?.cancel();
+                        },
+                        onPointerCancel: _releasePointer,
+                        onPointerUp: _releasePointer,
+                        child: _buildControlsBar(),
+                      )),
                     ),
                   ),
                   if (!_offline && mediaId > 0)
@@ -524,6 +546,8 @@ class _PlayerControlsState extends State<PlayerControls> {
     return FutureBuilder(
       future: _isShow ? _showData : _movie,
       builder: (context, snapshot) {
+        if (snapshot.hasError) return title(_isShow
+            ? 'S${episode.seasonNumber} · E${episode.episodeNumber}' : 'Movie', null);
         if (!snapshot.hasData) return title('Loading title', null);
         if (_isShow) {
           final data = snapshot.data! as (TmdbShow, TmdbEpisode);
@@ -538,6 +562,7 @@ class _PlayerControlsState extends State<PlayerControls> {
   Widget _glassTransport({required Widget child}) => glass.GlassButton.custom(
     useOwnLayer: true,
     style: glass.GlassButtonStyle.filled,
+    tintColor: const Color(0x990B0B10),
     shape: const glass.LiquidRoundedRectangle(borderRadius: 28),
     // The surface is visual only; each nested control owns its interaction.
     onTap: () {},
@@ -574,9 +599,9 @@ class _PlayerControlsState extends State<PlayerControls> {
         IgnorePointer(child: DecoratedBox(
           decoration: BoxDecoration(gradient: LinearGradient(
             begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            stops: const [0, .23, .60, 1],
-            colors: [Colors.black.withValues(alpha: .70), Colors.transparent,
-              Colors.transparent, Colors.black.withValues(alpha: .82)],
+            stops: const [0, .28, .5, .72, 1],
+            colors: const [Color(0xDB000000), Color(0x36000000),
+              Color(0x26000000), Color(0x99000000), Color(0xD6000000)],
           )),
         )),
         Center(child: Row(

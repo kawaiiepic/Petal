@@ -77,7 +77,7 @@ class _VolumeButtonState extends State<VolumeButton> {
                       child: !_hovered ? const SizedBox.shrink() : glass.GlassSlider(
                         useOwnLayer: true,
                         value: (_volume / 100).clamp(0.0, 1.0).toDouble(),
-                        activeColor: Colors.white,
+                        activeColor: const Color(0xFFFF80AC),
                         onChanged: (value) => _setVolume(value * 100),
                       ),
                     ),

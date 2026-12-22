@@ -56,12 +56,12 @@ class _RetainedPlayerButtonState extends State<RetainedPlayerButton> {
     return Semantics(
       button: true, label: label,
       child: glass.GlassButton.custom(
-        useOwnLayer: true, width: 36, height: 36,
+        useOwnLayer: true, width: 44, height: 44,
         shape: const glass.LiquidOval(),
         style: glass.GlassButtonStyle.transparent,
         onTap: onTap,
         child: Center(child: Icon(icon, size: 20,
-          color: Theme.of(context).colorScheme.foreground)),
+          color: icon == LucideIcons.play ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.foreground)),
       ),
     );
   }
@@ -81,7 +81,10 @@ class _RetainedPlayerButtonState extends State<RetainedPlayerButton> {
       Widget artwork(double width, double height) => ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: SizedBox(width: width, height: height,
-          child: MediaArtwork(imageUrl: snapshot.data?.art)));
+          child: MediaArtwork(imageUrl: snapshot.data?.art,
+            fallback: ColoredBox(color: colors.primary.withValues(alpha: .12),
+              child: Icon(episode == null ? LucideIcons.clapperboard : LucideIcons.tv,
+                color: colors.primary, size: 20)))));
       Widget labels(int lines) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min, children: [
@@ -107,7 +110,7 @@ class _RetainedPlayerButtonState extends State<RetainedPlayerButton> {
               Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 10,
                 children: [play, close]),
             ]))
-        : Padding(padding: EdgeInsets.symmetric(horizontal: widget.collapsed ? 7 : 8, vertical: 6),
+        : Padding(padding: EdgeInsets.symmetric(horizontal: widget.collapsed ? 7 : 8, vertical: 5),
             child: Row(mainAxisSize: widget.collapsed ? MainAxisSize.max : MainAxisSize.min, children: [
               Flexible(fit: widget.collapsed ? FlexFit.tight : FlexFit.loose,
                 child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _open,

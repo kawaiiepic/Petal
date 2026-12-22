@@ -243,6 +243,7 @@ class _SeekSliderState extends State<SeekSlider>
                       thumbRadius: thumbRadius,
                       label: 'Playback position',
                       useOwnLayer: true,
+                      activeColor: const Color(0xFFFF80AC),
                       inactiveColor: Colors.transparent,
                       onChangeStart: !ready
                           ? null
@@ -271,6 +272,23 @@ class _SeekSliderState extends State<SeekSlider>
                   );
                 },
               ),
+              if (_isDragging && _dragValue != null)
+                Positioned(
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xEE16151B),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal:12,vertical:5),
+                        child: Text(MediaFormatting.fmt(duration * _dragValue!),
+                          style:const TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w600)),
+                      ),
+                    ),
+                  ),
+                ),
               if (ready && widget.commentMarkers != null)
                 Positioned.fill(
                   child: IgnorePointer(
@@ -284,8 +302,6 @@ class _SeekSliderState extends State<SeekSlider>
             ],
           ),
         ),
-        if (_isDragging && _dragValue != null)
-          Text(MediaFormatting.fmt(duration * _dragValue!)),
         if (_seekFailed)
           const Text(
             'Could not seek. Try again.',

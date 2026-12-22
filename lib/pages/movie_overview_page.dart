@@ -169,16 +169,22 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                         ),
                       ],
                       child: Skeleton.keep(
-                        child: PetalButton.primary(
-                          onPressed: movie != null
-                              ? () => router.push(
-                                  '/player?media=${movie.id}&p=$_resumeProgress',
-                                )
-                              : null,
-                          leading: const Icon(LucideIcons.play, size: 18),
-                          child: Text(
-                            style: TextStyle(fontSize: 16),
-                            _resumeProgress > 0 ? 'Resume' : 'Play',
+                        child: ListenableBuilder(
+                          listenable: Listenable.merge([
+                            BackendCache.watchHistory,
+                            BackendCache.continueWatching,
+                          ]),
+                          builder: (context, _) => PetalButton.primary(
+                            onPressed: movie != null
+                                ? () => router.push(
+                                    '/player?media=${movie.id}&p=$_resumeProgress',
+                                  )
+                                : null,
+                            leading: const Icon(LucideIcons.play, size: 18),
+                            child: Text(
+                              style: TextStyle(fontSize: 16),
+                              _resumeProgress > 0 ? 'Resume' : 'Play',
+                            ),
                           ),
                         ),
                       ),

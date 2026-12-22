@@ -22,6 +22,7 @@ class ControlButton extends StatelessWidget {
     onTap: onTap ?? () {},
     enabled: onTap != null,
     useOwnLayer: true,
+    tintColor: filled ? const Color(0x990B0B10) : null,
     style: filled
         ? glass.GlassButtonStyle.filled
         : glass.GlassButtonStyle.transparent,

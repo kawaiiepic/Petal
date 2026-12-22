@@ -1,3 +1,4 @@
+import 'package:petal/utils/watch_progress.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/backend/backend_api.dart';
@@ -104,9 +105,15 @@ class _WatchActivityPanelState extends State<WatchActivityPanel> {
         child: const Text('Retry watch activity'));
       if (!snapshot.hasData) return const Text('Loading watch activity…');
       final catalog = snapshot.data!;
-      return ValueListenableBuilder(
-        valueListenable: BackendCache.watchHistory,
-        builder: (context, history, _) {
+      return ListenableBuilder(
+        listenable: Listenable.merge([BackendCache.watchHistory, BackendCache.continueWatching]),
+        builder: (context, _) {
+          final history = BackendCache.watchHistory.value;
+          final progress = WatchProgress.playbackCompletion(
+            tmdbId: widget.tmdbId, type: widget.mediaType,
+            season: widget.season, episode: widget.episode,
+            history: history, nextUp: BackendCache.continueWatching.value,
+          ) ?? 0;
           final counts = WatchCounts.episodes(history, widget.tmdbId);
           final isEpisode = widget.season != null && widget.episode != null;
           final total = widget.mediaType == MediaType.movie
@@ -117,6 +124,8 @@ class _WatchActivityPanelState extends State<WatchActivityPanel> {
           final full = WatchCounts.fullViewings(counts, catalog.aired);
           final label = widget.mediaType == MediaType.show && !isEpisode
             ? '$total episode watches · All aired episodes watched $full ${full == 1 ? 'time' : 'times'}'
+            : total == 0 && WatchProgress.isPartial(progress)
+            ? '${(progress * 100).round().clamp(1, 99)}% watched'
             : total == 0 ? 'Not watched yet'
             : 'Watched $total ${total == 1 ? 'time' : 'times'}';
           return Wrap(
