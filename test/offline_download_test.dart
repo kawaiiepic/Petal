@@ -128,8 +128,9 @@ void main() {
     }
 
     DownloadManager.waitingForWifi.addListener(removeFirst);
-    addTearDown(() =>
-        DownloadManager.waitingForWifi.removeListener(removeFirst));
+    addTearDown(
+      () => DownloadManager.waitingForWifi.removeListener(removeFirst),
+    );
     await DownloadManager.enqueueStream(
       stream: StreamItem.localFile(path: source.path, title: 'Next'),
       tmdbId: 45,
@@ -144,6 +145,43 @@ void main() {
     expect(first.status, DownloadStatus.queued);
     expect(next.status, DownloadStatus.done);
     await DownloadManager.remove(next.id);
+  });
+
+  test('choosing a replacement retries only the failed download', () async {
+    await DownloadManager.load();
+    final source = File('${root.path}/replacement.mp4');
+    await source.writeAsBytes([1, 2, 3]);
+    final partial = File('${root.path}/downloads/movie-81.mkv');
+    await partial.create(recursive: true);
+    await partial.writeAsBytes([7, 8]);
+    final failed = DownloadEntry(
+      id: 'movie-81',
+      tmdbId: 81,
+      title: 'Example',
+      status: DownloadStatus.failed,
+      path: partial.path,
+      url: 'https://example.invalid/old.mkv',
+      validator: 'old',
+      downloadedBytes: 2,
+    );
+    DownloadManager.items.value = [failed];
+    Future<void> chooseSource(File file) => DownloadManager.enqueueStream(
+      stream: StreamItem.localFile(path: file.path, title: 'Example'),
+      tmdbId: 81,
+      title: 'Example',
+    );
+    await chooseSource(source);
+    for (var i = 0; i < 100 && failed.status != DownloadStatus.done; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(DownloadManager.items.value.single, failed);
+    expect(failed.status, DownloadStatus.done);
+    expect(failed.validator, isNull);
+    expect(await partial.exists(), isFalse);
+    expect(await File(failed.path!).readAsBytes(), [1, 2, 3]);
+    await chooseSource(partial);
+    expect(failed.url, source.uri.toString());
+    await DownloadManager.remove(failed.id);
   });
 
   test(

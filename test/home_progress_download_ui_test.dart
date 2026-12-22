@@ -208,6 +208,32 @@ void main() {
     expect(find.text('Play'), findsOneWidget);
   });
 
+  testWidgets('paused downloads keep their progress at phone width', (
+    tester,
+  ) async {
+    final entry = DownloadEntry(
+      id: 'movie-1',
+      tmdbId: 1,
+      title: 'Example',
+      downloadedBytes: 1024,
+      totalBytes: 4096,
+      progress: .25,
+      status: DownloadStatus.paused,
+    );
+    await tester.pumpWidget(
+      ShadcnApp(
+        home: Scaffold(
+          child: SizedBox(width: 280, child: DownloadTile(entry: entry)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Paused at 25%'), findsOneWidget);
+    expect(find.text('1.0 KB of 4.0 KB'), findsOneWidget);
+    expect(find.text('Resume download'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('an unknown total never implies a stalled transfer', (
     tester,
   ) async {

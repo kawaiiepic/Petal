@@ -59,7 +59,11 @@ class _DownloadStorageCardState extends State<DownloadStorageCard> {
       child: Row(
         spacing: 14,
         children: [
-          Icon(LucideIcons.hardDrive, size: 24, color: muted),
+          Icon(
+            LucideIcons.hardDrive,
+            size: 24,
+            color: Theme.of(context).colorScheme.primary,
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,9 +77,7 @@ class _DownloadStorageCardState extends State<DownloadStorageCard> {
                 }, style: const TextStyle(fontWeight: FontWeight.w700)),
                 Text(
                   storage != null
-                      ? widget.savedCount == 0 && storage.usedBytes > 0
-                            ? '${formatBytes(storage.usedBytes)} in other download files'
-                            : '${formatBytes(storage.usedBytes)} in the downloads folder'
+                      ? '${formatBytes(storage.usedBytes)} used by downloads'
                       : _hasResult
                       ? 'Download size unavailable'
                       : 'Calculating download size…',

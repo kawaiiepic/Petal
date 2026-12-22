@@ -44,7 +44,10 @@ class _DownloadsPageState extends State<DownloadsPage> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
           children: [
-            DownloadStorageCard(savedCount: saved.length),
+            DownloadStorageCard(
+              key: ValueKey((saved.length, queue.length)),
+              savedCount: saved.length,
+            ),
             const SizedBox(height: 8),
             LibraryPanel(
               child: Column(

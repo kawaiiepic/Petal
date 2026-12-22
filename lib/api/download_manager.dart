@@ -107,7 +107,8 @@ class DownloadManager {
       if (!Platform.isLinux) rethrow;
       root = await getApplicationSupportDirectory();
       final home = Platform.environment['HOME'];
-      if (home != null && home.isNotEmpty &&
+      if (home != null &&
+          home.isNotEmpty &&
           await File('$home/Documents/downloads/index.json').exists()) {
         root = Directory('$home/Documents');
       }
@@ -294,10 +295,10 @@ class DownloadManager {
       episodeTitle: episodeTitle,
     );
     if (index >= 0) {
+      await retry(id, source: stream.url);
       return;
-    } else {
-      existing.add(entry);
     }
+    existing.add(entry);
     items.value = existing;
     await _persist();
     _pump();
@@ -372,7 +373,7 @@ class DownloadManager {
     await _persist();
   }
 
-  static Future<void> retry(String id, {bool newSource = false}) async {
+  static Future<void> retry(String id, {String? source}) async {
     if (_jobs.containsKey(id)) return;
     final entry = items.value.where((entry) => entry.id == id).firstOrNull;
     if (entry == null ||
@@ -380,16 +381,19 @@ class DownloadManager {
             entry.status != DownloadStatus.unavailable))
       return;
     _removed.remove(id);
-    if (newSource) {
-      entry.url = null;
-      entry.validator = null;
+    if (source != null && source != entry.url) {
+      if (!canSave(source)) throw ArgumentError('Invalid download source');
       if (entry.path != null && await File(entry.path!).exists())
         await File(entry.path!).delete();
+      if (!items.value.contains(entry) || _removed.contains(id)) return;
+      entry.url = source;
+      entry.path = null;
+      entry.validator = null;
+      entry.progress = 0;
+      entry.downloadedBytes = 0;
+      entry.totalBytes = 0;
     }
     entry.error = null;
-    entry.progress = 0;
-    entry.downloadedBytes = 0;
-    entry.totalBytes = 0;
     entry.status = DownloadStatus.queued;
     _update(entry);
     await _persist();

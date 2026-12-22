@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:petal/utils/watch_progress.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/utils/byte_format.dart';
@@ -21,6 +22,15 @@ class DownloadTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final resume = WatchProgress.isPartial(entry.playbackProgress);
+    final saved = entry.status == DownloadStatus.done;
+    final running = entry.status == DownloadStatus.running;
+    final known = entry.totalBytes > 0;
+    final showTransfer =
+        running ||
+        (entry.status == DownloadStatus.paused &&
+            known &&
+            entry.downloadedBytes > 0);
+    final size = formatBytes(entry.downloadedBytes);
     return DownloadContextMenu(
       entry: entry,
       child: LibraryPanel(
@@ -36,7 +46,7 @@ class DownloadTile extends StatelessWidget {
                       ? LucideIcons.circleCheck
                       : LucideIcons.arrowDownToLine,
                   size: 20,
-                  color: colors.mutedForeground,
+                  color: colors.primary,
                 ),
                 Expanded(
                   child: Text(
@@ -55,9 +65,41 @@ class DownloadTile extends StatelessWidget {
               ],
             ),
             if (entry.episodeLabel != null) Text(entry.episodeLabel!),
-            if (entry.downloadedBytes > 0 || entry.totalBytes > 0)
-              Text(
-                '${formatBytes(entry.downloadedBytes)}${entry.totalBytes > 0 ? ' / ${formatBytes(entry.totalBytes)}' : ''}',
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                Text(_statusText(entry)),
+                if (entry.downloadedBytes > 0 || known)
+                  Text(
+                    !saved && known
+                        ? '$size of ${formatBytes(entry.totalBytes)}'
+                        : size,
+                    style: TextStyle(color: colors.mutedForeground),
+                  ),
+              ],
+            ),
+            if (showTransfer || (saved && resume))
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: SizedBox(
+                  height: 6,
+                  width: double.infinity,
+                  child: running && !known
+                      ? const LinearProgressIndicator()
+                      : ColoredBox(
+                          color: colors.foreground.withValues(alpha: .14),
+                          child: FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor:
+                                (saved
+                                        ? entry.playbackProgress
+                                        : entry.progress)
+                                    .clamp(0, 1),
+                            child: ColoredBox(color: colors.primary),
+                          ),
+                        ),
+                ),
               ),
             if (entry.status == DownloadStatus.failed ||
                 entry.status == DownloadStatus.unavailable)
@@ -69,9 +111,12 @@ class DownloadTile extends StatelessWidget {
                     child: const Text('Retry download'),
                   ),
                   PetalButton.ghost(
-                    onPressed: () =>
-                        DownloadManager.retry(entry.id, newSource: true),
-                    child: const Text('Find new source'),
+                    onPressed: () => context.push(
+                      entry.isShow
+                          ? '/streams?show=${entry.tmdbId}&s=${entry.season}&e=${entry.episode}&download=1'
+                          : '/streams?movie=${entry.tmdbId}&download=1',
+                    ),
+                    child: const Text('Choose source'),
                   ),
                 ],
               ),
@@ -96,16 +141,6 @@ class DownloadTile extends StatelessWidget {
                 onPressed: () => DownloadManager.resume(entry.id),
                 child: const Text('Resume download'),
               ),
-            if (entry.status == DownloadStatus.running)
-              LinearProgressIndicator(
-                value: entry.totalBytes > 0
-                    ? entry.progress.clamp(0.0, 1.0)
-                    : null,
-              ),
-            Text(
-              _statusText(entry),
-              style: TextStyle(color: colors.mutedForeground),
-            ),
             if (entry.status == DownloadStatus.done && entry.path != null)
               Wrap(
                 spacing: 8,
@@ -138,17 +173,19 @@ class DownloadTile extends StatelessWidget {
       case DownloadStatus.queued:
         return 'Queued';
       case DownloadStatus.paused:
-        return entry.downloadedBytes > 0
-            ? 'Paused — partial file kept'
+        return entry.downloadedBytes > 0 && entry.totalBytes > 0
+            ? 'Paused at ${(entry.progress * 100).clamp(0, 100).floor()}%'
             : 'Paused';
       case DownloadStatus.running:
         if (entry.totalBytes <= 0) return 'Downloading…';
-        return 'Downloading ${(entry.progress * 100).clamp(0, 100).round()}%';
+        return 'Downloading ${(entry.progress * 100).clamp(0, 100).floor()}%';
       case DownloadStatus.done:
         if (WatchProgress.isPartial(entry.playbackProgress)) {
-          return 'Saved on this device · ${(entry.playbackProgress * 100).round()}% watched';
+          return '${(entry.playbackProgress * 100).round()}% watched';
         }
-        return 'Saved on this device';
+        return WatchProgress.isWatched(entry.playbackProgress)
+            ? 'Watched'
+            : 'Ready to play';
       case DownloadStatus.failed:
         return entry.error ?? 'Download failed';
       case DownloadStatus.unavailable:
