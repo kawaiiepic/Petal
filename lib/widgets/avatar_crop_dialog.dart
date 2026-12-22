@@ -1,15 +1,15 @@
-import 'package:flutter/cupertino.dart' as ios;
-
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crop_your_image/crop_your_image.dart';
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 class AvatarCropDialog extends StatefulWidget {
-  final File image;
+  final Uint8List image;
+  final String? owner;
 
-  const AvatarCropDialog({super.key, required this.image});
+  const AvatarCropDialog({super.key, required this.image, required this.owner});
 
   @override
   State<AvatarCropDialog> createState() => _AvatarCropDialogState();
@@ -18,7 +18,7 @@ class AvatarCropDialog extends StatefulWidget {
 class _AvatarCropDialogState extends State<AvatarCropDialog> {
   final CropController controller = CropController();
 
-  late final _image = widget.image.readAsBytesSync();
+  bool _ready = false;
   bool _saving = false;
   String? _error;
 
@@ -33,28 +33,43 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
   @override
   Widget build(BuildContext context) {
     return ios.CupertinoAlertDialog(
-      title: Text(_error ?? 'Crop Profile Picture'),
-      content: SizedBox(
-        width: 500,
-        height: 500,
-        child: Crop(
-          image: _image,
-          controller: controller,
-          aspectRatio: 1,
-          withCircleUi: true,
-          onCropped: (result) async {
-            switch (result) {
-              case CropSuccess(:final croppedImage):
-                try {
-                  await BackendApi.uploadProfile(croppedImage);
-                  if (context.mounted) Navigator.pop(context);
-                } catch (_) {
-                  _showError('Could not save profile picture');
+      title: Text(_error ?? 'Adjust photo'),
+      content: Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(
+            width: 240,
+            height: 240,
+            child: Crop(
+              image: widget.image,
+              onStatusChanged: (status) {
+                if (mounted && status == CropStatus.ready && !_ready)
+                  setState(() => _ready = true);
+              },
+              controller: controller,
+              aspectRatio: 1,
+              withCircleUi: true,
+              onCropped: (result) async {
+                switch (result) {
+                  case CropSuccess(:final croppedImage):
+                    try {
+                      if (!mounted) return;
+                      if (widget.owner != BackendApi.profileCacheKey) {
+                        _showError('Profile changed. Choose the photo again.');
+                        return;
+                      }
+                      await BackendApi.uploadProfile(croppedImage);
+                      if (context.mounted) Navigator.pop(context);
+                    } catch (_) {
+                      _showError('Could not save profile picture');
+                    }
+                  case CropFailure():
+                    _showError('Could not crop profile picture');
                 }
-              case CropFailure():
-                _showError('Could not crop profile picture');
-            }
-          },
+              },
+            ),
+          ),
         ),
       ),
       actions: [
@@ -64,7 +79,7 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
         ),
         ios.CupertinoDialogAction(
           isDefaultAction: true,
-          onPressed: _saving
+          onPressed: _saving || !_ready
               ? null
               : () {
                   setState(() {
@@ -73,7 +88,7 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
                   });
                   controller.crop();
                 },
-          child: Text(_saving ? 'Saving…' : 'Crop'),
+          child: Text(_saving ? 'Saving…' : 'Save'),
         ),
       ],
     );

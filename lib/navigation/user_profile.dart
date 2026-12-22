@@ -1,12 +1,10 @@
 import 'package:petal/widgets/watch_party_dialog.dart';
 import 'package:flutter/cupertino.dart' as ios;
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:petal/widgets/profile/social_avatar.dart';
 import 'package:go_router/go_router.dart';
-import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/app/petal_app.dart';
-import 'package:petal/models/profile.dart';
-import 'package:petal/widgets/profile/profile_card.dart';
+import 'package:petal/widgets/profile/profile_picker_dialog.dart';
 import 'package:petal/widgets/ios/petal_action_menu.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -27,12 +25,9 @@ class UserProfile extends StatefulWidget {
 }
 
 class _UserProfileState extends State<UserProfile> {
-  late Future<List<Profile>> _profilesFuture;
-
   @override
   void initState() {
     super.initState();
-    _profilesFuture = BackendApi.profiles();
     BackendApi.authState.addListener(_onAuthStateChanged);
   }
 
@@ -46,30 +41,20 @@ class _UserProfileState extends State<UserProfile> {
     if (mounted) setState(() {});
   }
 
-  void _refreshProfiles() {
-    setState(() {
-      _profilesFuture = BackendApi.profiles();
-    });
-  }
-
-  void _selectProfile(Profile profile) {
-    setState(() => BackendApi.authState.setProfile(profile));
-  }
-
-  Future<void> _openAccount(BuildContext anchor, List<Profile> profiles) async {
+  Future<void> _openAccount(BuildContext anchor) async {
     final choice = await showPetalActionMenu<String>(
       anchor,
-      title: 'My Account',
+      title: BackendApi.authState.selectedProfile?.name ?? 'My Account',
       destructive: 'Log out',
       options: const {
+        'Switch Profile': 'Switch profile',
         'Customize Home': 'Customize Home',
-        'Addons': 'Addons',
+        'Addons': 'Add-ons',
         'Settings': 'Settings',
         'Refresh': 'Refresh',
         'Notifications': 'Notifications',
         'Friends': 'Friends',
         'Join watch party': 'Join watch party',
-        'Switch Profile': 'Switch Profile',
         'Log out': 'Log out',
       },
     );
@@ -90,60 +75,12 @@ class _UserProfileState extends State<UserProfile> {
       case 'Join watch party':
         await joinWatchParty(context);
       case 'Switch Profile':
-        await _chooseProfile(profiles);
+        await showProfilePicker(context);
       case 'Log out':
         await BackendApi.signOut();
         if (mounted) context.go('/login');
     }
   }
-
-  Future<void> _chooseProfile(List<Profile> profiles) =>
-      ios.showCupertinoDialog<void>(
-        context: context,
-        barrierDismissible: true,
-        builder: (sheet) => ios.CupertinoAlertDialog(
-          title: const Text('Switch Profile'),
-          content: StatefulBuilder(
-            builder: (context, refresh) => FutureBuilder<List<Profile>>(
-              future: _profilesFuture,
-              initialData: profiles,
-              builder: (context, snapshot) => Wrap(
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final profile in snapshot.data ?? profiles)
-                    ProfileCard(
-                      id: profile.id,
-                      name: profile.name,
-                      avatar: profile.avatar,
-                      onSelect: () {
-                        _selectProfile(profile);
-                        Navigator.pop(sheet);
-                      },
-                    ),
-                  if ((snapshot.data ?? profiles).length < 3)
-                    ProfileCard(
-                      id: '',
-                      name: 'New Profile',
-                      avatar: '',
-                      add: true,
-                      onCreate: (name) async {
-                        await BackendApi.addProfile(name);
-                        if (mounted) _refreshProfiles();
-                        if (context.mounted) refresh(() {});
-                      },
-                    ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            ios.CupertinoDialogAction(
-              onPressed: () => Navigator.pop(sheet),
-              child: const Text('Close'),
-            ),
-          ],
-        ),
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -153,33 +90,17 @@ class _UserProfileState extends State<UserProfile> {
         ? 26.0
         : 32.0;
     final profile = BackendApi.authState.selectedProfile;
-    final fallback = Icon(
-      RadixIcons.avatar,
-      size: avatarSize,
-      color: widget.iconColor ?? Theme.of(context).colorScheme.foreground,
-    );
-    final avatar = profile?.avatar?.trim().isNotEmpty == true
-        ? CachedNetworkImage(
-            imageUrl: '${Api.ProfileUrl}/${profile?.avatar}',
-            placeholder: (_, _) => fallback,
-            errorWidget: (_, _, _) => fallback,
-            imageBuilder: (context, imageProvider) => widget.avatarOnly
-                ? ClipOval(
-                    child: Image(
-                      image: imageProvider,
-                      width: avatarSize,
-                      height: avatarSize,
-                      fit: BoxFit.cover,
-                    ),
-                  )
-                : Avatar(
-                    initials: '',
-                    provider: imageProvider,
-                    size: avatarSize,
-                    badge: const AvatarBadge(size: 8, color: Colors.green),
-                  ),
+    final avatar = profile == null
+        ? Icon(
+            RadixIcons.avatar,
+            size: avatarSize,
+            color: widget.iconColor ?? Theme.of(context).colorScheme.foreground,
           )
-        : fallback;
+        : SocialAvatar(
+            name: profile.name,
+            avatar: profile.avatar,
+            size: avatarSize,
+          );
     final name = Text(
       profile?.name ?? (widget.horizontal ? 'Account' : ''),
       maxLines: 1,
@@ -191,45 +112,33 @@ class _UserProfileState extends State<UserProfile> {
       ),
     );
 
-    return FutureBuilder<List<Profile>>(
-      future: _profilesFuture,
-      builder: (context, snapshot) {
-        final profiles = snapshot.data ?? const <Profile>[];
-
-        return ios.CupertinoButton(
-          padding: EdgeInsets.zero,
-          alignment: widget.horizontal
-              ? Alignment.centerLeft
-              : Alignment.center,
-          onPressed: () => _openAccount(context, profiles),
-          child: widget.avatarOnly
-              ? Semantics(
-                  label: 'Account',
-                  child: SizedBox.square(
-                    dimension: 44,
-                    child: Center(child: avatar),
-                  ),
-                )
-              : widget.horizontal
-              ? Row(
-                  spacing: 8,
-                  children: [
-                    avatar,
-                    Expanded(child: name),
-                    Icon(
-                      LucideIcons.chevronsUpDown,
-                      size: 16,
-                      color: Theme.of(context).colorScheme.mutedForeground,
-                      semanticLabel: 'Account menu',
-                    ),
-                  ],
-                )
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [avatar, name],
+    return ios.CupertinoButton(
+      padding: EdgeInsets.zero,
+      alignment: widget.horizontal ? Alignment.centerLeft : Alignment.center,
+      onPressed: () => _openAccount(context),
+      child: widget.avatarOnly
+          ? Semantics(
+              label: 'Account',
+              child: SizedBox.square(
+                dimension: 44,
+                child: Center(child: avatar),
+              ),
+            )
+          : widget.horizontal
+          ? Row(
+              spacing: 8,
+              children: [
+                avatar,
+                Expanded(child: name),
+                Icon(
+                  LucideIcons.chevronsUpDown,
+                  size: 16,
+                  color: Theme.of(context).colorScheme.mutedForeground,
+                  semanticLabel: 'Account menu',
                 ),
-        );
-      },
+              ],
+            )
+          : Column(mainAxisSize: MainAxisSize.min, children: [avatar, name]),
     );
   }
 }

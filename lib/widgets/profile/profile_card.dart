@@ -1,19 +1,14 @@
-import 'package:flutter/cupertino.dart' as ios;
-import 'package:petal/widgets/ios/ios_controls.dart';
-
-import 'dart:io';
-
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:collection/collection.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:petal/api/api.dart';
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/backend/backend_cache.dart';
-import 'package:petal/models/watch_session.dart';
 import 'package:petal/widgets/avatar_crop_dialog.dart';
+import 'package:petal/widgets/ios/ios_controls.dart';
+import 'package:petal/widgets/profile/social_avatar.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
-class ProfileCard extends StatefulWidget {
+class ProfileCard extends StatelessWidget {
   final String id;
   final String name;
   final String? avatar;
@@ -31,193 +26,92 @@ class ProfileCard extends StatefulWidget {
     required this.id,
   });
 
-  @override
-  State<ProfileCard> createState() => _ProfileCardState();
-}
-
-class _ProfileCardState extends State<ProfileCard> {
-  bool hovering = false;
-  bool creating = false;
-
-  Future<void> pickAvatar() async {
-    final file = await FilePicker.pickFile(type: FileType.image);
-
-    if (file != null) {
-      final boop = File(file.path!);
-      if (mounted) {
-        ios.showCupertinoDialog<void>(
+  Future<void> _photo(BuildContext context) async {
+    final owner = BackendApi.profileCacheKey;
+    try {
+      final file = await FilePicker.pickFile(type: FileType.image);
+      if (file == null || !context.mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!context.mounted || owner != BackendApi.profileCacheKey) return;
+      await ios.showCupertinoDialog<void>(
+        context: context,
+        builder: (_) => AvatarCropDialog(image: bytes, owner: owner),
+      );
+    } catch (_) {
+      if (context.mounted) {
+        showToast(
           context: context,
-          barrierDismissible: true,
-          builder: (_) => AvatarCropDialog(image: boop),
+          builder: (_, _) =>
+              const Text('Couldn’t open this photo. Try another image.'),
         );
       }
     }
   }
 
-  void _openCreateDialog() {
-    ios.showCupertinoDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      builder: (dialogContext) {
-        var username = '';
-
-        return StatefulBuilder(
-          builder: (dialogContext, setDialogState) {
-            return ios.CupertinoAlertDialog(
-              title: Text('Create New Profile'),
-              content: SizedBox(
-                width: 320,
-                child: PetalTextField(
-                  onChanged: (value) => username = value.trim(),
-                  autofocus: true,
-                  placeholder: Text('Enter a username'),
-                ),
-              ),
-              actions: [
-                ios.CupertinoDialogAction(
-                  onPressed: creating
-                      ? null
-                      : () => Navigator.pop(dialogContext),
-                  child: Text('Cancel'),
-                ),
-                ios.CupertinoDialogAction(
-                  isDefaultAction: true,
-                  onPressed: creating
-                      ? null
-                      : () async {
-                          if (username.isEmpty || widget.onCreate == null)
-                            return;
-
-                          setDialogState(() => creating = true);
-                          try {
-                            await widget.onCreate!(username);
-                            if (dialogContext.mounted)
-                              Navigator.pop(dialogContext);
-                          } catch (error) {
-                            if (dialogContext.mounted) {
-                              showToast(
-                                context: dialogContext,
-                                builder: (_, _) =>
-                                    Text('Could not create profile: $error'),
-                              );
-                            }
-                          } finally {
-                            creating = false;
-                            if (dialogContext.mounted) setDialogState(() {});
-                          }
-                        },
-                  child: creating ? Text('Creating...') : Text('Create'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final isSelected = BackendApi.authState.selectedProfile?.id == widget.id;
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => hovering = true),
-      onExit: (_) => setState(() => hovering = false),
-      child: PetalButton.text(
-        onPressed: () {
-          if (widget.add) {
-            _openCreateDialog();
-          } else if (isSelected) {
-            pickAvatar();
-          } else {
-            widget.onSelect?.call();
-          }
-        },
+    final active = !add && BackendApi.authState.selectedProfile?.id == id;
+    final colors = Theme.of(context).colorScheme;
+    if (add)
+      return PetalButton.outline(
+        leading: const Icon(LucideIcons.plus, size: 20),
+        onPressed: onCreate == null
+            ? null
+            : () => ios.showCupertinoDialog<void>(
+                context: context,
+                builder: (_) => _CreateProfile(create: onCreate!),
+              ),
+        child: Text(name),
+      );
+    return Semantics(
+      selected: active,
+      child: PetalButton.card(
+        leading: SocialAvatar(name: name, avatar: avatar, size: 46),
+        trailing: Icon(
+          active ? LucideIcons.camera : LucideIcons.chevronRight,
+          size: 19,
+          color: active ? colors.primary : colors.mutedForeground,
+        ),
+        onPressed: active ? () => _photo(context) : onSelect,
         child: ValueListenableBuilder(
           valueListenable: BackendCache.sessions,
-          builder: (context, value, child) {
-            WatchSession? selectedSession = value.firstWhereOrNull(
-              (s) => s.profileId == widget.id,
-            );
-
+          builder: (context, sessions, _) {
+            final session = sessions.firstWhereOrNull((s) => s.profileId == id);
             return Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 3,
               children: [
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    if (!widget.add)
-                      widget.avatar != null
-                          ? CachedNetworkImage(
-                              fit: BoxFit.cover,
-                              imageUrl: '${Api.ProfileUrl}/${widget.avatar}',
-                              imageBuilder: (context, imageProvider) => Avatar(
-                                initials: '',
-                                provider: imageProvider,
-                                size: 70,
-                                badge: selectedSession != null
-                                    ? const AvatarBadge()
-                                    : null,
-                              ),
-                            )
-                          : const Icon(RadixIcons.avatar, size: 70),
-                    if (widget.add)
-                      Container(
-                        width: 70,
-                        height: 70,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withAlpha(100),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          LucideIcons.plus,
-                          color: Colors.white,
-                          size: 28,
-                        ),
-                      ),
-                    if (hovering && isSelected)
-                      Container(
-                        width: 70,
-                        height: 70,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withAlpha(220),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          LucideIcons.squarePen,
-                          color: Colors.white,
-                          size: 28,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(widget.name),
-                    if (isSelected) ...[
-                      const SizedBox(width: 5),
-                      const Icon(LucideIcons.check, size: 16),
-                    ],
-                  ],
-                ),
-                if (selectedSession != null) ...[
-                  Text(
-                    selectedSession.playing ? 'Watching' : 'Paused',
-                    style: const TextStyle(fontSize: 11),
+                Text(
+                  name,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 17,
                   ),
+                ),
+                if (active)
                   Text(
-                    selectedSession.title,
-                    maxLines: 1,
+                    'Current · Change photo',
+                    maxLines: 3,
+                    style: TextStyle(color: colors.primary, fontSize: 14),
+                  ),
+                if (session != null)
+                  Text(
+                    [
+                      session.playing ? 'Watching' : 'Paused',
+                      session.title,
+                      if (session.isShow)
+                        'S${session.season} · E${session.episode}',
+                    ].join(' · '),
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                  ),
-                  if (selectedSession.isShow)
-                    Text(
-                      'S${selectedSession.season} · E${selectedSession.episode}',
-                      style: const TextStyle(fontSize: 11),
+                    style: TextStyle(
+                      color: colors.mutedForeground,
+                      fontSize: 13,
                     ),
-                ],
+                  ),
               ],
             );
           },
@@ -225,4 +119,83 @@ class _ProfileCardState extends State<ProfileCard> {
       ),
     );
   }
+}
+
+class _CreateProfile extends StatefulWidget {
+  const _CreateProfile({required this.create});
+  final Future<void> Function(String) create;
+  @override
+  State<_CreateProfile> createState() => _CreateProfileState();
+}
+
+class _CreateProfileState extends State<_CreateProfile> {
+  final _name = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = 'Enter a profile name.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.create(name);
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          _busy = false;
+          _error = 'Couldn’t create this profile. Check your connection and try again.';
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ios.CupertinoAlertDialog(
+    title: const Text('New profile'),
+    content: Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          PetalTextField(
+            controller: _name,
+            autofocus: true,
+            enabled: !_busy,
+            placeholder: const Text('Profile name'),
+            textInputAction: ios.TextInputAction.done,
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            onSubmitted: (_) => _submit(),
+          ),
+          if (_error != null) Semantics(liveRegion: true, child: Text(_error!)),
+        ],
+      ),
+    ),
+    actions: [
+      ios.CupertinoDialogAction(
+        onPressed: _busy ? null : () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      ios.CupertinoDialogAction(
+        isDefaultAction: true,
+        onPressed: _busy ? null : _submit,
+        child: Text(_busy ? 'Creating…' : 'Create'),
+      ),
+    ],
+  );
 }

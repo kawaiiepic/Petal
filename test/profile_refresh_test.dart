@@ -53,6 +53,55 @@ void main() {
     expect(BackendApi.profileListRevision.value, revision + 1);
   });
 
+  testWidgets(
+    'failed profile lookup offers retry and respects the three-profile limit',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      addTearDown(tester.view.reset);
+      var failed = true;
+      adapter.respond = (request) {
+        if (failed)
+          throw DioException(
+            requestOptions: request,
+            type: DioExceptionType.receiveTimeout,
+          );
+        return jsonBody({
+          'result': [
+            for (final name in ['Me', 'Alexander Delacroix-Williams', 'Sam'])
+              {'id': name, 'user_id': 'user', 'name': name, 'created_at': ''},
+          ],
+        });
+      };
+      BackendApi.authState.setLoggedIn({'id': 'user'});
+      BackendApi.authState.setProfile(
+        Profile(id: 'Me', name: 'Me', userId: 'user', createdAt: ''),
+      );
+      await tester.pumpWidget(
+        const ShadcnApp(
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: Size(320, 568),
+              textScaler: TextScaler.linear(1.6),
+            ),
+            child: Scaffold(child: ProfilePickerDialog(sheet: true)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('New profile'), findsNothing);
+      expect(find.text('Couldn’t load profiles'), findsOneWidget);
+      failed = false;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('Current · Change photo'), findsOneWidget);
+      expect(find.text('Alexander Delacroix-Williams'), findsOneWidget);
+      expect(find.text('New profile'), findsNothing);
+      expect(adapter.count('/profiles'), 2);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('an open profile picker reloads after creating a profile', (
     tester,
   ) async {
