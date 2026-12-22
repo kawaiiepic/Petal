@@ -65,6 +65,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   (String, bool)? _manualSubtitlePreference;
   bool _syncSuspended = false;
   final _errorGuard = PlaybackErrorGuard();
+  bool _warnedAudio = false;
   String? _failure;
   double _lastGoodProgress = 0;
   List<StreamItem>? _alternateSources;
@@ -237,6 +238,14 @@ class StreamPlayerState extends State<StreamPlayer> {
     _subscriptions.add(
       player.stream.error.listen((event) {
         if (!mounted || !_ownsPlayer || _switching || _leaving || _failure != null) return;
+        if (!_warnedAudio && event.toLowerCase().contains('audio device -> no sound')) {
+          _warnedAudio = true;
+          showToast(
+            context: context,
+            location: ToastLocation.topCenter,
+            builder: (_, _) => const Text('Sound unavailable. Check your audio output.'),
+          );
+        }
         final item = _item;
         _errorGuard.check(
           position: () => player.state.position,
@@ -631,6 +640,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   }
 
   Future<void> _startStream() async {
+    _warnedAudio = false;
     try {
       final stream = await PlaybackSource.resolve(
         mediaId: _item.mediaId,
