@@ -1,3 +1,6 @@
+import 'package:petal/api/retained_player.dart';
+import 'package:petal/models/playback_item.dart';
+import 'package:petal/models/stream_item.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -47,6 +50,13 @@ void main() {
       BackendCache.sessions.value = [];
       BackendApi.authState.setLoggedIn(null);
     });
+    final source = StreamItem.localFile(path: '/sample.mp4', title: 'My movie');
+    RetainedPlayer.instance.available.value = RetainedMedia(
+      item: PlaybackItem(mediaId: 12, stream: source),
+      source: source,
+      profileKey: BackendApi.profileCacheKey,
+    );
+    addTearDown(() => RetainedPlayer.instance.available.value = null);
     BackendCache.sessions.value = [
       WatchSession.fromJson({
         ...session.toJson(),

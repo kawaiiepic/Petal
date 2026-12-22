@@ -5,7 +5,7 @@ import 'package:petal/api/api_cache.dart';
 import 'package:petal/models/catalog_item.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
-import 'package:petal/widgets/catalog/catalog_item_widget.dart';
+import 'package:petal/widgets/search/search_title_card.dart';
 import 'package:petal/widgets/catalog/hoverable_item.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/ios/petal_status.dart';
@@ -30,6 +30,18 @@ Map<String, String?> categoryPosters(Map<String, List<CatalogItem>> groups) {
         posters.where(used.add).firstOrNull ?? posters.firstOrNull;
   }
   return covers;
+}
+
+/// Alternate catalog types so a long movie catalog cannot bury TV shows.
+List<CatalogItem> discoveryPreview(Map<String, List<CatalogItem>> groups) {
+  final movies = groups['Movies'] ?? const <CatalogItem>[];
+  final shows = groups['TV Shows'] ?? const <CatalogItem>[];
+  return [
+    for (var i = 0; i < 12; i++) ...[
+      if (i < movies.length) movies[i],
+      if (i < shows.length) shows[i],
+    ],
+  ].take(12).toList();
 }
 
 /// Browse the titles available from the user's addons before entering a query.
@@ -125,9 +137,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
   Widget build(BuildContext context) {
     final screen = TvLayout.of(context);
     final compact = screen != ScreenType.desktop;
-    final bottom = compact
-        ? DockClearance.of(context)
-        : 24.0;
+    final bottom = compact ? DockClearance.of(context) : 24.0;
     final width = MediaQuery.sizeOf(context).width;
     final columns = (width / MediaQuery.textScalerOf(context).scale(120))
         .floor()
@@ -139,6 +149,10 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
         final names = groups.keys.toList();
         final selected = groups[_selected];
         final posters = categoryPosters(groups);
+        final sparse = names.isNotEmpty && names.length <= 2;
+        final preview = sparse && selected == null
+            ? discoveryPreview(groups)
+            : const <CatalogItem>[];
         return CustomScrollView(
           primary: false,
           controller: _scroll,
@@ -182,18 +196,18 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
                   ),
                 ),
               )
-            else
+            else if (selected == null)
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 sliver: SliverGrid.builder(
-                  gridDelegate: selected != null
-                      ? PosterGridDelegate(context)
-                      : compact
+                  gridDelegate: compact
                       ? SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: columns,
+                          crossAxisCount: sparse ? names.length : columns,
                           mainAxisSpacing: 12,
                           crossAxisSpacing: 12,
-                          childAspectRatio: 2 / 3,
+                          childAspectRatio: sparse
+                              ? (names.length == 1 ? 3 : 1.55)
+                              : 2 / 3,
                         )
                       : const SliverGridDelegateWithMaxCrossAxisExtent(
                           maxCrossAxisExtent: 184,
@@ -201,13 +215,35 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
                           crossAxisSpacing: 14,
                           childAspectRatio: 2 / 3,
                         ),
-                  itemCount: selected?.length ?? names.length,
+                  itemCount: names.length,
                   itemBuilder: (context, index) {
-                    if (selected != null)
-                      return CatalogItemWidget(catalogItem: selected[index]);
                     final name = names[index];
                     return _tile(name, posters[name], index);
                   },
+                ),
+              ),
+            if (preview.isNotEmpty)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(20, 24, 20, 12),
+                  child: Text(
+                    'Explore titles',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            if (preview.isNotEmpty || selected != null)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                sliver: SliverGrid.builder(
+                  gridDelegate: PosterGridDelegate(
+                    context,
+                    captions: true,
+                    fillWidth: compact,
+                  ),
+                  itemCount: (selected ?? preview).length,
+                  itemBuilder: (_, index) =>
+                      SearchTitleCard(item: (selected ?? preview)[index]),
                 ),
               ),
             SliverToBoxAdapter(child: SizedBox(height: bottom)),
@@ -235,8 +271,22 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
           fit: StackFit.expand,
           children: [
             ColoredBox(color: tint),
-            if (poster != null)
-              MediaArtwork(imageUrl: Api.proxyImage(poster), cacheWidth: 384),
+            MediaArtwork(
+              imageUrl: poster == null ? null : Api.proxyImage(poster),
+              cacheWidth: 384,
+              fallback: Align(
+                alignment: const Alignment(.75, -.5),
+                child: Icon(
+                  name == 'Movies'
+                      ? LucideIcons.film
+                      : name == 'TV Shows'
+                      ? LucideIcons.tv
+                      : LucideIcons.clapperboard,
+                  color: const Color(0x99FFFFFF),
+                  size: 36,
+                ),
+              ),
+            ),
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

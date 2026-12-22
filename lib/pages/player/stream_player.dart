@@ -1,4 +1,3 @@
-import 'dart:io' as qa;
 import 'package:petal/pages/player/playback_error_guard.dart';
 import 'package:petal/api/watch_party.dart';
 import 'package:petal/widgets/watch_party_dialog.dart';
@@ -66,6 +65,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   (String, bool)? _manualSubtitlePreference;
   bool _syncSuspended = false;
   final _errorGuard = PlaybackErrorGuard();
+  bool _warnedAudio = false;
   String? _failure;
   double _lastGoodProgress = 0;
   List<StreamItem>? _alternateSources;
@@ -237,8 +237,15 @@ class StreamPlayerState extends State<StreamPlayer> {
 
     _subscriptions.add(
       player.stream.error.listen((event) {
-        qa.stderr.writeln('QA media error: $event');
         if (!mounted || !_ownsPlayer || _switching || _leaving || _failure != null) return;
+        if (!_warnedAudio && event.toLowerCase().contains('audio device -> no sound')) {
+          _warnedAudio = true;
+          showToast(
+            context: context,
+            location: ToastLocation.topCenter,
+            builder: (_, _) => const Text('Sound unavailable. Check your audio output.'),
+          );
+        }
         final item = _item;
         _errorGuard.check(
           position: () => player.state.position,
@@ -429,7 +436,6 @@ class StreamPlayerState extends State<StreamPlayer> {
   void _watchPlayback() {
     _subscriptions.add(
       player.stream.position.listen((position) {
-        if (position.inSeconds < 10) qa.stderr.writeln('QA video position $position');
         if (!_ownsPlayer || _switching || _failure != null) return;
         if (_ratio() > 0) _lastGoodProgress = _ratio();
         if (_finishedThisSession &&
@@ -634,6 +640,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   }
 
   Future<void> _startStream() async {
+    _warnedAudio = false;
     try {
       final stream = await PlaybackSource.resolve(
         mediaId: _item.mediaId,
@@ -713,8 +720,7 @@ class StreamPlayerState extends State<StreamPlayer> {
       if (_party.code != null) unawaited(_party.sync());
       setState(() => _switching = false);
       if (!isOffline) { _setupDiscord(); unawaited(_loadPresenceTitle()); }
-    } catch (error, trace) {
-      qa.stderr.writeln('QA startup: $error $trace');
+    } catch (_) {
       if (mounted) _handleFailure();
     }
   }

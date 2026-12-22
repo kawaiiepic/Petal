@@ -309,7 +309,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 sliver: SliverGrid.builder(
-                  gridDelegate: PosterGridDelegate(context, captions: true),
+                  gridDelegate: PosterGridDelegate(context, captions: true, fillWidth: true),
                   itemCount: filtered.length,
                   itemBuilder: (_, i) => PublicHistoryCard(
                     key: ValueKey(filtered[i].key),

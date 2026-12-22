@@ -97,6 +97,7 @@ void main() {
       expect(find.text('Current · Change photo'), findsOneWidget);
       expect(find.text('Alexander Delacroix-Williams'), findsOneWidget);
       expect(find.text('New profile'), findsNothing);
+      expect(find.text('All 3 profile slots are in use.'), findsOneWidget);
       expect(adapter.count('/profiles'), 2);
       expect(tester.takeException(), isNull);
     },

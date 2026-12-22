@@ -1,3 +1,4 @@
+import 'package:petal/widgets/profile/profile_picker_dialog.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -353,6 +354,7 @@ void main(List<String> args) async {
         if (path == '/profiles')
           return jsonBody({
             'result': [
+              {'id': 'p3', 'name': 'Sam', 'user_id': 'reader', 'created_at': ''},
               {
                 'id': 'me',
                 'name': 'Mia',
@@ -504,6 +506,15 @@ void main(List<String> args) async {
     task.clear();
     task.selectSource(ImportSource.auto);
     switch (route.path) {
+      case '/switcher':
+        router.go('/downloads');
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+        showProfilePicker(PetalApp.rootNavigatorKey.currentState!.overlay!.context);
+      case '/downloads':
+        if (PetalApp.rootNavigatorKey.currentState!.canPop()) {
+          PetalApp.rootNavigatorKey.currentState!.pop();
+        }
+        router.go('/downloads');
       case '/player':
         router.go(
           '/player?media=41',
