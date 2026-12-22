@@ -20,6 +20,20 @@ void main() {
   final adapter = RecordingAdapter();
   setUpAll(() => BackendApi.dio = Dio()..httpClientAdapter = adapter);
 
+  test('sparse browsing mixes both types without duplicating genre entries', () {
+    CatalogItem title(int i, String type) => CatalogItem.fromJson({
+      'id': '$i', 'name': 'Title $i', 'type': type,
+    });
+    final movies = [for (var i = 0; i < 15; i++) title(i, 'movie')];
+    final preview = discoveryPreview({
+      'Movies': movies,
+      'TV Shows': [title(100, 'series')],
+      'Drama': movies,
+    });
+    expect(preview.map((item) => item.id), ['0', '100', for (var i = 1; i <= 10; i++) '$i']);
+    expect(discoveryPreview({'Movies': movies.take(1).toList()}), [movies.first]);
+  });
+
   test('category covers reserve scarce artwork and fall back gracefully', () {
     CatalogItem item(String poster) =>
         CatalogItem.fromJson({'id': poster, 'name': poster, 'poster': poster});

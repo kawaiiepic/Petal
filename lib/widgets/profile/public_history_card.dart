@@ -1,5 +1,5 @@
+import 'package:petal/widgets/media/artwork_caption.dart';
 import 'package:petal/widgets/library/history_dates.dart';
-import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/collection_metadata.dart';
 import 'package:petal/models/library/collection_history_entry.dart';
@@ -26,42 +26,103 @@ class _PublicHistoryCardState extends State<PublicHistoryCard> {
     final item = widget.play.item;
     _metadata = CollectionMetadata.get(item.tmdbId, item.mediaType);
   }
+
   @override
   Widget build(BuildContext context) {
     final play = widget.play;
     final item = play.item;
     final episode = play.episode;
-    return FutureBuilder<Object>(future: _metadata,
+    return FutureBuilder<Object>(
+      future: _metadata,
       builder: (context, snapshot) {
         final metadata = snapshot.data;
-        final title = CollectionHistoryEntry(item: item, metadata: metadata).title;
+        final title = CollectionHistoryEntry(
+          item: item,
+          metadata: metadata,
+        ).title;
         final poster = switch (metadata) {
           TmdbMovie movie => movie.posterPath,
           TmdbShow show => show.posterPath,
           _ => null,
         };
-        return GestureDetector(behavior: HitTestBehavior.opaque,
-          onTap: () => context.push(episode != null
-            ? '/episode?tmdb=${item.tmdbId}&s=${episode.season}&e=${episode.episode}'
-            : '/${item.mediaType == MediaType.movie ? 'movie' : 'series'}?tmdb=${item.tmdbId}'),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(height: PosterCardShelf.posterSize(context).height,child: ClipRRect(borderRadius: BorderRadius.circular(10),
-              child: SizedBox(width: double.infinity, child: MediaArtwork(
-                monogramTitle: title,
-                isLoading: snapshot.connectionState != ConnectionState.done,
-                imageUrl: poster == null ? null :
-                Api.proxyImage('https://image.tmdb.org/t/p/w342$poster'))))),
-            const SizedBox(height: 6),
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            Text([
-              if (episode != null) 'S${episode.season} · E${episode.episode}',
-              if (play.date != null) historyDayLabel(context, play.date!.toLocal())
-              else if (episode == null) 'Movie',
-            ].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.mutedForeground)),
-          ]),
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => context.push(
+            episode != null
+                ? '/episode?tmdb=${item.tmdbId}&s=${episode.season}&e=${episode.episode}'
+                : '/${item.mediaType == MediaType.movie ? 'movie' : 'series'}?tmdb=${item.tmdbId}',
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(
+                aspectRatio: 2 / 3,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      MediaArtwork(
+                        monogramTitle: title,
+                        isLoading:
+                            snapshot.connectionState != ConnectionState.done,
+                        imageUrl: poster == null
+                            ? null
+                            : Api.proxyImage(
+                                'https://image.tmdb.org/t/p/w342$poster',
+                              ),
+                      ),
+                      if (episode != null)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: ArtworkCaption(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'S${episode.season} · E${episode.episode}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.1,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                play.date == null
+                    ? (episode == null ? 'Movie' : 'Episode')
+                    : historyDayLabel(context, play.date!.toLocal()),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.15,
+                  color: Theme.of(context).colorScheme.mutedForeground,
+                ),
+              ),
+            ],
+          ),
         );
-      });
+      },
+    );
   }
 }

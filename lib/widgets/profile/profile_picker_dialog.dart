@@ -160,6 +160,20 @@ class _ProfilePickerDialogState extends State<ProfilePickerDialog> {
                           avatar: null,
                           add: true,
                           onCreate: BackendApi.addProfile,
+                        )
+                      else
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            'All 3 profile slots are in use.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .mutedForeground,
+                            ),
+                          ),
                         ),
                     ],
                   );
