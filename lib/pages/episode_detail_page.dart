@@ -10,13 +10,12 @@ import 'package:petal/models/media_type.dart';
 import 'package:petal/utils/watch_progress.dart';
 import 'package:petal/utils/app_notifications.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:petal/widgets/media/media_artwork.dart';
+import 'package:petal/widgets/overview/overview_hero.dart';
 import 'package:petal/widgets/connection_error_view.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/models/tmdb/tmdb_episode.dart';
 import 'package:petal/models/tmdb/tmdb_show.dart';
-import 'package:petal/theme/app_typography.dart';
 import 'package:petal/widgets/ios/ios_context_menu.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -56,20 +55,22 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
     BackendCache.fetchWatchHistory();
   }
 
-  bool get _watched => UserLibrary.pendingCompletion(widget.tmdbId, MediaType.show) != null
+  bool get _watched =>
+      UserLibrary.pendingCompletion(widget.tmdbId, MediaType.show) != null
       ? UserLibrary.pendingCompletion(widget.tmdbId, MediaType.show)! >= 1
       : BackendCache.watchHistory.value
-      .where(
-        (item) =>
-            item.tmdbId == widget.tmdbId && item.mediaType == MediaType.show,
-      )
-      .expand((item) => item.episodes)
-      .any(
-        (episode) =>
-            episode.season == widget.season &&
-            episode.episode == widget.episode &&
-            WatchProgress.isWatched(episode.completion),
-      );
+            .where(
+              (item) =>
+                  item.tmdbId == widget.tmdbId &&
+                  item.mediaType == MediaType.show,
+            )
+            .expand((item) => item.episodes)
+            .any(
+              (episode) =>
+                  episode.season == widget.season &&
+                  episode.episode == widget.episode &&
+                  WatchProgress.isWatched(episode.completion),
+            );
 
   Future<void> _toggleWatched() async {
     final profile = BackendApi.profileCacheKey;
@@ -99,7 +100,8 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
 
   void _openSourcePicker({bool download = false}) {
     final router = GoRouter.of(context);
-    final route = '/streams?show=${widget.tmdbId}&s=${widget.season}&e=${widget.episode}'
+    final route =
+        '/streams?show=${widget.tmdbId}&s=${widget.season}&e=${widget.episode}'
         '${download ? '&download=1' : ''}';
     // Both routes are root-level sheets; closing the picker reveals this episode.
     router.push(route);
@@ -118,8 +120,15 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
         current.queryParameters['tmdb'] == widget.tmdbId.toString()) {
       return;
     }
-    const shellPaths = {'/', '/collection', '/history', '/downloads',
-      '/search', '/series', '/movie'};
+    const shellPaths = {
+      '/',
+      '/collection',
+      '/history',
+      '/downloads',
+      '/search',
+      '/series',
+      '/movie',
+    };
     if (shellPaths.contains(current.path)) {
       router.push(route);
     } else {
@@ -156,7 +165,6 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
         final episode = snapshot.hasData
             ? snapshot.data![1] as TmdbEpisode
             : null;
-        final titleStyle = TextStyle(fontSize: AppTypography.h3Size, fontWeight: FontWeight.w700);
         final still = episode?.stillPath;
         final backdrop = show?.backdropPath;
         final imagePath = (still != null && still.isNotEmpty)
@@ -166,16 +174,24 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
 
         return ListenableBuilder(
           listenable: Listenable.merge([
-            BackendCache.watchHistory, UserLibrary.pendingWatched,
+            BackendCache.watchHistory,
+            UserLibrary.pendingWatched,
           ]),
           builder: (context, _) => PetalContextMenu(
             items: [
               MenuButton(
                 leading: const Icon(LucideIcons.check),
-                child: Text(UserLibrary.isChangingWatched(widget.tmdbId, MediaType.show)
-                  ? 'Saving show watch status…' : _watched ? 'Mark as Unwatched' : 'Mark as Watched'),
-                onPressed: UserLibrary.isChangingWatched(widget.tmdbId, MediaType.show)
-                  ? null : (_) => _toggleWatched(),
+                child: Text(
+                  UserLibrary.isChangingWatched(widget.tmdbId, MediaType.show)
+                      ? 'Saving show watch status…'
+                      : _watched
+                      ? 'Mark as Unwatched'
+                      : 'Mark as Watched',
+                ),
+                onPressed:
+                    UserLibrary.isChangingWatched(widget.tmdbId, MediaType.show)
+                    ? null
+                    : (_) => _toggleWatched(),
               ),
             ],
             child: Container(
@@ -187,103 +203,112 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
                 physics: const ClampingScrollPhysics(),
                 slivers: [
                   SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: 280,
-                      width: double.infinity,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          MediaArtwork(
-                            imageUrl: imagePath == null
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: OverviewBackdrop(
+                            url: imagePath == null || imagePath.isEmpty
                                 ? null
                                 : imagePath.startsWith('http')
                                 ? imagePath
-                                : 'https://image.tmdb.org/t/p/original$imagePath',
-                            isLoading: loading,
+                                : 'https://image.tmdb.org/t/p/w1280$imagePath',
                           ),
-                          Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.bottomCenter,
-                                end: Alignment.topCenter,
-                                colors: [
-                                  Theme.of(context).colorScheme.background,
-                                  Theme.of(context).colorScheme.background.withValues(alpha: .8),
-                                  Colors.black.withValues(alpha: 0.15),
-                                ],
-                              ),
-                            ),
+                        ),
+                        Container(
+                          width: double.infinity,
+                          alignment: Alignment.bottomLeft,
+                          constraints: BoxConstraints(
+                            minHeight: imagePath?.isNotEmpty == true
+                                ? 270
+                                : 160,
                           ),
-                          if (snapshot.hasData)
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              child: MediaProgressBar(
-                                target: MediaCardTarget(
-                                  tmdbId: widget.tmdbId,
-                                  type: MediaType.show,
-                                  season: widget.season,
-                                  episode: widget.episode,
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            widget.popup
+                                ? 18
+                                : MediaQuery.paddingOf(context).top + 16,
+                            16,
+                            20,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (show != null)
+                                PetalButton.ghost(
+                                  onPressed: _openShowPage,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          show.name,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                      const Icon(
+                                        LucideIcons.chevronRight,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              Text(
+                                episode?.name.isNotEmpty == true
+                                    ? episode!.name
+                                    : 'Episode ${widget.episode}',
+                                style: const TextStyle(
+                                  fontSize: 28,
+                                  height: 1.14,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                            ),
+                              const SizedBox(height: 8),
+                              Text(
+                                [
+                                      'S${widget.season} · E${widget.episode}',
+                                      if (episode != null)
+                                        _runtime(episode.runtime),
+                                      if (episode?.airDate != null)
+                                        _date(episode!.airDate),
+                                    ]
+                                    .where((part) => part.isNotEmpty)
+                                    .join('  ·  '),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: Color(0xFFE6E3EA),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (snapshot.hasData)
                           Positioned(
-                            left: 24,
-                            right: 24,
-                            bottom: 20,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  show?.name ?? '',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: AppTypography.smallSize,
-                                    color: Theme.of(context).colorScheme.foreground.withValues(alpha: .85),
-                                  ),
-                                ),
-                                SizedBox(width: double.infinity, child: Stack(children: [
-                                  // Reserve two scaled lines even before the episode name arrives.
-                                  Visibility(visible: false, maintainSize: true,
-                                    maintainAnimation: true, maintainState: true,
-                                    child: Text('M\nM', style: titleStyle)),
-                                  Positioned.fill(child: Align(alignment: Alignment.topLeft,
-                                    child: Text(
-                                      episode?.name.isNotEmpty == true ? episode!.name : 'Episode ${widget.episode}',
-                                      maxLines: 2, overflow: TextOverflow.ellipsis, style: titleStyle,
-                                    ),
-                                  )),
-                                ])),
-                                Text(
-                                  [
-                                        'S${widget.season} \u00b7 E${widget.episode}',
-                                        if (episode != null)
-                                          _runtime(episode.runtime),
-                                        if (episode?.airDate != null)
-                                          _date(episode!.airDate),
-                                      ]
-                                      .where((part) => part.isNotEmpty)
-                                      .join('  \u00b7  '),
-                                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: AppTypography.smallSize,
-                                    color: Theme.of(context).colorScheme.foreground.withValues(alpha: .82),
-                                  ),
-                                ),
-                              ],
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: MediaProgressBar(
+                              target: MediaCardTarget(
+                                tmdbId: widget.tmdbId,
+                                type: MediaType.show,
+                                season: widget.season,
+                                episode: widget.episode,
+                              ),
                             ),
                           ),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(
                         TvLayout.isCompact(context) ? 12 : 24,
-                        8,
+                        16,
                         TvLayout.isCompact(context) ? 12 : 24,
                         TvLayout.isCompact(context) ? 24 : 32,
                       ),
@@ -301,58 +326,72 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
                                 episode: widget.episode,
                                 builder: (context, watched, busy, play) =>
                                     PetalButton.primary(
-                                  onPressed: snapshot.hasData && !busy ? play : null,
-                                  leading: const Icon(LucideIcons.play, size: 18),
-                                  child: Text(busy ? 'Starting…' : watched ? 'Rewatch' : 'Play'),
-                                ),
+                                      onPressed: snapshot.hasData && !busy
+                                          ? play
+                                          : null,
+                                      leading: const Icon(
+                                        LucideIcons.play,
+                                        size: 18,
+                                      ),
+                                      child: Text(
+                                        busy
+                                            ? 'Starting…'
+                                            : watched
+                                            ? 'Rewatch'
+                                            : 'Play',
+                                      ),
+                                    ),
                               ),
                               PetalButton.secondary(
                                 onPressed: snapshot.hasData
                                     ? () => _openSourcePicker()
                                     : null,
-                                leading: const Icon(LucideIcons.server, size: 18),
+                                leading: const Icon(
+                                  LucideIcons.server,
+                                  size: 18,
+                                ),
                                 child: const Text('Source'),
                               ),
                               PetalButton.secondary(
                                 onPressed: snapshot.hasData
                                     ? () => _openSourcePicker(download: true)
                                     : null,
-                                leading: const Icon(LucideIcons.download, size: 18),
+                                leading: const Icon(
+                                  LucideIcons.download,
+                                  size: 18,
+                                ),
                                 child: const Text('Download'),
-                              ),
-                              PetalButton.ghost(
-                                onPressed: _openShowPage,
-                                child: const Text('Show page'),
                               ),
                             ],
                           ),
                           if ((episode?.overview ?? '').isNotEmpty)
                             Text(
                               episode!.overview,
-                              style: TextStyle(
-                                fontSize: AppTypography.bodySize,
-                                height: 1.4,
-                              ),
+                              style: TextStyle(fontSize: 16, height: 1.4),
                             )
                           else if (!snapshot.hasData)
                             Text(
                               'Loading episode\u2026',
                               style: TextStyle(
-                                color: Theme.of(context).colorScheme.mutedForeground,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .mutedForeground,
                               ),
                             )
                           else
                             Text(
                               'No synopsis for this episode.',
                               style: TextStyle(
-                                color: Theme.of(context).colorScheme.mutedForeground,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .mutedForeground,
                               ),
                             ),
                           if (guest.isNotEmpty) ...[
                             Text(
                               'Guest stars',
                               style: TextStyle(
-                                fontSize: AppTypography.h3Size,
+                                fontSize: 22,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -380,7 +419,9 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
                                                 ? Container(
                                                     width: 96,
                                                     height: 96,
-                                                    color: Theme.of(context).colorScheme.foreground
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .foreground
                                                         .withValues(
                                                           alpha: 0.08,
                                                         ),
@@ -412,7 +453,9 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
                                               fontSize: 11,
-                                              color: Theme.of(context).colorScheme.mutedForeground,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .mutedForeground,
                                             ),
                                           ),
                                         ],

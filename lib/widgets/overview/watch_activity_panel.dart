@@ -124,7 +124,7 @@ class _WatchActivityPanelState extends State<WatchActivityPanel> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(label),
+              Text(label,style:TextStyle(fontSize:14,color:Theme.of(context).colorScheme.mutedForeground)),
               if (total > 0)
                 PetalButton.outline(
                   onPressed: _busy || BackendApi.profileCacheKey == null ||

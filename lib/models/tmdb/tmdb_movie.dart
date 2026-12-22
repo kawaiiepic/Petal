@@ -25,7 +25,7 @@ class TmdbMovie {
   final String? posterPath;
   final List<ProductionCompany> productionCompanies;
   final List<ProductionCountry> productionCountries;
-  final DateTime releaseDate;
+  final DateTime? releaseDate;
   final int revenue;
   final int? runtime;
   final List<SpokenLanguage> spokenLanguages;
@@ -99,7 +99,7 @@ class TmdbMovie {
     productionCountries: (json['production_countries'] as List<dynamic>? ?? [])
         .map((e) => ProductionCountry.fromJson(e))
         .toList(),
-    releaseDate: DateTime.tryParse(json['release_date'] ?? '') ?? DateTime.now(),
+    releaseDate: DateTime.tryParse(json['release_date'] ?? ''),
     revenue: json['revenue'] ?? 0,
     runtime: json['runtime'],
     spokenLanguages: (json['spoken_languages'] as List<dynamic>? ?? [])

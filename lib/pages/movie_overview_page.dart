@@ -1,11 +1,10 @@
+import 'package:petal/widgets/overview/overview_hero.dart';
+import 'package:petal/widgets/overview/overview_details.dart';
 import 'package:petal/utils/taste_match.dart';
-import 'package:petal/widgets/overview/overview_hero_shade.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
-import 'package:petal/widgets/home/featured_title.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
-import 'package:petal/widgets/overview/overview_platform_badge.dart';
 import 'package:petal/widgets/overview/watch_activity_panel.dart';
 import 'package:petal/widgets/overview/title_affinity.dart';
 import 'package:petal/api/backend/backend_cache.dart';
@@ -13,7 +12,6 @@ import 'package:petal/utils/watch_progress.dart';
 import 'package:petal/widgets/media/media_progress_bar.dart';
 import 'package:petal/models/media_card_target.dart';
 import 'package:petal/widgets/connection_error_view.dart';
-import 'package:petal/widgets/media/media_artwork.dart';
 import 'package:petal/widgets/overview/title_comments.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -22,7 +20,6 @@ import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/tmdb/tmdb_movie.dart';
 import 'package:petal/router/app_router.dart';
-import 'package:petal/theme/app_typography.dart';
 import 'package:petal/utils/media_formatting.dart';
 import 'package:petal/widgets/ios/ios_context_menu.dart';
 import 'package:petal/widgets/overview/trailers_shelf.dart';
@@ -132,236 +129,151 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
             controller: scrollController,
             slivers: [
               SliverToBoxAdapter(
-                child: SizedBox(
-                  height: 300,
-                  width: double.infinity,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      MediaArtwork(
-                        imageUrl: movie?.backdropPath == null
-                            ? null
-                            : 'https://image.tmdb.org/t/p/original${movie!.backdropPath}',
-                        isLoading: loading,
-                      ),
-                      const OverviewHeroShade(),
-                      if (movie != null)
-                        OverviewPlatformBadge(tmdbId: movie.id, type: MediaType.movie),
-                      Positioned(
-                        bottom: 100,
-                        left: 24,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: 200,
-                            maxHeight: 80,
-                          ),
-                          child: movie == null ? const SizedBox.shrink() : FeaturedTitle(
-                            title: movie.title, logo: movie.images?.preferredLogo?.url ?? '',
-                            style: const TextStyle(color: Colors.white,
-                              fontSize: 30, height: 1.06, fontWeight: FontWeight.w800),
-                          ),
-
-                        ),
-                      ),
-                      if (movie != null)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: MediaProgressBar(
-                            target: MediaCardTarget(
-                              tmdbId: movie.id,
-                              type: MediaType.movie,
-                            ),
+                child: OverviewHero(
+                  type: MediaType.movie,
+                  id: movie?.id,
+                  title: movie?.title,
+                  backdrop: movie?.backdropPath?.isNotEmpty == true
+                      ? 'https://image.tmdb.org/t/p/w1280${movie!.backdropPath}'
+                      : null,
+                  logo: movie?.images?.preferredLogo?.url,
+                  progress: movie == null
+                      ? null
+                      : MediaProgressBar(
+                          target: MediaCardTarget(
+                            tmdbId: movie.id,
+                            type: MediaType.movie,
                           ),
                         ),
-                      OverviewHeroActions(
-                        mediaType: MediaType.movie,
-                        tmdbId: _resolvedTmdbId,
-                        title: movie?.title,
-                        play: PetalContextMenu(
-                          items: [
-                            MenuButton(
-                              trailing: const MenuShortcut(
-                                activator: SingleActivator(
-                                  LogicalKeyboardKey.bracketLeft,
-                                  control: true,
-                                ),
-                              ),
-                              onPressed: (_) {
-                                if (movie != null) {
-                                  AppRouter.appRouter.push(
-                                    '/streams?movie=${movie.id}',
-                                  );
-                                }
-                              },
-                              child: const Text('Select Source'),
+                  actions: OverviewHeroActions(
+                    mediaType: MediaType.movie,
+                    tmdbId: _resolvedTmdbId,
+                    title: movie?.title,
+                    play: PetalContextMenu(
+                      items: [
+                        MenuButton(
+                          trailing: const MenuShortcut(
+                            activator: SingleActivator(
+                              LogicalKeyboardKey.bracketLeft,
+                              control: true,
                             ),
-                          ],
-                          child: Skeleton.keep(
-                            child: PetalButton.primary(
-                              onPressed: movie != null
-                                  ? () => router.push(
-                                      '/player?media=${movie.id}&p=$_resumeProgress',
-                                    )
-                                  : null,
-                              child: Row(
-                                spacing: 8,
-                                children: [
-                                  const Icon(LucideIcons.play),
-                                  Text(
-                                    style: TextStyle(
-                                      fontSize: AppTypography.bodySize,
-                                    ),
-                                    _resumeProgress > 0 ? 'Resume' : 'Play',
-                                  ),
-                                ],
-                              ),
-                            ),
+                          ),
+                          onPressed: (_) {
+                            if (movie != null) {
+                              AppRouter.appRouter.push(
+                                '/streams?movie=${movie.id}',
+                              );
+                            }
+                          },
+                          child: const Text('Select Source'),
+                        ),
+                      ],
+                      child: Skeleton.keep(
+                        child: PetalButton.primary(
+                          onPressed: movie != null
+                              ? () => router.push(
+                                  '/player?media=${movie.id}&p=$_resumeProgress',
+                                )
+                              : null,
+                          leading: const Icon(LucideIcons.play, size: 18),
+                          child: Text(
+                            style: TextStyle(fontSize: 16),
+                            _resumeProgress > 0 ? 'Resume' : 'Play',
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
-                    16, 16, 16,
-                    16 + (TvLayout.isCompact(context) ? DockClearance.of(context) : 16),
+                    16,
+                    16,
+                    16,
+                    16 +
+                        (TvLayout.isCompact(context)
+                            ? DockClearance.of(context)
+                            : 16),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (movie != null) ...[
-                        WatchActivityPanel(
-                          tmdbId: movie.id, mediaType: MediaType.movie,
-                          
+                        OverviewDetails(
+                          facts: [
+                            if (movie.releaseDate != null)
+                              '${movie.releaseDate!.year}',
+                            if ((movie.runtime ?? 0) > 0)
+                              MediaFormatting.formatRuntime(movie.runtime!),
+                          ],
+                          overview: movie.overview,
+                          tagline: movie.tagline,
+                          director: director,
+                          genres: movie.genres.map((g) => g.name).toList(),
+                          rating: movie.voteAverage,
+                          affinity: TitleAffinity(
+                            target: TasteTitle.movie(movie),
+                          ),
+                          onSource: () =>
+                              router.push('/streams?movie=${movie.id}'),
+                          onDownload: () => router.push(
+                            '/streams?movie=${movie.id}&download=1',
+                          ),
                         ),
                         const SizedBox(height: 12),
-                      ],
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          if (movie != null && movie.voteAverage > 0)
-                            Text(
-                              'TMDB ${movie.voteAverage.toStringAsFixed(1)}/10',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: AppTypography.labelSize,
-                              ),
-                            ),
-                          Text(
-                            movie?.releaseDate.year.toString() ?? '2001',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.foreground,
-                              fontSize: AppTypography.labelSize,
-                            ),
-                          ),
-                          Text(
-                            MediaFormatting.formatRuntime(movie?.runtime ?? 60),
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.foreground,
-                              fontSize: AppTypography.labelSize,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (movie != null) ...[
-                        const SizedBox(height: 14),
-                        Wrap(spacing: 8, runSpacing: 8, children: [
-                          PetalButton.secondary(
-                            leading: const Icon(LucideIcons.download, size: 17),
-                            onPressed: () => router.push('/streams?movie=${movie.id}&download=1'),
-                            child: const Text('Download'),
-                          ),
-                          PetalButton.secondary(
-                            leading: const Icon(LucideIcons.server, size: 17),
-                            onPressed: () => router.push('/streams?movie=${movie.id}'),
-                            child: const Text('Source'),
-                          ),
-                        ]),
-                      ],
-                      if (movie?.tagline != null &&
-                          movie!.tagline!.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          movie.tagline!,
-                          style: TextStyle(
-                            fontSize: AppTypography.bodySize,
-                            fontStyle: FontStyle.italic,
-                            color: Theme.of(context).colorScheme.mutedForeground,
-                          ),
+                        WatchActivityPanel(
+                          tmdbId: movie.id,
+                          mediaType: MediaType.movie,
                         ),
                       ],
-                      const SizedBox(height: 15),
-                      Text(
-                        movie?.overview ?? 'Movie overview...',
-                        style: TextStyle(
-                          fontSize: AppTypography.bodySize,
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      if (movie != null && movie.genres.isNotEmpty)
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final genre in movie.genres)
-                              Chip(child: Text(genre.name,
-                                style: TextStyle(fontSize: AppTypography.labelSize))),
-                          ],
-                        ),
-                      if (director != null) ...[
-                        const SizedBox(height: 16),
-                        Text(
-                          'Directed by $director',
-                          style: TextStyle(
-                            fontSize: AppTypography.bodySize,
-                            color: Theme.of(context).colorScheme.mutedForeground,
-                          ),
-                        ),
-                      ],
-                      if (movie != null)
-                        TitleAffinity(target: TasteTitle.movie(movie)),
                       const SizedBox(height: 24),
                       TrailersShelf(videos: movie?.videos?.results ?? const []),
-                      if (loading || (recommendations?.isNotEmpty ?? false)) ...[
-                      const SizedBox(height: 20),
-                      Skeleton.keep(
-                        child: Text(
-                          style: TextStyle(fontSize: AppTypography.h4Size),
-                          'More Like This',
-                        ).h4,
-                      ),
-                      const SizedBox(height: 12),
-                      PosterCardShelf(
-                        itemCount: recommendations?.length ?? 10,
-                        itemBuilder: (context, i) => MovieRecommendationCard(movie: recommendations?[i]),
-                      ),
+                      if (loading ||
+                          (recommendations?.isNotEmpty ?? false)) ...[
+                        const SizedBox(height: 20),
+                        Skeleton.keep(
+                          child: Text(
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            'More Like This',
+                          ).h4,
+                        ),
+                        const SizedBox(height: 12),
+                        PosterCardShelf(
+                          itemCount: recommendations?.length ?? 10,
+                          itemBuilder: (context, i) => MovieRecommendationCard(
+                            movie: recommendations?[i],
+                          ),
+                        ),
                       ],
                       if (loading || (cast?.isNotEmpty ?? false)) ...[
-                      const SizedBox(height: 20),
-                      Skeleton.keep(
-                        child: Text(
-                          style: TextStyle(fontSize: AppTypography.h4Size),
-                          'Cast',
-                        ).h4,
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        height: 84 + MediaQuery.textScalerOf(context).scale(36),
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: cast != null ? cast.length : 3,
-                          separatorBuilder: (_, _) => const SizedBox(width: 12),
-                          itemBuilder: (context, i) =>
-                              CastCard(member: cast != null ? cast[i] : null),
+                        const SizedBox(height: 20),
+                        Skeleton.keep(
+                          child: Text(
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            'Cast',
+                          ).h4,
                         ),
-                      ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          height:
+                              84 + MediaQuery.textScalerOf(context).scale(36),
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: cast != null ? cast.length : 3,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 12),
+                            itemBuilder: (context, i) =>
+                                CastCard(member: cast != null ? cast[i] : null),
+                          ),
+                        ),
                       ],
                       if (_resolvedTmdbId != null) ...[
                         const SizedBox(height: 8),

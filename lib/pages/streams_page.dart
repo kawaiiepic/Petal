@@ -144,17 +144,20 @@ class _StreamsPageState extends State<StreamsPage> {
                         const SizedBox(height: 14),
                         Row(
                           children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: SizedBox(width: 112, height: 63,
-                                child: MediaArtwork(imageUrl: data?.artwork,
-                                  isLoading: !metadata.hasData && !metadata.hasError)),
-                            ),
-                            const SizedBox(width: 12),
+                            if (data?.artwork?.isNotEmpty == true || (!metadata.hasData && !metadata.hasError)) ...[
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: SizedBox(width: 112, height: 63,
+                                  child: MediaArtwork(imageUrl: data?.artwork,
+                                    fallback: Center(child: Icon(LucideIcons.film, color: colors.primary)),
+                                    isLoading: !metadata.hasData && !metadata.hasError)),
+                              ),
+                              const SizedBox(width: 12),
+                            ],
                             Expanded(child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(data?.title ?? 'Loading title',
+                                Text(data?.title ?? (metadata.hasError ? (episodeLabel == null ? 'Movie' : 'Episode') : 'Loading title'),
                                   maxLines: 2, overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                                 if (episodeLabel != null)

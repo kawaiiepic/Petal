@@ -1,3 +1,4 @@
+import 'package:petal/widgets/overview/overview_hero.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/models/tmdb/tmdb_episode.dart';
 import 'package:petal/models/media_card_target.dart';
@@ -38,6 +39,7 @@ class EpisodePortraitCard extends StatelessWidget {
           child: MediaCard(
         orientation: Orientation.landscape,
         imageUrl: image,
+        image: OverviewBackdrop(url: image),
         label: episode.name,
         semanticLabel: '$label · ${episode.name} · ${episode.releaseLabel}',
         showLogo: false,

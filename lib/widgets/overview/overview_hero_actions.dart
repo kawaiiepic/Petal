@@ -23,28 +23,22 @@ class OverviewHeroActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Positioned(
-      left: 16,
-      right: 16,
-      bottom: 20,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          spacing: 8,
-          children: [
-            play,
-            if (tmdbId != null && title != null && !TvLayout.isCompact(context))
-              MediaTabPinButton(tmdbId: tmdbId!, type: mediaType, title: title!),
-            if (tmdbId != null)
-              LibraryActions(
-                tmdbId: tmdbId!,
-                mediaType: mediaType,
-                show: show,
-                title: title,
-              ),
-          ],
-        ),
-      ),
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        play,
+        if (tmdbId != null && title != null && !TvLayout.isCompact(context))
+          MediaTabPinButton(tmdbId: tmdbId!, type: mediaType, title: title!),
+        if (tmdbId != null)
+          LibraryActions(
+            tmdbId: tmdbId!,
+            mediaType: mediaType,
+            show: show,
+            title: title,
+          ),
+      ],
     );
   }
 }

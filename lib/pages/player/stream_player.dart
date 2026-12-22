@@ -337,7 +337,7 @@ class StreamPlayerState extends State<StreamPlayer> {
           final movie = await TMDB.movie(item.mediaId);
           if (!isCurrent()) return;
           await Discord.updateStatus(
-            '${movie.title} (${movie.releaseDate.year})',
+            movie.releaseDate == null ? movie.title : '${movie.title} (${movie.releaseDate!.year})',
             movie.genres.map((genre) => genre.name).join(', '),
             player.state.position,
             data.$2,

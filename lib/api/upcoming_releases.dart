@@ -115,11 +115,9 @@ class UpcomingReleases {
           .map((title) async {
             try {
               final movie = await TMDB.movie(title.tmdbId);
-              final day = DateTime(
-                movie.releaseDate.year,
-                movie.releaseDate.month,
-                movie.releaseDate.day,
-              );
+              final release = movie.releaseDate;
+              if (release == null) return;
+              final day = DateTime(release.year, release.month, release.day);
               if (day.isBefore(today) || day.isAfter(cutoff)) return;
               final path = movie.backdropPath ?? movie.posterPath;
               found.add(

@@ -1,10 +1,9 @@
+import 'package:petal/widgets/overview/overview_hero.dart';
+import 'package:petal/widgets/overview/overview_details.dart';
 import 'package:petal/utils/taste_match.dart';
-import 'package:petal/widgets/overview/overview_hero_shade.dart';
-import 'package:petal/widgets/home/featured_title.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
-import 'package:petal/widgets/overview/overview_platform_badge.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:petal/widgets/ios/ios_context_menu.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
@@ -14,7 +13,6 @@ import 'package:petal/utils/show_playback.dart';
 import 'package:petal/utils/app_notifications.dart';
 import 'package:petal/api/download_manager.dart';
 import 'package:petal/widgets/connection_error_view.dart';
-import 'package:petal/widgets/media/media_artwork.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -25,7 +23,6 @@ import 'package:petal/models/episode.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/tmdb/tmdb_season.dart';
 import 'package:petal/models/tmdb/tmdb_show.dart';
-import 'package:petal/theme/app_typography.dart';
 import 'package:petal/utils/media_formatting.dart';
 import 'package:petal/widgets/overview/trailers_shelf.dart';
 import 'package:petal/widgets/overview/cast_card.dart';
@@ -94,10 +91,11 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
   Future<void> _updatePlaybackTarget(TmdbShow details) async {
     final revision = ++_targetRevision;
     final profile = BackendApi.profileCacheKey;
-    if (mounted) setState(() {
-      _playbackReady = false;
-      _targetFailed = false;
-    });
+    if (mounted)
+      setState(() {
+        _playbackReady = false;
+        _targetFailed = false;
+      });
     try {
       final target = await ShowPlayback.resolve(
         show: details,
@@ -105,8 +103,10 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
         nextUp: [...BackendCache.continueWatching.value],
         loadSeason: (number) => TMDB.tvSeason(details.id, number),
       );
-      if (!mounted || revision != _targetRevision ||
-          profile != BackendApi.profileCacheKey) return;
+      if (!mounted ||
+          revision != _targetRevision ||
+          profile != BackendApi.profileCacheKey)
+        return;
       final next = target.episode;
       setState(() {
         _hasAiredEpisode = next != null;
@@ -115,7 +115,8 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
         if (next != null) episode = next;
         // Don't reset a season the viewer chose, or an active episode search
         // when the next episode advances within the same season.
-        if (!_pickedSeason && next != null &&
+        if (!_pickedSeason &&
+            next != null &&
             next.seasonNumber != _selectedSeasonNumber &&
             details.seasons.any((s) => s.seasonNumber == next.seasonNumber)) {
           _selectedSeasonNumber = next.seasonNumber;
@@ -123,7 +124,8 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
         }
       });
     } catch (error) {
-      if (mounted && revision == _targetRevision &&
+      if (mounted &&
+          revision == _targetRevision &&
           profile == BackendApi.profileCacheKey) {
         setState(() => _targetFailed = true);
       }
@@ -137,14 +139,20 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
     final restarting = _rewatch;
     setState(() => _startingPlayback = true);
     try {
-      if (restarting) await HistoryActions.startTitleRewatch(show.id, MediaType.show);
+      if (restarting)
+        await HistoryActions.startTitleRewatch(show.id, MediaType.show);
       if (!mounted || profile != BackendApi.profileCacheKey) return;
-      await context.push(selectSource
-        ? '/streams?show=${show.id}&s=${target.seasonNumber}&e=${target.episodeNumber}'
-        : '/player?media=${show.id}&s=${target.seasonNumber}&e=${target.episodeNumber}');
+      await context.push(
+        selectSource
+            ? '/streams?show=${show.id}&s=${target.seasonNumber}&e=${target.episodeNumber}'
+            : '/player?media=${show.id}&s=${target.seasonNumber}&e=${target.episodeNumber}',
+      );
     } catch (error) {
-      if (mounted) AppNotifications.sendNotification(
-        const Text('Could not start playback'), Text(HistoryActions.errorMessage(error)));
+      if (mounted)
+        AppNotifications.sendNotification(
+          const Text('Could not start playback'),
+          Text(HistoryActions.errorMessage(error)),
+        );
     } finally {
       if (mounted) setState(() => _startingPlayback = false);
     }
@@ -175,8 +183,12 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
     setState(() => _queueingDownloads = true);
     try {
       final numbers = wholeShow!
-          ? (show.seasons.where((s) => s.seasonNumber > 0)
-              .map((s) => s.seasonNumber).toSet().toList()..sort())
+          ? (show.seasons
+                .where((s) => s.seasonNumber > 0)
+                .map((s) => s.seasonNumber)
+                .toSet()
+                .toList()
+              ..sort())
           : [selectedSeason];
       final now = DateTime.now();
       var queued = 0;
@@ -184,27 +196,36 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
         final season = number == selectedSeason && seasonFuture != null
             ? await seasonFuture
             : await TMDB.tvSeason(show.id, number);
-        final aired = season.episodes.where((e) =>
-          e.airDate != null && !e.airDate!.isAfter(now))
-            .map((e) => e.episodeNumber).toList();
+        final aired = season.episodes
+            .where((e) => e.airDate != null && !e.airDate!.isAfter(now))
+            .map((e) => e.episodeNumber)
+            .toList();
         if (aired.isEmpty) continue;
         await DownloadManager.enqueueSeason(
-          tmdbId: show.id, showName: show.name,
-          season: number, episodes: aired,
+          tmdbId: show.id,
+          showName: show.name,
+          season: number,
+          episodes: aired,
         );
         queued += aired.length;
       }
       if (!mounted) return;
       if (queued == 0) {
         AppNotifications.sendNotification(
-          const Text('No aired episodes'), const Text('Nothing to download yet.'));
+          const Text('No aired episodes'),
+          const Text('Nothing to download yet.'),
+        );
       } else {
         context.push('/downloads');
       }
     } catch (_) {
-      if (mounted) AppNotifications.sendNotification(
-        const Text('Could not finish queuing downloads'),
-        const Text('Episodes already queued will remain in Downloads. Please try again.'));
+      if (mounted)
+        AppNotifications.sendNotification(
+          const Text('Could not finish queuing downloads'),
+          const Text(
+            'Episodes already queued will remain in Downloads. Please try again.',
+          ),
+        );
     } finally {
       if (mounted) setState(() => _queueingDownloads = false);
     }
@@ -239,7 +260,8 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
       // Browsing does not depend on the separate progress and next-up requests.
       if (!_pickedSeason && details.seasons.isNotEmpty) {
         setState(() {
-          _selectedSeasonNumber = details.mainSeasons.firstOrNull?.seasonNumber ??
+          _selectedSeasonNumber =
+              details.mainSeasons.firstOrNull?.seasonNumber ??
               details.seasons.first.seasonNumber;
           _season = TMDB.tvSeason(details.id, _selectedSeasonNumber);
         });
@@ -296,197 +318,132 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
             controller: scrollController,
             slivers: [
               SliverToBoxAdapter(
-                child: SizedBox(
-                  height: 300,
-                  width: double.infinity,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      MediaArtwork(
-                        imageUrl: show?.backdropUrl,
-                        isLoading: loading,
-                      ),
-                      const OverviewHeroShade(),
-                      if (show != null)
-                        OverviewPlatformBadge(tmdbId: show.id, type: MediaType.show),
-                      Positioned(
-                        bottom: 100,
-                        left: 24,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: 200,
-                            maxHeight: 80,
+                child: OverviewHero(
+                  type: MediaType.show,
+                  id: show?.id,
+                  title: show?.name,
+                  backdrop: show?.backdropUrl,
+                  logo: show?.images?.preferredLogo?.url,
+                  actions: OverviewHeroActions(
+                    mediaType: MediaType.show,
+                    tmdbId: _resolvedTmdbId,
+                    show: show,
+                    title: show?.name,
+                    play: PetalContextMenu(
+                      items: [
+                        MenuButton(
+                          trailing: const MenuShortcut(
+                            activator: SingleActivator(
+                              LogicalKeyboardKey.bracketLeft,
+                              control: true,
+                            ),
                           ),
-                          child: show == null ? const SizedBox.shrink() : FeaturedTitle(
-                            title: show.name, logo: show.images?.preferredLogo?.url ?? '',
-                            style: const TextStyle(color: Colors.white,
-                              fontSize: 30, height: 1.06, fontWeight: FontWeight.w800),
-                          ),
-
+                          onPressed: (_) {
+                            if (show != null &&
+                                _playbackReady &&
+                                _hasAiredEpisode) {
+                              _playShow(show, selectSource: true);
+                            }
+                          },
+                          child: const Text('Select Source'),
                         ),
-                      ),
-                      OverviewHeroActions(
-                        mediaType: MediaType.show,
-                        tmdbId: _resolvedTmdbId,
-                        show: show,
-                        title: show?.name,
-                        play: PetalContextMenu(
-                          items: [
-                            MenuButton(
-                              trailing: const MenuShortcut(
-                                activator: SingleActivator(
-                                  LogicalKeyboardKey.bracketLeft,
-                                  control: true,
-                                ),
-                              ),
-                              onPressed: (_) {
-                                if (show != null && _playbackReady && _hasAiredEpisode) {
-                                  _playShow(show, selectSource: true);
-                                }
-                              },
-                              child: const Text('Select Source'),
-                            ),
-                          ],
-                          child: Skeleton.keep(
-                            child: PetalButton.primary(
-                              onPressed: show != null && _targetFailed
-                                  ? () => _updatePlaybackTarget(show)
-                                  : show != null && _playbackReady && _hasAiredEpisode && !_startingPlayback
-                                  ? () => _playShow(show)
-                                  : null,
-                              child: Row(
-                                spacing: 8,
-                                children: [
-                                  Icon(_targetFailed ? LucideIcons.refreshCw : LucideIcons.play),
-                                  Text(
-                                    style: TextStyle(
-                                      fontSize: AppTypography.bodySize,
-                                    ),
-                                    _targetFailed ? 'Retry playback'
-                                        : !_playbackReady ? 'Finding next episode…'
-                                        : !_hasAiredEpisode ? 'No aired episodes'
-                                        : '${_rewatch ? 'Rewatch ' : ''}S${episode.seasonNumber}:E${episode.episodeNumber}',
-                                  ),
-                                ],
-                              ),
-                            ),
+                      ],
+                      child: Skeleton.keep(
+                        child: PetalButton.primary(
+                          onPressed: show != null && _targetFailed
+                              ? () => _updatePlaybackTarget(show)
+                              : show != null &&
+                                    _playbackReady &&
+                                    _hasAiredEpisode &&
+                                    !_startingPlayback
+                              ? () => _playShow(show)
+                              : null,
+                          leading: Icon(
+                            _targetFailed
+                                ? LucideIcons.refreshCw
+                                : LucideIcons.play,
+                            size: 18,
+                          ),
+                          child: Text(
+                            style: TextStyle(fontSize: 16),
+                            _targetFailed
+                                ? 'Retry playback'
+                                : !_playbackReady
+                                ? 'Finding next episode…'
+                                : !_hasAiredEpisode
+                                ? 'No aired episodes'
+                                : '${_rewatch ? 'Rewatch ' : ''}S${episode.seasonNumber} · E${episode.episodeNumber}',
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
-                    16, 16, 16,
-                    16 + (TvLayout.isCompact(context) ? DockClearance.of(context) : 16),
+                    16,
+                    16,
+                    16,
+                    16 +
+                        (TvLayout.isCompact(context)
+                            ? DockClearance.of(context)
+                            : 16),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (show != null && show.voteAverage > 0)
-                            Text(
-                              'TMDB ${show.voteAverage.toStringAsFixed(1)}/10',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: AppTypography.labelSize,
-                              ),
-                            ),
-                          Text(
-                            show?.firstAirDate.split('-').firstOrNull ?? '2001',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.foreground,
-                              fontSize: AppTypography.labelSize,
-                            ),
-                          ),
-                          if (seasonCount > 0) Text(
-                            "$seasonCount ${seasonCount == 1 ? "Season" : "Seasons"}",
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.foreground,
-                              fontSize: AppTypography.labelSize,
-                            ),
-                          ),
-                          if (show == null ||
-                              (show.episodeRunTime.firstOrNull ?? show.lastEpisodeToAir?.runtime ?? 0) > 0)
-                            Text(
-                              MediaFormatting.formatRuntime(
-                                show == null ? 20 : show.episodeRunTime.firstOrNull ??
-                                  show.lastEpisodeToAir?.runtime ?? 0,
-                              ),
-                              style: TextStyle(color: Theme.of(context).colorScheme.foreground, fontSize: AppTypography.labelSize),
-                            ),
-                          if (show != null && show.status.trim().isNotEmpty)
-                            Text(show.status,
-                              style: TextStyle(color: Theme.of(context).colorScheme.mutedForeground,
-                                fontSize: AppTypography.labelSize)),
-                        ],
-                      ),
-                      if (show?.tagline != null &&
-                          show!.tagline.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          show.tagline,
-                          style: TextStyle(
-                            fontSize: AppTypography.bodySize,
-                            fontStyle: FontStyle.italic,
-                            color: Theme.of(context).colorScheme.mutedForeground,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 20),
-                      Text(
-                        show?.overview ?? 'Show overview...',
-                        style: TextStyle(
-                          fontSize: AppTypography.bodySize,
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      if (show != null && show.genres.isNotEmpty)
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final genre in show.genres)
-                              Chip(child: Text(genre.name,
-                                style: TextStyle(fontSize: AppTypography.labelSize))),
-                          ],
-                        ),
                       if (show != null)
-                        TitleAffinity(target: TasteTitle.show(show)),
-                      const SizedBox(height: 32),
-                      if (show != null && show.seasons.isNotEmpty) ...[
-                        Row(
-                          children: [
-                            Expanded(child: const Text('Episodes').h4),
-                            Semantics(
-                              label: 'Download episodes',
-                              button: true,
-                              child: glass.GlassButton.custom(
-                                width: 44, height: 44, useOwnLayer: true,
-                                style: glass.GlassButtonStyle.transparent,
-                                enabled: !_queueingDownloads,
-                                onTap: () => _chooseDownloads(show),
-                                child: _queueingDownloads
-                                    ? const PetalActivityIndicator(size: 18)
-                                    : const Icon(LucideIcons.download, size: 19),
+                        OverviewDetails(
+                          facts: [
+                            if (DateTime.tryParse(show.firstAirDate)
+                                case final date?)
+                              '${date.year}',
+                            if (seasonCount > 0)
+                              '$seasonCount ${seasonCount == 1 ? 'season' : 'seasons'}',
+                            if ((show.episodeRunTime.firstOrNull ??
+                                    show.lastEpisodeToAir?.runtime ??
+                                    0) >
+                                0)
+                              MediaFormatting.formatRuntime(
+                                show.episodeRunTime.firstOrNull ??
+                                    show.lastEpisodeToAir!.runtime,
                               ),
-                            ),
+                            if (show.status.trim().isNotEmpty) show.status,
                           ],
+                          overview: show.overview,
+                          tagline: show.tagline,
+                          genres: show.genres.map((g) => g.name).toList(),
+                          rating: show.voteAverage,
+                          affinity: TitleAffinity(
+                            target: TasteTitle.show(show),
+                          ),
+                          onSource: _playbackReady && _hasAiredEpisode
+                              ? () => _playShow(show, selectSource: true)
+                              : null,
+                          onDownload: show.seasons.isEmpty
+                              ? null
+                              : () => _chooseDownloads(show),
+                          downloading: _queueingDownloads,
                         ),
+                      if (show != null && show.seasons.isNotEmpty) ...[
+                        const SizedBox(height: 24),
+                        const Text(
+                          'Episodes',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
                         SeasonDropdown(
                           tvShow: show,
                           selectedSeason: show.seasons.firstWhereOrNull(
                             (s) => s.seasonNumber == _selectedSeasonNumber,
                           ),
-                          onSeasonChanged: (season) => _selectSeason(season.seasonNumber),
+                          onSeasonChanged: (season) =>
+                              _selectSeason(season.seasonNumber),
                         ),
                         const SizedBox(height: 12),
                         SeasonEpisodes(
@@ -498,41 +455,51 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                         const SizedBox(height: 28),
                       ],
                       TrailersShelf(videos: show?.videos?.results ?? const []),
-                      if (loading || (recommendations?.isNotEmpty ?? false)) ...[
-                      const SizedBox(height: 20),
-                      Skeleton.keep(
-                        child: Text(
-                          style: TextStyle(fontSize: AppTypography.h4Size),
-                          'More Like This',
-                        ).h4,
-                      ),
-                      const SizedBox(height: 12),
-                      PosterCardShelf(
-                        itemCount: recommendations?.length ?? 10,
-                        itemBuilder: (context, i) => ShowRecommendationCard(show: recommendations?[i]),
-                      ),
+                      if (loading ||
+                          (recommendations?.isNotEmpty ?? false)) ...[
+                        const SizedBox(height: 20),
+                        Skeleton.keep(
+                          child: Text(
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            'More Like This',
+                          ).h4,
+                        ),
+                        const SizedBox(height: 12),
+                        PosterCardShelf(
+                          itemCount: recommendations?.length ?? 10,
+                          itemBuilder: (context, i) =>
+                              ShowRecommendationCard(show: recommendations?[i]),
+                        ),
                       ],
                       if (loading || (cast?.isNotEmpty ?? false)) ...[
-                      const SizedBox(height: 28),
-                      Skeleton.keep(
-                        child: Text(
-                          style: TextStyle(fontSize: AppTypography.h4Size),
-                          'Cast',
-                        ).h4,
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        height: 84 + MediaQuery.textScalerOf(context).scale(36),
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: cast != null ? cast.length : 3,
-                          separatorBuilder: (_, _) => const SizedBox(width: 12),
-                          itemBuilder: (context, i) => CastCard(
-                            fallbackIcon: LucideIcons.userRound,
-                            member: cast != null ? cast[i] : null,
+                        const SizedBox(height: 28),
+                        Skeleton.keep(
+                          child: Text(
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            'Cast',
+                          ).h4,
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          height:
+                              84 + MediaQuery.textScalerOf(context).scale(36),
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: cast != null ? cast.length : 3,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 12),
+                            itemBuilder: (context, i) => CastCard(
+                              fallbackIcon: LucideIcons.userRound,
+                              member: cast != null ? cast[i] : null,
+                            ),
                           ),
                         ),
-                      ),
                       ],
                       if (_resolvedTmdbId != null) ...[
                         const SizedBox(height: 8),
