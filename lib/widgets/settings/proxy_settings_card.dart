@@ -72,49 +72,45 @@ class _ProxySettingsCardState extends State<ProxySettingsCard> {
               onChanged: QueryProxy.setEnabled,
             ),
           ),
-          if (proxyOn) ...[
-            const Text(
-              'Proxy URL',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            PetalTextField(
-              controller: _controller,
-              placeholder: Text(QueryProxy.defaultUrl),
-              enabled: !_saving,
-              keyboardType: TextInputType.url,
-              onSubmitted: _save,
-              onChanged: (_) {
-                if (_error != null) setState(() => _error = null);
-              },
-            ),
-            if (_error != null)
-              Text(
-                _error!,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.destructive,
-                ),
+          const Text(
+            'Proxy URL',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          PetalTextField(
+            controller: _controller,
+            placeholder: Text(QueryProxy.defaultUrl),
+            enabled: !_saving,
+            keyboardType: TextInputType.url,
+            onSubmitted: _save,
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+          ),
+          if (_error != null)
+            Text(
+              _error!,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.destructive,
               ),
-            const Text(
-              'Use {url} to place the request URL in a custom proxy address.',
             ),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                PetalButton.outline(
-                  onPressed: _saving
-                      ? null
-                      : () => _save(QueryProxy.defaultUrl),
-                  child: const Text('Restore default'),
-                ),
-                PetalButton.primary(
-                  onPressed: _saving ? null : () => _save(_controller.text),
-                  child: Text(_saving ? 'Saving…' : 'Save URL'),
-                ),
-              ],
-            ),
-          ],
+          const Text(
+            'Use {url} to place the request URL in a custom proxy address.',
+          ),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              PetalButton.outline(
+                onPressed: _saving ? null : () => _save(QueryProxy.defaultUrl),
+                child: const Text('Restore default'),
+              ),
+              PetalButton.primary(
+                onPressed: _saving ? null : () => _save(_controller.text),
+                child: Text(_saving ? 'Saving…' : 'Save URL'),
+              ),
+            ],
+          ),
         ],
       ),
     ),

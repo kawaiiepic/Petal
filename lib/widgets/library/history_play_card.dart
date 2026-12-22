@@ -188,7 +188,9 @@ class _HistoryPlayCardState extends State<HistoryPlayCard> {
                             Text(
                               plays.length == 1
                                   ? historyTime(context, date)
-                                  : 'Last at ${historyTime(context, date)}',
+                                  : play.episode == null
+                                  ? 'Last at ${historyTime(context, date)}'
+                                  : 'Latest · ${_label(play)} · ${historyTime(context, date)}',
                               style: muted,
                             ),
                         ],

@@ -23,6 +23,7 @@ void main() {
     );
     addTearDown(() => auth.setLoggedIn(null));
     final writes = <String>[];
+    final cursors = <String?>[];
     const alex = {'id': 'alex', 'name': 'Alex', 'following': false};
     BackendApi.dio = Dio()
       ..httpClientAdapter = (RecordingAdapter()
@@ -34,6 +35,14 @@ void main() {
                 alex,
                 {'id': 'me', 'name': 'Me'},
               ],
+            });
+          }
+          if (request.path.endsWith('/track/states/alex')) {
+            final cursor = request.queryParameters['cursor'] as String?;
+            cursors.add(cursor);
+            return jsonBody({
+              'result': [],
+              if (cursor == null) 'next_cursor': 'next',
             });
           }
           if (request.path.endsWith('/social/profiles/alex')) {
@@ -86,6 +95,7 @@ void main() {
     await tester.tap(find.text('Alex'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, '/profile/alex');
+    expect(cursors, [null, 'next']);
     expect(find.text('Following'), findsOneWidget);
     await tester.tap(find.text('Following'));
     await tester.pumpAndSettle();

@@ -9,11 +9,13 @@ class SocialAvatar extends StatelessWidget {
     required this.name,
     this.avatar,
     this.size = 44,
+    this.foreground,
   });
 
   final String name;
   final String? avatar;
   final double size;
+  final Color? foreground;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +43,7 @@ class SocialAvatar extends StatelessWidget {
           initials,
           textScaler: TextScaler.noScaling,
           style: TextStyle(
-            color: accent,
+            color: foreground ?? accent,
             fontSize: size * .35,
             fontWeight: FontWeight.w700,
           ),

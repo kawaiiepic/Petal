@@ -114,6 +114,7 @@ void main() {
     await tester.pump();
     expect(find.byType(IosNavigationDock), findsNothing);
     expect(focus.hasFocus, isTrue);
+    expect(find.bySemanticsLabel('Search filters').hitTestable(), findsOneWidget);
     expect(tester.widget<EditableText>(input).controller.text, 'Eleanor');
     tester.view.resetViewInsets();
     await tester.pump();

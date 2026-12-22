@@ -165,6 +165,7 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
         final episode = snapshot.hasData
             ? snapshot.data![1] as TmdbEpisode
             : null;
+        final upcoming = episode?.isUpcoming ?? false;
         final still = episode?.stillPath;
         final backdrop = show?.backdropPath;
         final imagePath = (still != null && still.isNotEmpty)
@@ -178,22 +179,30 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
             UserLibrary.pendingWatched,
           ]),
           builder: (context, _) => PetalContextMenu(
-            items: [
-              MenuButton(
-                leading: const Icon(LucideIcons.check),
-                child: Text(
-                  UserLibrary.isChangingWatched(widget.tmdbId, MediaType.show)
-                      ? 'Saving show watch status…'
-                      : _watched
-                      ? 'Mark as Unwatched'
-                      : 'Mark as Watched',
-                ),
-                onPressed:
-                    UserLibrary.isChangingWatched(widget.tmdbId, MediaType.show)
-                    ? null
-                    : (_) => _toggleWatched(),
-              ),
-            ],
+            items: upcoming || loading
+                ? const []
+                : [
+                    MenuButton(
+                      leading: const Icon(LucideIcons.check),
+                      child: Text(
+                        UserLibrary.isChangingWatched(
+                              widget.tmdbId,
+                              MediaType.show,
+                            )
+                            ? 'Saving show watch status…'
+                            : _watched
+                            ? 'Mark as Unwatched'
+                            : 'Mark as Watched',
+                      ),
+                      onPressed:
+                          UserLibrary.isChangingWatched(
+                            widget.tmdbId,
+                            MediaType.show,
+                          )
+                          ? null
+                          : (_) => _toggleWatched(),
+                    ),
+                  ],
             child: Container(
               color: Theme.of(context).colorScheme.background,
               child: CustomScrollView(
@@ -274,7 +283,7 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
                                       'S${widget.season} · E${widget.episode}',
                                       if (episode != null)
                                         _runtime(episode.runtime),
-                                      if (episode?.airDate != null)
+                                      if (episode?.airDate != null && !upcoming)
                                         _date(episode!.airDate),
                                     ]
                                     .where((part) => part.isNotEmpty)
@@ -316,54 +325,74 @@ class _EpisodeDetailPageState extends State<EpisodeDetailPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 16,
                         children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              EpisodeActionMenu(
-                                tmdbId: widget.tmdbId,
-                                season: widget.season,
-                                episode: widget.episode,
-                                builder: (context, watched, busy, play) =>
-                                    PetalButton.primary(
-                                      onPressed: snapshot.hasData && !busy
-                                          ? play
-                                          : null,
-                                      leading: const Icon(
-                                        LucideIcons.play,
-                                        size: 18,
-                                      ),
-                                      child: Text(
-                                        busy
-                                            ? 'Starting…'
-                                            : watched
-                                            ? 'Rewatch'
-                                            : 'Play',
-                                      ),
+                          if (upcoming)
+                            Row(
+                              spacing: 10,
+                              children: [
+                                Icon(
+                                  LucideIcons.calendar,
+                                  size: 20,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    'Airs ${episode!.releaseLabel}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
                                     ),
-                              ),
-                              PetalButton.secondary(
-                                onPressed: snapshot.hasData
-                                    ? () => _openSourcePicker()
-                                    : null,
-                                leading: const Icon(
-                                  LucideIcons.server,
-                                  size: 18,
+                                  ),
                                 ),
-                                child: const Text('Source'),
-                              ),
-                              PetalButton.secondary(
-                                onPressed: snapshot.hasData
-                                    ? () => _openSourcePicker(download: true)
-                                    : null,
-                                leading: const Icon(
-                                  LucideIcons.download,
-                                  size: 18,
+                              ],
+                            )
+                          else
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                EpisodeActionMenu(
+                                  tmdbId: widget.tmdbId,
+                                  season: widget.season,
+                                  episode: widget.episode,
+                                  builder: (context, watched, busy, play) =>
+                                      PetalButton.primary(
+                                        onPressed: snapshot.hasData && !busy
+                                            ? play
+                                            : null,
+                                        leading: const Icon(
+                                          LucideIcons.play,
+                                          size: 18,
+                                        ),
+                                        child: Text(
+                                          busy
+                                              ? 'Starting…'
+                                              : watched
+                                              ? 'Rewatch'
+                                              : 'Play',
+                                        ),
+                                      ),
                                 ),
-                                child: const Text('Download'),
-                              ),
-                            ],
-                          ),
+                                PetalButton.secondary(
+                                  onPressed: snapshot.hasData
+                                      ? () => _openSourcePicker()
+                                      : null,
+                                  leading: const Icon(
+                                    LucideIcons.server,
+                                    size: 18,
+                                  ),
+                                  child: const Text('Source'),
+                                ),
+                                PetalButton.secondary(
+                                  onPressed: snapshot.hasData
+                                      ? () => _openSourcePicker(download: true)
+                                      : null,
+                                  leading: const Icon(
+                                    LucideIcons.download,
+                                    size: 18,
+                                  ),
+                                  child: const Text('Download'),
+                                ),
+                              ],
+                            ),
                           if ((episode?.overview ?? '').isNotEmpty)
                             Text(
                               episode!.overview,

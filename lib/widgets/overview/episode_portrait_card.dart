@@ -20,8 +20,9 @@ class EpisodePortraitCard extends StatelessWidget {
     final label = 'S${episode.seasonNumber} · E${episode.episodeNumber}';
     final image = episode.stillUrl ??
         (fallbackImage == null ? null : 'https://image.tmdb.org/t/p/w342$fallbackImage');
-    final future = episode.airDate?.isAfter(DateTime.now()) ?? false;
+    final future = episode.isUpcoming;
     return EpisodeActionMenu(
+      upcoming: future,
       tmdbId: tmdbId,
       season: episode.seasonNumber,
       episode: episode.episodeNumber,

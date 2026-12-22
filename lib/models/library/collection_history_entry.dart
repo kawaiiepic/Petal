@@ -6,7 +6,8 @@ import 'package:petal/models/watch_history/watch_history_item.dart';
 class CollectionHistoryEntry {
   final WatchHistoryItem item;
   final Object? metadata;
-  const CollectionHistoryEntry({required this.item, this.metadata});
+  final bool metadataUnavailable;
+  const CollectionHistoryEntry({required this.item, this.metadata, this.metadataUnavailable = false});
 
   int? get episodeCount {
     final show = metadata;

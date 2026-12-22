@@ -1,3 +1,4 @@
+import 'package:petal/widgets/library/history_dates.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/collection_metadata.dart';
@@ -53,7 +54,11 @@ class _PublicHistoryCardState extends State<PublicHistoryCard> {
             const SizedBox(height: 6),
             Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            Text(episode == null ? 'Movie' : 'S${episode.season} · E${episode.episode}',
+            Text([
+              if (episode != null) 'S${episode.season} · E${episode.episode}',
+              if (play.date != null) historyDayLabel(context, play.date!.toLocal())
+              else if (episode == null) 'Movie',
+            ].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.mutedForeground)),
           ]),
         );

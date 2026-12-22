@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/confirm_change.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/offline_progress_sync.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -30,6 +31,23 @@ class _OfflineSyncCardState extends State<OfflineSyncCard> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Future<void> _changeSync(bool enabled) async {
+    final sync = OfflineProgressSync.instance;
+    final count = sync.pending;
+    if (!enabled && count > 0) {
+      final discard = await confirmChange(
+        context,
+        title: 'Turn off offline sync?',
+        message:
+            'This will discard $count unsynced ${count == 1 ? 'update' : 'updates'} across profiles on this device.',
+        cancel: 'Keep sync on',
+        confirm: 'Discard and turn off',
+      );
+      if (!mounted || !discard) return;
+    }
+    await _run(() => sync.setEnabled(enabled));
+  }
+
   @override
   Widget build(BuildContext context) {
     final sync = OfflineProgressSync.instance;
@@ -52,9 +70,7 @@ class _OfflineSyncCardState extends State<OfflineSyncCard> {
                   ),
                   PetalSwitch(
                     value: sync.enabled,
-                    onChanged: _busy
-                        ? null
-                        : (v) => _run(() => sync.setEnabled(v)),
+                    onChanged: _busy ? null : _changeSync,
                   ),
                 ],
               ),

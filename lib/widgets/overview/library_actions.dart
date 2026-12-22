@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/rating_menu.dart';
 import 'package:petal/api/backend/backend_cache.dart';
 import 'package:petal/api/user_library.dart';
 import 'package:petal/models/library/title_rating.dart';
@@ -65,13 +66,13 @@ class LibraryActions extends StatelessWidget {
             };
             return LibraryActionButton(
               label: switch (rating) {
-                TitleRating.none => 'Like',
-                TitleRating.like => 'Change like to love',
-                TitleRating.love => 'Clear rating',
+                TitleRating.none => 'Rate this title',
+                TitleRating.like => 'Liked. Change rating',
+                TitleRating.love => 'Loved. Change rating',
               },
               icon: icon,
               active: rating != TitleRating.none,
-              onTap: () => UserLibrary.cycleRating(tmdbId, mediaType),
+              onTap: () => chooseRating(context, tmdbId, mediaType, title),
             );
           },
         ),

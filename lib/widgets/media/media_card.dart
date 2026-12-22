@@ -1,3 +1,4 @@
+import 'package:petal/widgets/media/rating_menu.dart';
 import 'package:petal/api/history_actions.dart';
 import 'package:petal/widgets/media/media_progress_bar.dart';
 import 'package:petal/widgets/media/media_artwork_placeholder.dart';
@@ -419,7 +420,9 @@ class _MediaCardState extends State<MediaCard> {
             child: const Text('Rate'),
             onPressed: (_) => _run(
               () => _libraryAction(
-                (id) => UserLibrary.cycleRating(id, target.type),
+                (id) async {
+                  if (mounted) await chooseRating(context, id, target.type, widget.label);
+                },
               ),
             ),
           ),

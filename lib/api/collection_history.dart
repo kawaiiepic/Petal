@@ -43,7 +43,11 @@ Future<List<CollectionHistoryEntry>> loadCollectionHistory(
         entries[index] = CollectionHistoryEntry(item: item, metadata: metadata);
       } catch (_) {
         // A failed metadata lookup still gets a visible, usable card.
-        entries[index] = CollectionHistoryEntry(item: item);
+        entries[index] = CollectionHistoryEntry(
+          item: item,
+          metadata: entries[index].metadata,
+          metadataUnavailable: true,
+        );
       }
       publish();
     }

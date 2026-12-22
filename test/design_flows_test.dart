@@ -33,6 +33,7 @@ void main() {
       mediaType: MediaType.movie,
       completion: 1,
       updatedAt: day,
+      watchedAt: day,
     ),
     WatchHistoryItem(
       tmdbId: 42,

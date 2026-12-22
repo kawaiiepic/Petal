@@ -1,3 +1,4 @@
+import 'package:petal/widgets/ios/confirm_change.dart';
 import 'package:flutter/widgets.dart' as fw;
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/home_layout.dart';
@@ -188,7 +189,15 @@ class _HomeCustomizationPageState extends State<HomeCustomizationPage> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
                 child: PetalButton.outline(
-                  onPressed: () => _save(layout.reset()),
+                  onPressed: () async {
+                    final restore = await confirmChange(
+                      context,
+                      title: 'Restore the default Home layout?',
+                      message: 'This will replace your section order and visibility settings.',
+                      confirm: 'Restore',
+                    );
+                    if (mounted && restore) _save(layout.reset());
+                  },
                   child: const Text('Restore defaults'),
                 ),
               ),

@@ -120,6 +120,7 @@ void main() {
       contains('2026'),
     );
     expect(find.text('2 plays'), findsOneWidget);
+    expect(find.textContaining('Latest · S1 · E2'), findsOneWidget);
     await tester.tap(find.text('2 episodes'));
     await tester.pumpAndSettle();
     expect(find.text('S1 · E2'), findsOneWidget);

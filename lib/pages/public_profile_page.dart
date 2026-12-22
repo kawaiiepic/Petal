@@ -1,4 +1,3 @@
-import 'package:petal/api/api.dart';
 import 'package:petal/widgets/ios/petal_status.dart';
 import 'package:petal/widgets/ios/petal_filters.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
@@ -84,19 +83,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
         _error = null;
       });
       try {
-        final response = await BackendApi.dio.get(
-          '${Api.ServerUrl}/track/states/$id',
-        );
-        final rows = response.data['result'] as List? ?? const [];
-        final history = groupWatchHistory(
-          rows
-              .map(
-                (e) => WatchHistoryItem.fromJson(
-                  Map<String, dynamic>.from(e as Map),
-                ),
-              )
-              .toList(),
-        );
+        final history = groupWatchHistory(await BackendApi.historyForProfile(id));
         if (!mounted || generation != _generation) return;
         setState(() {
           _history = history;

@@ -106,6 +106,7 @@ void main() {
         return jsonBody({
           'id': 42,
           'name': 'Example',
+          if (request.uri.toString().contains('999')) 'air_date': '2099-05-01',
           'season_number': 2,
           'episode_number': 3,
           'overview': '',
@@ -148,6 +149,21 @@ void main() {
     expect(data['completion'], 1);
     expect(data['season'], 2);
     expect(data['episode'], 3);
+    await tester.pumpWidget(
+      harness(
+        const EpisodeDetailPage(
+          key: ValueKey('upcoming'),
+          tmdbId: 999,
+          season: 2,
+          episode: 4,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Airs May 1, 2099'), findsOneWidget);
+    for (final action in ['Play', 'Rewatch', 'Download', 'Source']) {
+      expect(find.text(action), findsNothing);
+    }
     await tester.pumpWidget(const SizedBox.shrink());
     BackendApi.authState.setLoggedIn(null);
   });

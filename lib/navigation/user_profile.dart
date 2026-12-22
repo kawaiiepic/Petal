@@ -99,6 +99,7 @@ class _UserProfileState extends State<UserProfile> {
         : SocialAvatar(
             name: profile.name,
             avatar: profile.avatar,
+            foreground: widget.iconColor,
             size: avatarSize,
           );
     final name = Text(

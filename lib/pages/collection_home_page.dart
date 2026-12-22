@@ -37,6 +37,12 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
   MediaType? _mediaFilter;
   final _scroll = ScrollController();
 
+  // Keep titles reachable when a lookup fails without guessing they finished.
+  bool _inProgress(CollectionHistoryEntry entry) =>
+      isWatching(entry.item, tmdbEpisodeCount: entry.episodeCount) ||
+      (entry.metadataUnavailable && entry.episodeCount == null &&
+          entry.item.mediaType == MediaType.show && !isPlanned(entry.item));
+
   bool _matches(MediaType type) => _mediaFilter == null || _mediaFilter == type;
 
   void _setFilter(MediaType? type) {
@@ -93,8 +99,7 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
       final watchlist = UserLibrary.watchlistTitles().where((title) => _matches(title.type)).toList();
       final liked = UserLibrary.ratedTitles().where((title) => _matches(title.type)).toList();
       final entries = _entries.where((e) => _matches(e.item.mediaType));
-      final watching = entries.where((e) =>
-        isWatching(e.item, tmdbEpisodeCount: e.episodeCount)).toList();
+      final watching = entries.where(_inProgress).toList();
       final watched = entries.where((e) =>
         isFinished(e.item, tmdbEpisodeCount: e.episodeCount)).toList();
       final planned = entries.where((e) => isPlanned(e.item)).toList();
@@ -136,8 +141,7 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
   );
 
   bool _hasTitles(CollectionSection section) => switch (section) {
-    CollectionSection.watching => _entries.any((e) =>
-        isWatching(e.item, tmdbEpisodeCount: e.episodeCount)),
+    CollectionSection.watching => _entries.any(_inProgress),
     CollectionSection.watched => _entries.any((e) =>
         isFinished(e.item, tmdbEpisodeCount: e.episodeCount)),
     CollectionSection.planned => _entries.any((e) => isPlanned(e.item)),
