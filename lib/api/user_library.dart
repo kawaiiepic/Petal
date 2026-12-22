@@ -205,17 +205,13 @@ class UserLibrary {
     );
   }
 
-  static Future<void> cycleRating(int tmdbId, MediaType type) async {
+  static Future<void> setRating(int tmdbId, MediaType type, TitleRating nextRating) async {
     final profile = BackendApi.profileCacheKey;
     if (profile == null) return;
     _revision++;
     final key = _id(tmdbId, type);
     final current = ratings.value[key] ?? TitleRating.none;
-    final nextRating = switch (current) {
-      TitleRating.none => TitleRating.like,
-      TitleRating.like => TitleRating.love,
-      TitleRating.love => TitleRating.none,
-    };
+    if (current == nextRating) return;
     ratings.value = {...ratings.value, key: nextRating};
     try {
       await LibraryApi.upsert(
@@ -238,15 +234,7 @@ class UserLibrary {
         const Text('Rating couldn’t be saved'),
         const Text('Check your connection and try again.'),
       );
-      return;
     }
-    if (profile != BackendApi.profileCacheKey) return;
-    final label = switch (nextRating) {
-      TitleRating.like => 'Liked',
-      TitleRating.love => 'Loved',
-      TitleRating.none => 'Rating cleared',
-    };
-    AppNotifications.sendNotification(const Text('Rating'), Text(label));
   }
 
   static Future<void> toggleWatched(

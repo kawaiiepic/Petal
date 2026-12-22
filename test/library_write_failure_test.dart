@@ -35,7 +35,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(UserLibrary.watchlist.value, {'movie:42', 'show:9'});
       expect(find.text('Watchlist change couldn’t be saved'), findsOneWidget);
-      await tester.runAsync(() => UserLibrary.cycleRating(42, MediaType.movie));
+      await tester.runAsync(() => UserLibrary.setRating(42, MediaType.movie, TitleRating.love));
       await tester.pumpAndSettle();
       expect(UserLibrary.ratingFor(42, MediaType.movie), TitleRating.like);
       expect(find.text('Rating couldn’t be saved'), findsOneWidget);
