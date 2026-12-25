@@ -78,15 +78,35 @@ class StreamApi {
     });
   }
 
-  static StreamItem? autoSelectStream(List<StreamItem> streams, {SourceMode mode = SourceMode.automatic, List<String> preferred = const []}) {
+  static StreamItem? autoSelectStream(List<StreamItem> streams, {SourceMode mode = SourceMode.automatic, List<String> preferred = const [], List<String> titles = const []}) {
+    final wanted = titles.map(_normalize).where((t) => t.isNotEmpty).toList();
     StreamItem? best;
     var high = 0;
     for (final stream in streams) {
-      final score = _score(stream, mode, preferred);
+      var score = _score(stream, mode, preferred);
+      // Outweigh quality and remembered-source bonuses, but keep a last resort.
+      if (wanted.isNotEmpty) {
+        final label = ' ${_normalize('${stream.name} ${stream.title}')} ';
+        if (!wanted.any((title) => label.contains(' $title '))) score -= 2000;
+        final file = ' ${_normalize(stream.fileLabel)} ';
+        if (_extras.hasMatch(file) &&
+            !wanted.any((title) => _extras.hasMatch(' $title '))) score -= 2000;
+      }
       if (best == null || score > high) { best = stream; high = score; }
     }
     return best;
   }
+
+  static final _extras = RegExp(
+    r' (specials|previews?|documentary|ncop|nced|creditless|trailer) ',
+  );
+
+  static String _normalize(String text) => text
+      .toLowerCase()
+      .replaceAll(RegExp("['’`]"), '')
+      .replaceAll('&', ' and ')
+      .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true), ' ')
+      .trim();
 
   static int _score(StreamItem s, SourceMode mode, List<String> preferred) {
     int score = 0;

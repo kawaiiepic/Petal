@@ -539,7 +539,10 @@ class DownloadManager {
         final match = StreamApi.autoSelectStream(streams.where((stream) =>
           !stream.external && canSave(stream.url) &&
           (stream.season == null || stream.season == entry.season) &&
-          (stream.episode == null || stream.episode == entry.episode)).toList(), mode: prefs.sourceMode);
+          (stream.episode == null || stream.episode == entry.episode)).toList(), mode: prefs.sourceMode,
+          titles: show
+              ? (entry.season == 0 ? const [] : [(details as dynamic).name as String, (details as dynamic).originalName as String])
+              : [(details as dynamic).title as String, (details as dynamic).originalTitle as String]);
         if (match == null) {
           if (entry.status == DownloadStatus.paused ||
               _removed.contains(entry.id))

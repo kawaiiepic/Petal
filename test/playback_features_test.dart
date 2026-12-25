@@ -90,6 +90,34 @@ void main() {
       expect(choices, [low, high, ext]);
     },
   );
+  test('automatic selection rejects other titles, episodes and extras', () {
+    final addon = source('').addon;
+    StreamItem item(String title, [String name = '1080p']) =>
+        StreamItem.fromJson({
+          'name': name, 'title': title, 'url': 'https://example.com/$title',
+        }, addon);
+    const titles = ['Solo Leveling', '俺だけレベルアップな件'];
+    const pack = 'Solo Leveling - S01E01-E12 [1080p]';
+    final right = item('Solo.Leveling.S01E01.1080p.mkv\n👤 4');
+    final other = item(
+      'SOLO (2016) STAGIONE 01 [WEBDL-HHWEB]\nSolo S01_EP01.mkv\n👤 2',
+      '⚡ 4K Atmos',
+    );
+    final extra = item(
+      '$pack WEB-DL\nSpecials/Solo Leveling Documentary Part 1.mkv\n👤 2',
+      '⚡ 4K',
+    );
+    for (final mode in SourceMode.values) {
+      expect(
+        StreamApi.autoSelectStream([other, extra, right], mode: mode,
+          titles: titles, preferred: EpisodeSources.fingerprint(other)),
+        same(right),
+      );
+    }
+    expect(StreamApi.autoSelectStream([other], titles: titles), same(other));
+    expect(item('Solo Leveling S01 E03 (1080p)').episode, 3);
+    expect(item('$pack\nSolo Leveling S01E05.mkv\n👤 2').episode, 5);
+  });
   test(
     'show preferences remember labels, not signed URLs, scoped by profile',
     () async {

@@ -17,6 +17,32 @@ class StreamItem {
     return host != null && host.isNotEmpty ? host : 'Source';
   }
 
+  /// The actual file's label. Pack names above it can describe other episodes.
+  String get fileLabel => _fileLabel(title);
+
+  static String _fileLabel(String title) {
+    final lines = title
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+    final stats = lines.indexWhere((line) => line.startsWith('👤'));
+    if (stats > 0) return lines[stats - 1];
+    return lines.lastWhere(
+      (line) => _videoFile.hasMatch(line),
+      orElse: () => title,
+    );
+  }
+
+  static final _videoFile = RegExp(
+    r'\.(mkv|mp4|avi|webm|m4v)$',
+    caseSensitive: false,
+  );
+  static final _episodeTag = RegExp(
+    r'S(\d{1,2})[\s._-]*E(\d{1,3})(?!\d)',
+    caseSensitive: false,
+  );
+
   // Optional parsed fields
   final int? season;
   final int? episode;
@@ -60,9 +86,10 @@ class StreamItem {
     int? season;
     int? episode;
 
-    // Try to extract S01E02 pattern from name
-    final regex = RegExp(r'[Ss](\d{1,2})[Ee](\d{1,2})');
-    final match = regex.firstMatch(title);
+    // Prefer the file's own S01E02 tag over the pack's.
+    final match =
+        _episodeTag.firstMatch(_fileLabel(title)) ??
+        _episodeTag.firstMatch(title);
 
     if (match != null) {
       season = int.tryParse(match.group(1)!);

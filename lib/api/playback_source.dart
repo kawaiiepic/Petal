@@ -27,6 +27,16 @@ abstract final class PlaybackSource {
       episode: episode,
       includeExternal: exclude.isEmpty,
     );
+    final List<String> titles;
+    if (episode == null) {
+      final movie = await TMDB.movie(mediaId);
+      titles = [movie.title, movie.originalTitle];
+    } else if (episode.seasonNumber == 0) {
+      titles = const []; // Specials are often released under their own names.
+    } else {
+      final show = await TMDB.tvShow(mediaId);
+      titles = [show.name, show.originalName];
+    }
     return StreamApi.autoSelectStream(
       streams
           .where(
@@ -40,6 +50,7 @@ abstract final class PlaybackSource {
           )
           .toList(),
       mode: prefs.sourceMode,
+      titles: titles,
       preferred: episode == null
           ? const []
           : await EpisodeSources.preferred(profile, mediaId),
