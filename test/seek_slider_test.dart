@@ -157,6 +157,25 @@ void main() {
     },
   );
 
+  testWidgets('resuming does not rebuild the timeline on every frame', (tester) async {
+    final native = FakeSeekPlayer();
+    final player = Player(platformPlayer: native);
+    await tester.pumpWidget(harness(player));
+    native.playing(true);
+    await tester.pump();
+    GlassSlider slider() => tester.widget<GlassSlider>(find.byType(GlassSlider));
+    final resumed = slider();
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(slider(), same(resumed));
+    native.position(const Duration(seconds: 11));
+    await tester.idle();
+    await tester.pump();
+    expect(slider().value, .11);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await player.dispose();
+  });
+
   testWidgets(
     'unknown duration is disabled and duration updates enable seeking safely',
     (tester) async {

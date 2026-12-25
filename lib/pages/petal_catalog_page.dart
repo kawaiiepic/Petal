@@ -385,6 +385,7 @@ class _PetalCatalogPageState extends State<PetalCatalogPage> {
               ),
             Expanded(
               child: CustomScrollView(
+                scrollCacheExtent: PosterCardShelf.prefetch,
                 controller: _scroll,
                 slivers: [
                   if (genre == null)

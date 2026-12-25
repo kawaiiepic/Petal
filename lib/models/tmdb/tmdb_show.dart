@@ -44,7 +44,8 @@ class TmdbShow {
   final String? imdbId;
 
   static const _imageBase = 'https://image.tmdb.org/t/p/w500';
-  static const _backdropBase = 'https://image.tmdb.org/t/p/original';
+  // Originals are often 4K; movie overviews use this size too.
+  static const _backdropBase = 'https://image.tmdb.org/t/p/w1280';
 
   TmdbShow({
     required this.adult,

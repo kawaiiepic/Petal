@@ -51,6 +51,9 @@ Widget harness(
   Future<TmdbEpisode?> future,
   VoidCallback play, {
   bool suppressed = false,
+  int seconds = 45,
+  bool ask = false,
+  VoidCallback? onAutoplay,
   double width = 320,
 }) => ShadcnApp(
   home: Scaffold(
@@ -63,6 +66,9 @@ Widget harness(
           nextEpisode: future,
           playNextEpisode: play,
           suppressed: suppressed,
+          countdownSeconds: seconds,
+          askStillWatching: ask,
+          onAutoplay: onAutoplay,
         ),
       ),
     ),
@@ -70,6 +76,55 @@ Widget harness(
 );
 
 void main() {
+  testWidgets('still watching waits for an answer, then autoplay resumes', (
+    tester,
+  ) async {
+    final player = Player(platformPlayer: NextPlayer());
+    final next = Future.value(episode(2));
+    var plays = 0, autos = 0;
+    Widget card(bool ask) => harness(player, next, () => plays++,
+        ask: ask, onAutoplay: () => autos++);
+    await tester.pumpWidget(card(true));
+    await tester.pump();
+    await tester.pump(const Duration(minutes: 5));
+    expect(find.text('Are you still watching?'), findsOneWidget);
+    expect((plays, autos), (0, 0));
+    await tester.pumpWidget(card(false));
+    expect(find.text('Play next in 45 s'), findsOneWidget);
+    await tester.pumpWidget(card(true));
+    await tester.tap(find.text('Are you still watching?'));
+    await tester.pump(const Duration(milliseconds: 350));
+    expect((plays, autos), (1, 0));
+    final following = Future.value(episode(3));
+    await tester.pumpWidget(harness(player, following, () => plays++,
+        onAutoplay: () => autos++));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 45));
+    expect((plays, autos), (1, 1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await player.dispose();
+  });
+  testWidgets('autoplay can be disabled and re-enabled with a shorter timer', (
+    tester,
+  ) async {
+    final native = NextPlayer();
+    final player = Player(platformPlayer: native);
+    final next = Future.value(episode(2));
+    var plays = 0;
+    await tester.pumpWidget(harness(player, next, () => plays++, seconds: 0));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 60));
+    expect(plays, 0);
+    expect(find.text('Up next'), findsNothing);
+    await tester.pumpWidget(harness(player, next, () => plays++, seconds: 5));
+    expect(find.text('Up next'), findsNothing);
+    native.position(95);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    expect(plays, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await player.dispose();
+  });
   testWidgets('thumbnail stays 16:9 on narrow and wide layouts', (
     tester,
   ) async {

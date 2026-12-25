@@ -1,4 +1,5 @@
 import 'package:petal/api/download_manager.dart';
+import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/library/library_panel.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -27,6 +28,15 @@ class DownloadNetworkCard extends StatelessWidget {
             ],
           ),
         ),
+        if (BackendApi.profileCacheKey != null) MergeSemantics(child: Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Row(spacing: 12, children: [
+            const Icon(LucideIcons.download, size: 20),
+            const Expanded(child: Text('Download the next episode after watching online (one profile per device)')),
+            ValueListenableBuilder(valueListenable: DownloadManager.smartProfile,
+              builder: (_, profile, _) => PetalSwitch(value: profile == BackendApi.profileCacheKey, onChanged: DownloadManager.setSmartDownloads)),
+          ]),
+        )),
         ValueListenableBuilder(
           valueListenable: DownloadManager.waitingForWifi,
           builder: (context, waiting, _) => waiting

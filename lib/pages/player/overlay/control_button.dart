@@ -6,14 +6,14 @@ class ControlButton extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   final bool filled;
-  final double padding;
+  final double diameter;
   const ControlButton({
     super.key,
     required this.icon,
     this.label = '',
     this.onTap,
     this.filled = false,
-    this.padding = 8,
+    this.diameter = 44,
   });
 
   @override
@@ -21,26 +21,21 @@ class ControlButton extends StatelessWidget {
     label: label,
     onTap: onTap ?? () {},
     enabled: onTap != null,
-    useOwnLayer: true,
-    tintColor: filled ? const Color(0x990B0B10) : null,
+    width: diameter,
+    height: diameter,
+    shape: const glass.LiquidOval(),
+    // Toolbar icons share the glass behind them instead of sampling it again.
+    useOwnLayer: filled,
     style: filled
         ? glass.GlassButtonStyle.filled
         : glass.GlassButtonStyle.transparent,
-    shape: const glass.LiquidRoundedRectangle(borderRadius: 32),
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-      child: Center(
-        widthFactor: 1,
-        heightFactor: 1,
-        child: Padding(
-          padding: EdgeInsets.all(padding),
-          child: IconTheme.merge(
-            data: const IconThemeData(color: Colors.white),
-            child: DefaultTextStyle.merge(
-              style: const TextStyle(color: Colors.white),
-              child: icon,
-            ),
-          ),
+    tintColor: filled ? const Color(0x20FFFFFF) : null,
+    child: Center(
+      child: IconTheme.merge(
+        data: const IconThemeData(color: Colors.white),
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(color: Colors.white),
+          child: icon,
         ),
       ),
     ),

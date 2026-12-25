@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:petal/api/api.dart';
+import 'package:petal/api/cache/artwork_cache.dart';
 import 'package:petal/models/tmdb/media_platform.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -12,6 +13,7 @@ class MediaPlatformBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CachedNetworkImage(
     imageUrl: Api.proxyImage(platform.logoUrl),
+    cacheKey: ArtworkCache.decorationKey(Api.proxyImage(platform.logoUrl)),
     memCacheWidth: 92,
     placeholder: (_, _) => const SizedBox.shrink(),
     errorWidget: (_, _, _) => const SizedBox.shrink(),

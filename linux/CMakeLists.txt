@@ -74,6 +74,20 @@ set_target_properties(${BINARY_NAME}
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# media_kit_video bb29cdf expects a current EGL context at output creation.
+# Redirect only its manager's call, leaving the plugin and pub cache untouched.
+if(TARGET media_kit_video_plugin AND NOT CMAKE_VERSION VERSION_LESS 3.18)
+  get_target_property(video_dir media_kit_video_plugin SOURCE_DIR)
+  get_target_property(video_sources media_kit_video_plugin SOURCES)
+  if("video_output_manager.cc" IN_LIST video_sources)
+    set_property(SOURCE "${video_dir}/video_output_manager.cc"
+      TARGET_DIRECTORY media_kit_video_plugin APPEND PROPERTY
+      COMPILE_DEFINITIONS video_output_new=petal_video_output_new)
+    target_sources(media_kit_video_plugin PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/video_egl.cc")
+    target_include_directories(media_kit_video_plugin PRIVATE "${video_dir}/include")
+  endif()
+endif()
+
 
 # === Installation ===
 # By default, "installing" just makes a relocatable bundle in the build

@@ -19,6 +19,7 @@ import 'package:petal/widgets/media/media_card.dart';
 import 'package:petal/widgets/media/media_progress_bar.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'package:sizer/sizer.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/recording_adapter.dart';
 
@@ -30,6 +31,7 @@ ShowItem episode() => ShowItem(
 void main() {
   final adapter = RecordingAdapter();
   setUpAll(() {
+    SharedPreferences.setMockInitialValues({});
     BackendApi.dio = Dio()..httpClientAdapter = adapter;
   });
   setUp(() {

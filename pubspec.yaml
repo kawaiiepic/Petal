@@ -69,7 +69,9 @@ dependencies:
   skeletonizer: ^3.0.0
   mime: ^2.0.0
   shared_preferences: ^2.5.5
-  flutter_cache_manager: ^3.4.2
+  flutter_cache_manager: ^3.4.8
+  file: ^7.0.1
+  dbus: ^0.8.0
   git_stamp: ^5.10.1
   web_socket_channel: ^3.0.3
   jwt_decoder: ^2.0.1

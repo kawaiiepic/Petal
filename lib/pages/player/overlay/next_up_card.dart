@@ -11,6 +11,11 @@ class NextUpCard extends StatefulWidget {
   final Future<TmdbEpisode?> nextEpisode;
   final VoidCallback playNextEpisode;
   final bool suppressed;
+  final int countdownSeconds;
+  /// Wait for confirmation instead of counting down.
+  final bool askStillWatching;
+  /// Called instead of [playNextEpisode] when the countdown finishes.
+  final VoidCallback? onAutoplay;
 
   const NextUpCard({
     super.key,
@@ -18,6 +23,9 @@ class NextUpCard extends StatefulWidget {
     required this.nextEpisode,
     required this.playNextEpisode,
     this.suppressed = false,
+    this.countdownSeconds = 45,
+    this.askStillWatching = false,
+    this.onAutoplay,
   });
 
   @override
@@ -25,11 +33,11 @@ class NextUpCard extends StatefulWidget {
 }
 
 class _NextUpCardState extends State<NextUpCard> {
-  static const _countdownSeconds = 45;
+  int get _countdownSeconds => widget.countdownSeconds;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   Timer? _timer;
   TmdbEpisode? _episode;
-  int _secondsLeft = _countdownSeconds;
+  late int _secondsLeft = _countdownSeconds;
   int _generation = 0;
   bool _dismissed = false;
   bool _played = false;
@@ -37,12 +45,15 @@ class _NextUpCardState extends State<NextUpCard> {
 
   bool get _nearEnd {
     final state = widget.player.state;
+    // A short countdown must not cut minutes off a long episode.
     return state.duration > Duration.zero &&
-        state.position.inMicroseconds / state.duration.inMicroseconds > .93;
+        state.position.inMicroseconds / state.duration.inMicroseconds > .93 &&
+        (state.duration - state.position).inMicroseconds <=
+            _countdownSeconds * Duration.microsecondsPerSecond * state.rate;
   }
 
   bool get _visible =>
-      _nearEnd &&
+      _countdownSeconds > 0 && _nearEnd &&
       _episode != null &&
       !_dismissed &&
       !_played &&
@@ -90,9 +101,9 @@ class _NextUpCardState extends State<NextUpCard> {
   }
 
   void _syncCountdown() {
-    if (!_nearEnd) _secondsLeft = _countdownSeconds;
+    if (!_nearEnd || widget.askStillWatching) _secondsLeft = _countdownSeconds;
     final state = widget.player.state;
-    if (!_visible || (!state.playing && !state.completed) || state.buffering) {
+    if (!_visible || widget.askStillWatching || (!state.playing && !state.completed) || state.buffering) {
       _stopCountdown();
       return;
     }
@@ -106,7 +117,7 @@ class _NextUpCardState extends State<NextUpCard> {
         return;
       }
       if (_secondsLeft <= 1) {
-        _play();
+        _play(auto: true);
         return;
       }
       setState(() => _secondsLeft--);
@@ -118,16 +129,17 @@ class _NextUpCardState extends State<NextUpCard> {
     setState(() => _dismissed = true);
   }
 
-  void _play() {
+  void _play({bool auto = false}) {
     if (!_visible) return;
     _stopCountdown();
     setState(() => _played = true);
-    widget.playNextEpisode();
+    (auto ? widget.onAutoplay ?? widget.playNextEpisode : widget.playNextEpisode)();
   }
 
   @override
   void didUpdateWidget(covariant NextUpCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.countdownSeconds != _countdownSeconds) _secondsLeft = _countdownSeconds;
     final changedPlayer = oldWidget.player != widget.player;
     if (changedPlayer) {
       for (final sub in _subscriptions) {
@@ -200,10 +212,10 @@ class _NextUpCardState extends State<NextUpCard> {
                         color: Colors.white,
                       ),
                       const SizedBox(width: 6),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Up next',
-                          style: TextStyle(
+                          widget.askStillWatching ? 'Are you still watching?' : 'Up next',
+                          style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: Colors.white,
@@ -248,13 +260,13 @@ class _NextUpCardState extends State<NextUpCard> {
                         ),
                       ),
                       Text(
-                        'Play next in $_secondsLeft s',
+                        widget.askStillWatching ? 'Select to keep watching' : 'Play next in $_secondsLeft s',
                         style: const TextStyle(
                           fontSize: 11,
                           color: Colors.white,
                         ),
                       ),
-                      LinearProgressIndicator(
+                      if (!widget.askStillWatching) LinearProgressIndicator(
                         value:
                             (_countdownSeconds - _secondsLeft) /
                             _countdownSeconds,

@@ -10,7 +10,9 @@ class MetadataRequestQueue {
   final int maxConcurrent;
   final Duration maxWait;
   final _waiting = Queue<Completer<void>>();
+  final _decorations = Queue<Completer<void>>();
   int _active = 0;
+  bool _decorationActive = false;
   DateTime? _until;
   DioException? _lastLimit;
   static Duration retryDelay(String? header, {DateTime? now}) {
@@ -27,21 +29,27 @@ class MetadataRequestQueue {
     }
     return const Duration(seconds: 5);
   }
-  Future<void> _acquire() async {
-    if (_active < maxConcurrent) { _active++; return; }
-    final next = Completer<void>();
-    _waiting.add(next);
-    await next.future;
-  }
-  void _release() {
-    if (_waiting.isNotEmpty) {
-      _waiting.removeFirst().complete();
-    } else {
-      _active--;
+  // Artwork paths and title data take precedence over optional logos and
+  // provider badges. Even on an empty queue only one slot goes to decorations.
+  void _dispatch() {
+    while (_active < maxConcurrent) {
+      if (_waiting.isNotEmpty) {
+        _waiting.removeFirst().complete();
+      } else if (_decorations.isNotEmpty && !_decorationActive) {
+        _decorationActive = true;
+        _decorations.removeFirst().complete();
+      } else {
+        break;
+      }
+      _active++;
     }
   }
-  Future<T> read<T>(Future<T> Function() load) async {
-    await _acquire();
+
+  Future<T> read<T>(Future<T> Function() load, {bool decoration = false}) async {
+    final slot = Completer<void>();
+    (decoration ? _decorations : _waiting).add(slot);
+    _dispatch();
+    await slot.future;
     try {
       for (var attempt = 0; ; attempt++) {
         final deadline = DateTime.now().add(maxWait);
@@ -65,7 +73,9 @@ class MetadataRequestQueue {
         }
       }
     } finally {
-      _release();
+      _active--;
+      if (decoration) _decorationActive = false;
+      _dispatch();
     }
   }
 }

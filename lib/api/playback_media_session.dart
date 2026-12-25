@@ -10,7 +10,11 @@ class PlaybackMediaSession {
   PlaybackMediaSession(this.player, {PlaybackVolumeStore? volumeStore})
     : volumeStore = volumeStore ?? PlaybackVolumeStore.instance;
 
-  Future<void> open(Media media, {Future<void> Function()? beforePlay}) async {
+  Future<void> open(
+    Media media, {
+    Future<void> Function()? beforePlay,
+    bool Function()? shouldPlay,
+  }) async {
     if (_opening) throw StateError('A media transition is already in progress');
     _opening = true;
     try {
@@ -24,7 +28,7 @@ class PlaybackMediaSession {
           : volumeStore.value ?? volume;
       await player.setVolume(nextVolume);
       await beforePlay?.call();
-      await player.play();
+      if (shouldPlay?.call() ?? true) await player.play();
       _opened = true;
     } finally {
       _opening = false;

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:petal/api/download_network.dart';
+import 'package:petal/api/playback_preferences.dart';
 import 'package:petal/api/resumable_download.dart';
 import 'package:petal/api/offline_progress_sync.dart';
 import 'package:petal/api/device_storage.dart';
@@ -27,6 +28,27 @@ class DownloadManager {
     const [],
   );
   static final wifiOnly = ValueNotifier(false);
+  static final smartProfile = ValueNotifier<String?>(null);
+
+  static Future<void> setSmartDownloads(bool enabled) async {
+    final profile = BackendApi.profileCacheKey;
+    if (profile == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (profile != BackendApi.profileCacheKey) return;
+    if (enabled) { await prefs.setString('downloads.smartProfile', profile); }
+    else { await prefs.remove('downloads.smartProfile'); }
+    smartProfile.value = enabled ? profile : null;
+  }
+
+  static Future<void> downloadNext(String profile, int id, Episode episode) async {
+    final season = episode.seasonNumber, next = episode.episodeNumber + 1;
+    bool eligible() => season > 0 && smartProfile.value == profile && profile == BackendApi.profileCacheKey &&
+      find(tmdbId: id, season: season, episode: next) == null;
+    if (!eligible() || (wifiOnly.value && !await DownloadNetwork.wifi())) return;
+    final data = await TMDB.tvEpisode(id, season, next);
+    if (!eligible() || data.airDate == null || data.isUpcoming || data.seasonNumber != season || data.episodeNumber != next) return;
+    await enqueueEpisode(tmdbId: id, season: season, episode: next, title: data.name);
+  }
   static final waitingForWifi = ValueNotifier(false);
   static Timer? _networkTimer;
   static bool _busy = false;
@@ -133,8 +155,10 @@ class DownloadManager {
 
   static Future<void> _load() async {
     try {
+      final prefs = await SharedPreferences.getInstance();
+      smartProfile.value = prefs.getString('downloads.smartProfile');
       wifiOnly.value =
-          (await SharedPreferences.getInstance()).getBool(
+          prefs.getBool(
             'downloads.wifiOnly',
           ) ??
           false;
@@ -510,9 +534,12 @@ class DownloadManager {
                 )
               : null,
         );
-        final match = streams
-            .where((stream) => !stream.external && canSave(stream.url))
-            .firstOrNull;
+        final prefs = PlaybackPreferences.instance;
+        await prefs.load();
+        final match = StreamApi.autoSelectStream(streams.where((stream) =>
+          !stream.external && canSave(stream.url) &&
+          (stream.season == null || stream.season == entry.season) &&
+          (stream.episode == null || stream.episode == entry.episode)).toList(), mode: prefs.sourceMode);
         if (match == null) {
           if (entry.status == DownloadStatus.paused ||
               _removed.contains(entry.id))

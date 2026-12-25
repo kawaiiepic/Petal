@@ -1,6 +1,8 @@
 import 'package:petal/router/petal_links.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:petal/api/offline_progress_sync.dart';
+import 'package:petal/api/cache/artwork_cache.dart';
+import 'package:petal/api/collection_metadata.dart';
 import 'package:petal/api/retired_credentials_cleanup.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:go_router/go_router.dart';
@@ -19,7 +21,7 @@ void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   await LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
   await clearRetiredCredentials();
-  await AppTheme.load();
+  await Future.wait([AppTheme.load(), ArtworkCache.initialize(), CollectionMetadata.restore()]);
   await QueryProxy.load();
   await UserLibrary.load();
   await DownloadManager.load();

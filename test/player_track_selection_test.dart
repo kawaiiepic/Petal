@@ -1,10 +1,40 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:petal/api/discord_presence.dart';
+import 'package:petal/api/playback_preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:petal/pages/player/stream_player.dart';
 
 void main() {
   final state = StreamPlayerState();
+
+  test(
+    'legacy language values recover without losing other playback settings',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'player.preferences': '{"audio":"und","subtitle":" ENG ","speed":1.5}',
+      });
+      final prefs = PlaybackPreferences();
+      await prefs.load();
+      expect(prefs.audioLanguage, 'en');
+      expect(prefs.subtitleLanguage, 'en');
+      expect(prefs.speed, 1.5);
+      await prefs.update(audio: 'English', subtitle: 'pt_BR');
+      await prefs.update(audio: 'und', subtitle: 'unknown');
+      final restored = PlaybackPreferences();
+      await restored.load();
+      expect(restored.audioLanguage, 'en');
+      expect(restored.subtitleLanguage, 'pt-br');
+      final english = AudioTrack('2', null, 'eng_US');
+      expect(
+        state.preferredAudioTrack([
+          AudioTrack('1', null, 'jpn'),
+          english,
+        ], restored.audioLanguage),
+        english,
+      );
+    },
+  );
 
   group('preferred subtitle language', () {
     for (final (preferred, tag, title, matches)

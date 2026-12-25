@@ -18,6 +18,9 @@ class PosterCardShelf extends StatelessWidget {
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
 
+  // Build roughly one poster row plus captions ahead of the viewport.
+  static const prefetch = ScrollCacheExtent.pixels(320);
+
   static Size posterSize(BuildContext context) {
     final width = TvLayout.isCompact(context)
         ? (MediaQuery.sizeOf(context).width * .255)

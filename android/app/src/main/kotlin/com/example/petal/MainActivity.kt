@@ -39,6 +39,17 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "petal/display").setMethodCallHandler { call, result ->
+            if (call.method != "cast") result.notImplemented()
+            else try {
+                startActivity(android.content.Intent(android.provider.Settings.ACTION_CAST_SETTINGS))
+                result.success(true)
+            } catch (_: android.content.ActivityNotFoundException) {
+                result.success(false)
+            } catch (_: SecurityException) {
+                result.success(false)
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "petal/network").setMethodCallHandler { call, result ->
             if (call.method != "wifi") result.notImplemented()
             else {

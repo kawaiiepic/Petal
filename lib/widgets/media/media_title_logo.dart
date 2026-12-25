@@ -1,7 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:petal/api/cache/artwork_cache.dart';
+import 'package:petal/utils/thumbnail_url.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:petal/api/api.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -32,8 +33,7 @@ class _MediaTitleLogoState extends State<MediaTitleLogo> {
 
   void _load() {
     _svg = Uri.parse(widget.url).path.toLowerCase().endsWith('.svg')
-        ? DefaultCacheManager()
-              .getSingleFile(Api.proxyImage(widget.url))
+        ? ArtworkCache.logoFile(Api.proxyImage(widget.url))
               .then((file) => file.readAsBytes())
         : null;
   }
@@ -52,9 +52,12 @@ class _MediaTitleLogoState extends State<MediaTitleLogo> {
             : const SizedBox.shrink(),
       );
     }
+    final pixels = (140 * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1, 660);
+    final url = Api.proxyImage(thumbnailUrl(widget.url, pixels));
     return CachedNetworkImage(
-      imageUrl: Api.proxyImage(widget.url),
-      memCacheWidth: 660,
+      imageUrl: url,
+      cacheKey: ArtworkCache.decorationKey(url),
+      memCacheWidth: pixels,
       fit: BoxFit.contain,
       alignment: Alignment.topLeft,
       fadeInDuration: Duration.zero,

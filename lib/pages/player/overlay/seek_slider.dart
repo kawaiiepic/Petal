@@ -3,8 +3,10 @@ import 'package:petal/pages/player/overlay/seek_buffer_track.dart';
 
 import 'dart:async';
 
-import 'package:flutter/scheduler.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:petal/api/playback_preferences.dart';
+import 'package:petal/api/seek_preview.dart';
+import 'package:petal/pages/player/overlay/seek_preview_card.dart';
 import 'package:petal/utils/media_formatting.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -23,99 +25,72 @@ class SeekSlider extends StatefulWidget {
   State<SeekSlider> createState() => _SeekSliderState();
 }
 
-class _SeekSliderState extends State<SeekSlider>
-    with SingleTickerProviderStateMixin {
+class _SeekSliderState extends State<SeekSlider> {
   double? _dragValue;
   bool _isDragging = false;
-  bool _seeking = false;
   bool _seekFailed = false;
   int _seekGeneration = 0;
-  Duration _syncedPosition = Duration.zero;
-  Duration _interpolatedPosition = Duration.zero;
-  Duration _buffer = Duration.zero;
-  Duration _duration = Duration.zero;
-  bool _playing = false;
-  bool _buffering = false;
-  double _rate = 1;
-  final Stopwatch _stopwatch = Stopwatch();
-  late final Ticker _ticker;
+  Duration? _seekTarget;
+  Duration get _duration => widget.player.state.duration;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
+  SeekPreview? _preview;
+  Timer? _previewTimer, _restTimer;
+  double? _hover;
+
+  bool get _previews =>
+      SeekPreview.supported && PlaybackPreferences.instance.seekPreviews;
+
+  void _hovered(double? fraction) {
+    if (!_previews || _duration <= Duration.zero) return;
+    setState(() => _hover = fraction);
+    _previewTimer?.cancel();
+    _restTimer?.cancel();
+    if (fraction == null) {
+      _restTimer = Timer(const Duration(seconds: 30), () => _preview?.rest());
+      return;
+    }
+    // Wait for the pointer to settle, so crossing the bar loads nothing.
+    _previewTimer = Timer(const Duration(milliseconds: 120), () {
+      final playlist = widget.player.state.playlist;
+      if (!mounted || playlist.medias.isEmpty) return;
+      final url = playlist.medias[playlist.index].uri;
+      if (_preview?.url != url) {
+        _preview?.dispose();
+        _preview = SeekPreview(url);
+      }
+      _preview!.request(_duration * fraction, () {
+        if (mounted) setState(() {});
+      });
+    });
+  }
+
+  double _fraction(double x) {
+    final width = (context.findRenderObject() as RenderBox).size.width - 20;
+    if (width <= 0) return 0;
+    final value = ((x - 10) / width).clamp(0.0, 1.0);
+    return Directionality.of(context) == TextDirection.rtl ? 1 - value : value;
+  }
 
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker(_onTick);
     _attachPlayer();
   }
 
   void _attachPlayer() {
-    final state = widget.player.state;
-    _duration = state.duration;
-    _buffer = state.buffer;
-    _playing = state.playing;
-    _buffering = state.buffering;
-    _rate = state.rate;
-    _resync(state.position);
+    // Follow the native clock instead of rebuilding the slider at display Hz.
+    final stream = widget.player.stream;
     _subscriptions.addAll([
-      widget.player.stream.position.listen((position) {
-        // Keep the drag/seek preview until its command finishes. Native updates
-        // are not throttled, so an old position cannot mask the seek result.
-        if (!_isDragging && !_seeking) _resync(position);
-        _redraw();
+      stream.position.distinct().listen((_) {
+        if (!_isDragging && _seekTarget == null) _redraw();
       }),
-      widget.player.stream.buffer.listen((buffer) {
-        _buffer = buffer;
-        _redraw();
-      }),
-      widget.player.stream.duration.listen((duration) {
-        _duration = duration;
-        _redraw();
-      }),
-      widget.player.stream.playing.listen((playing) {
-        _playing = playing;
-        if (!_isDragging && !_seeking) _resync(widget.player.state.position);
-        _updateTicker();
-        _redraw();
-      }),
-      widget.player.stream.buffering.listen((buffering) {
-        _buffering = buffering;
-        if (!_isDragging && !_seeking) _resync(widget.player.state.position);
-        _updateTicker();
-        _redraw();
-      }),
-      widget.player.stream.rate.listen((rate) {
-        _rate = rate;
-        if (!_isDragging && !_seeking) _resync(widget.player.state.position);
-        _redraw();
-      }),
+      stream.buffer.distinct().listen((_) => _redraw()),
+      stream.duration.distinct().listen((_) => _redraw()),
     ]);
-    _updateTicker();
   }
 
   void _redraw() {
     if (mounted && widget.visible) setState(() {});
-  }
-
-  void _updateTicker() {
-    final advance =
-        widget.visible && _playing && !_buffering && !_isDragging && !_seeking;
-    if (advance && !_ticker.isActive) _ticker.start();
-    if (!advance && _ticker.isActive) _ticker.stop();
-  }
-
-  void _resync(Duration position) {
-    _syncedPosition = position;
-    _interpolatedPosition = position;
-    _stopwatch
-      ..reset()
-      ..start();
-  }
-
-  void _onTick(Duration elapsed) {
-    var next = _syncedPosition + _stopwatch.elapsed * _rate;
-    if (_duration > Duration.zero && next > _duration) next = _duration;
-    _interpolatedPosition = next;
-    _redraw();
   }
 
   void _cancelDrag() {
@@ -123,9 +98,7 @@ class _SeekSliderState extends State<SeekSlider>
     setState(() {
       _isDragging = false;
       _dragValue = null;
-      _resync(widget.player.state.position);
     });
-    _updateTicker();
   }
 
   Future<void> _finishDrag(double value) async {
@@ -141,11 +114,9 @@ class _SeekSliderState extends State<SeekSlider>
     setState(() {
       _isDragging = false;
       _dragValue = null;
-      _seeking = true;
+      _seekTarget = target;
       _seekFailed = false;
-      _resync(target);
     });
-    _updateTicker();
     var failed = false;
     try {
       await player.seek(target);
@@ -154,13 +125,9 @@ class _SeekSliderState extends State<SeekSlider>
     }
     if (!mounted || generation != _seekGeneration) return;
     setState(() {
-      _seeking = false;
+      _seekTarget = null;
       _seekFailed = failed;
-      // Command completion is not proof that video has buffered there. Resume
-      // displaying the actual native position instead of inventing playback.
-      _resync(player.state.position);
     });
-    _updateTicker();
   }
 
   @override
@@ -172,21 +139,19 @@ class _SeekSliderState extends State<SeekSlider>
         sub.cancel();
       }
       _subscriptions.clear();
-      _isDragging = _seeking = _seekFailed = false;
+      _isDragging = _seekFailed = false;
+      _seekTarget = null;
       _dragValue = null;
       _attachPlayer();
-    } else if (widget.visible != oldWidget.visible) {
-      if (widget.visible && !_isDragging && !_seeking)
-        _resync(widget.player.state.position);
-      _updateTicker();
     }
   }
 
   @override
   void dispose() {
+    _previewTimer?.cancel();
+    _restTimer?.cancel();
+    _preview?.dispose();
     _seekGeneration++;
-    _ticker.dispose();
-    _stopwatch.stop();
     for (final sub in _subscriptions) {
       sub.cancel();
     }
@@ -196,18 +161,26 @@ class _SeekSliderState extends State<SeekSlider>
   @override
   Widget build(BuildContext context) {
     final duration = _duration;
+    final position = _seekTarget ?? widget.player.state.position;
+    final buffer = widget.player.state.buffer;
     final ready = duration > Duration.zero;
     final live = ready
-        ? (_interpolatedPosition.inMicroseconds / duration.inMicroseconds)
+        ? (position.inMicroseconds / duration.inMicroseconds)
               .clamp(0.0, 1.0)
         : 0.0;
     final buffered = ready
-        ? (_buffer.inMicroseconds / duration.inMicroseconds).clamp(0.0, 1.0)
+        ? (buffer.inMicroseconds / duration.inMicroseconds).clamp(0.0, 1.0)
         : 0.0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Listener(
+        MouseRegion(
+          onHover: (event) => _hovered(_fraction(event.localPosition.dx)),
+          onExit: (_) => _hovered(null),
+          child: Listener(
+          onPointerMove: (event) {
+            if (_isDragging) _hovered(_fraction(event.localPosition.dx));
+          },
           onPointerUp: (_) {
             // Commit the last pointer update after gesture dispatch.
             scheduleMicrotask(() {
@@ -216,6 +189,7 @@ class _SeekSliderState extends State<SeekSlider>
           },
           onPointerCancel: (_) => _cancelDrag(),
           child: Stack(
+            clipBehavior: Clip.none,
             alignment: Alignment.center,
             children: [
               Positioned.fill(child: SeekBufferTrack(fraction: buffered)),
@@ -252,7 +226,6 @@ class _SeekSliderState extends State<SeekSlider>
                                 _isDragging = true;
                                 _dragValue = value;
                               });
-                              _updateTicker();
                             },
                       onChanged: !ready
                           ? null
@@ -272,7 +245,13 @@ class _SeekSliderState extends State<SeekSlider>
                   );
                 },
               ),
-              if (_isDragging && _dragValue != null)
+              if (widget.visible && _previews && ready && _hover != null)
+                Positioned(left: 0, right: 0, bottom: 38,
+                  child: SeekPreviewCard(
+                    fraction: _hover!, time: duration * _hover!,
+                    frame: _preview?[duration * _hover!],
+                  ))
+              else if (_isDragging && _dragValue != null)
                 Positioned(
                   bottom: 0,
                   child: IgnorePointer(
@@ -301,7 +280,7 @@ class _SeekSliderState extends State<SeekSlider>
                 ),
             ],
           ),
-        ),
+        )),
         if (_seekFailed)
           const Text(
             'Could not seek. Try again.',

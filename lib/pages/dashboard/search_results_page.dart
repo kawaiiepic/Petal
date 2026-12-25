@@ -16,6 +16,7 @@ import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/social_api.dart';
 import 'package:petal/api/stream_api.dart';
 import 'package:petal/models/catalog_item.dart';
+import 'package:petal/utils/title_search.dart';
 import 'package:petal/models/social/social_profile.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
@@ -141,16 +142,8 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
     if (_filtered || trimmed.isEmpty) return [];
 
     final addons = await ApiCache.getCatalogAddons();
-    final raw = await StreamApi.searchCatalogItems(trimmed, addons);
-
-    final seen = <String>{};
-    final items = <CatalogItem>[];
-    for (final item in raw) {
-      if (item.type != 'movie' && item.type != 'series') continue;
-      if (!seen.add('${item.type}:${item.id}')) continue;
-      items.add(item);
-    }
-    return items;
+    final search = TitleSearch(trimmed);
+    return search.rank(await StreamApi.searchCatalogItems(search.title, addons));
   }
 
   void _select(_ResultFilter filter) {
@@ -424,6 +417,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
               }
             }
             return CustomScrollView(
+                scrollCacheExtent: PosterCardShelf.prefetch,
                 controller: _scroll, primary: false,
                 slivers: [
                   ...slivers,

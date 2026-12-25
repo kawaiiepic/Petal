@@ -1,5 +1,7 @@
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:petal/api/playback_preferences.dart';
+import 'package:petal/api/seek_preview.dart';
+import 'package:petal/utils/track_language.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -45,7 +47,10 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
   final _delay = TextEditingController();
   final _custom = <TextEditingController>{};
   late double _size, _outline, _bottom;
-  late bool _background, _enabled;
+  late bool _background, _enabled, _preferDownloads, _autoRecover, _seekPreviews;
+  late SourceMode _source;
+  late ChapterMode _chapters;
+  late int _countdown;
   bool _ready = false, _saving = false;
   String? _message;
   int _revision = 0;
@@ -74,6 +79,12 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
     _bottom = p.subtitleBottom;
     _background = p.subtitleBackground;
     _enabled = p.subtitles;
+    _source = p.sourceMode;
+    _preferDownloads = p.preferDownloads;
+    _autoRecover = p.autoRecover;
+    _seekPreviews = p.seekPreviews;
+    _countdown = p.autoplaySeconds;
+    _chapters = p.chapterMode;
     if (!_languages.containsKey(_audio.text)) _custom.add(_audio);
     if (!_languages.containsKey(_subtitle.text)) _custom.add(_subtitle);
     if (!_speeds.containsKey(_rate.text)) _custom.add(_rate);
@@ -114,8 +125,8 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
     final rate = double.tryParse(_rate.text);
     final delay = double.tryParse(_delay.text);
     String? problem;
-    if (_audio.text.trim().isEmpty || _subtitle.text.trim().isEmpty) {
-      problem = 'Enter both audio and subtitle language codes.';
+    if (TrackLanguage.normalize(_audio.text) == null || TrackLanguage.normalize(_subtitle.text) == null) {
+      problem = 'Enter valid audio and subtitle language codes, such as en or pt-BR.';
     } else if (rate == null || !rate.isFinite || rate < .25 || rate > 3) {
       problem = 'Choose a playback speed between 0.25 and 3.';
     } else if (delay == null || !delay.isFinite || delay.abs() > 60) {
@@ -139,6 +150,12 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
         outline: _outline,
         bottom: _bottom,
         background: _background,
+        sourceMode: _source,
+        preferDownloads: _preferDownloads,
+        autoRecover: _autoRecover,
+        seekPreviews: _seekPreviews,
+        autoplaySeconds: _countdown,
+        chapterMode: _chapters,
       );
       saved = true;
       if (mounted && revision == _revision) {
@@ -310,6 +327,29 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
         'Negative values show subtitles earlier. Positive values show them later.',
         style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.mutedForeground),
       ),
+      const Divider(),
+      _row('Source selection', PetalPicker<SourceMode>(
+        title: 'Source selection', value: _source,
+        options: const {SourceMode.automatic: 'Automatic', SourceMode.best: 'Best quality', SourceMode.saver: 'Data saver'},
+        onChanged: (value) => _change(() => _source = value),
+      )),
+      _row('Prefer downloads', PetalSwitch(value: _preferDownloads,
+        onChanged: (value) => _change(() => _preferDownloads = value))),
+      _row('Recover interrupted streams', PetalSwitch(value: _autoRecover,
+        onChanged: (value) => _change(() => _autoRecover = value))),
+      if (SeekPreview.supported)
+        _row('Preview pictures on the seek bar', PetalSwitch(value: _seekPreviews,
+          onChanged: (value) => _change(() => _seekPreviews = value))),
+      _row('Autoplay next episode', PetalPicker<int>(
+        title: 'Autoplay next episode', value: _countdown,
+        options: {for (final s in PlaybackPreferences.countdowns) s: s == 0 ? 'Off' : '$s seconds'},
+        onChanged: (value) => _change(() => _countdown = value),
+      )),
+      _row('Intros, recaps and credits', PetalPicker<ChapterMode>(
+        title: 'Labeled chapters', value: _chapters,
+        options: const {ChapterMode.ask: 'Ask', ChapterMode.skip: 'Auto skip', ChapterMode.off: 'Never'},
+        onChanged: (value) => _change(() => _chapters = value),
+      )),
     ],
   );
 

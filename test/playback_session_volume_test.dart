@@ -63,6 +63,13 @@ class SessionVideoController extends Fake implements VideoController {
 }
 
 class SessionVideoState extends Fake implements VideoState {
+  EdgeInsets? subtitlePadding;
+  @override
+  void setSubtitleViewPadding(
+    EdgeInsets padding, {
+    Duration duration = const Duration(milliseconds: 100),
+  }) => subtitlePadding = padding;
+
   @override
   final Video widget;
   SessionVideoState(Player player)

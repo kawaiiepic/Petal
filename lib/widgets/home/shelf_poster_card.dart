@@ -29,7 +29,7 @@ class ShelfPosterCard extends StatelessWidget {
             : null;
         return MediaCard(
           showTitleOnArtworkError: true,
-          isLoading: snapshot.connectionState != ConnectionState.done,
+          isLoading: !snapshot.hasData && snapshot.connectionState != ConnectionState.done,
           onTap: () => context.push(
             isShow
                 ? '/series?tmdb=${item.tmdbId}'
@@ -37,7 +37,8 @@ class ShelfPosterCard extends StatelessWidget {
           ),
           imageUrl: posterPath == null || posterPath.isEmpty
               ? null
-              : Api.proxyImage('https://image.tmdb.org/t/p/w342$posterPath'),
+              : Api.proxyImage(posterPath.startsWith('http')
+                  ? posterPath : 'https://image.tmdb.org/t/p/w342$posterPath'),
           label: name,
           target: MediaCardTarget(
             tmdbId: item.tmdbId,

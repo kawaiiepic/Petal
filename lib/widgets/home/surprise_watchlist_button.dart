@@ -11,10 +11,10 @@ class SurpriseWatchlistButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder(
-      valueListenable: UserLibrary.watchlist,
-      builder: (context, _, __) {
-        final titles = UserLibrary.watchlistTitles();
+    return ListenableBuilder(
+      listenable: UserLibrary.openWatchlistChanges,
+      builder: (context, _) {
+        final titles = UserLibrary.openWatchlist();
         return PetalButton.secondary(
           leading: Icon(
             titles.isEmpty ? LucideIcons.search : LucideIcons.shuffle,

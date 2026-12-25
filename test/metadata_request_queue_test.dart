@@ -25,6 +25,20 @@ void main() {
     await Future.wait(work);
     expect(peak, 2);
   });
+  test('poster metadata jumps ahead of queued decoration work', () async {
+    final queue = MetadataRequestQueue(maxConcurrent: 2);
+    final release = Completer<void>();
+    final started = <int>[];
+    final badges = List.generate(3, (index) => queue.read(() async {
+      started.add(index);
+      await release.future;
+    }, decoration: true));
+    await queue.read(() async => started.add(10));
+    expect(started, [0, 10]);
+    release.complete();
+    await Future.wait(badges);
+    expect(started, [0, 10, 1, 2]);
+  });
   test('long cooldown avoids further upstream calls', () async {
     final queue = MetadataRequestQueue(maxWait: Duration.zero);
     var calls = 0;

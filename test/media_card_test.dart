@@ -38,6 +38,22 @@ void main() {
     UserLibrary.watchlist.value = {};
   });
 
+  testWidgets('artwork decoding follows the card width and display density', (tester) async {
+    Future<int?> width(double density) async {
+      await tester.pumpWidget(harness(Center(
+        child: MediaQuery(
+          data: MediaQueryData(devicePixelRatio: density),
+          child: const SizedBox(width: 135, height: 180, child: MediaCard()),
+        ),
+      )));
+      return tester.widget<MediaArtwork>(find.byType(MediaArtwork)).cacheWidth;
+    }
+
+    expect(await width(1), 192);
+    expect(await width(2), 320);
+    expect(await width(6), 780);
+  });
+
   testWidgets('covers show their title only when artwork is unavailable', (tester) async {
     const title = 'A title with no cover';
     await tester.pumpWidget(harness(const MediaCard(showTitleOnArtworkError: true, label: title, isLoading: true)));

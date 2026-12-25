@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
-import 'package:petal/api/tmdb/tmdb.dart';
+import 'package:petal/api/api.dart';
+import 'package:petal/api/collection_metadata.dart';
 import 'package:petal/models/media_card_target.dart';
 import 'package:petal/models/tmdb/tmdb_episode.dart';
 import 'package:petal/models/tmdb/tmdb_movie.dart';
@@ -63,20 +64,20 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard>
       if (episodeChanged) {
         _futureEpisode = newNext == null
             ? null
-            : TMDB.tvEpisode(newState.tmdbId, newNext.season, newNext.episode);
+            : CollectionMetadata.episode(newState.tmdbId, newNext.season, newNext.episode);
       }
     }
   }
 
   void _loadFutures(ContinueWatchingItem state) {
     if (state is ShowItem) {
-      _futureShow = TMDB.tvShow(state.tmdbId);
+      _futureShow = CollectionMetadata.get(state.tmdbId, state.mediaType).then((data) => data as TmdbShow);
       final next = state.nextEpisode;
       _futureEpisode = next == null
           ? null
-          : TMDB.tvEpisode(state.tmdbId, next.season, next.episode);
+          : CollectionMetadata.episode(state.tmdbId, next.season, next.episode);
     } else {
-      _futureMovie = TMDB.movie(state.tmdbId);
+      _futureMovie = CollectionMetadata.get(state.tmdbId, state.mediaType).then((data) => data as TmdbMovie);
     }
   }
 
@@ -92,10 +93,12 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard>
   Widget episodeWidget(ShowItem state) {
     final next = state.nextEpisode;
     return FutureBuilder<TmdbEpisode>(
+      key: ValueKey((state.tmdbId, next?.season, next?.episode)),
+      initialData: next == null ? null : CollectionMetadata.peekEpisode(state.tmdbId, next.season, next.episode),
       future: _futureEpisode,
       builder: (context, snapshot) => MediaCard(
         showTitleOnArtworkError: true,
-        isLoading: snapshot.connectionState != ConnectionState.done,
+        isLoading: !snapshot.hasData && snapshot.connectionState == ConnectionState.waiting,
         orientation: Orientation.landscape,
         primaryActionLabel: widget.openOverview ? 'View episode' : 'Resume',
         showProgress: false,
@@ -137,6 +140,7 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard>
           right: 0,
           bottom: 0,
           child: FutureBuilder<TmdbShow>(
+            initialData: CollectionMetadata.peek(state.tmdbId, state.mediaType) as TmdbShow?,
             future: _futureShow,
             builder: (context, showSnap) {
               final episode = snapshot.data;
@@ -168,11 +172,19 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard>
     );
   }
 
+  String? _movieArtwork(TmdbMovie? movie) {
+    final path = movie?.backdropPath ?? movie?.posterPath;
+    if (path == null || path.isEmpty) return null;
+    return Api.proxyImage(path.startsWith('http') ? path : 'https://image.tmdb.org/t/p/w780$path');
+  }
+
   Widget movieWidget(MovieItem state) => FutureBuilder<TmdbMovie>(
+    key: ValueKey(state.tmdbId),
+    initialData: CollectionMetadata.peek(state.tmdbId, state.mediaType) as TmdbMovie?,
     future: _futureMovie,
     builder: (context, snapshot) => MediaCard(
       showTitleOnArtworkError: true,
-      isLoading: snapshot.connectionState != ConnectionState.done,
+      isLoading: !snapshot.hasData && snapshot.connectionState != ConnectionState.done,
       orientation: Orientation.landscape,
       primaryActionLabel: widget.openOverview ? 'View movie' : 'Resume',
       showProgress: false,
@@ -199,7 +211,7 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard>
               : '/player?media=${state.tmdbId}${state.completion > 0.0 && state.completion < 1.0 ? '&p=${state.completion}' : ''}',
         );
       },
-      imageUrl: snapshot.data?.images?.backdrops.firstOrNull?.url,
+      imageUrl: _movieArtwork(snapshot.data),
       label: snapshot.data?.title,
       overlay: Positioned(
         left: 0,

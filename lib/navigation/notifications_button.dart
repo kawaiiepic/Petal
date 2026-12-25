@@ -1,3 +1,8 @@
+import 'dart:async';
+import 'package:petal/api/backend/backend_cache.dart';
+import 'package:petal/models/watch_history/watch_history_item.dart';
+import 'package:petal/utils/watch_progress.dart';
+import 'package:petal/widgets/media/media_artwork.dart';
 import 'package:flutter/cupertino.dart' as ios;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart' show showModalBottomSheet;
@@ -6,6 +11,8 @@ import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/profile_notifications.dart';
 import 'package:petal/api/social_api.dart';
 import 'package:petal/api/upcoming_releases.dart';
+import 'package:petal/api/update_check.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/social/profile_notification.dart';
 import 'package:petal/models/social/social_profile.dart';
@@ -46,6 +53,7 @@ typedef _Entry = ({
   IconData icon,
   Color color,
   bool roundAvatar,
+  String? image,
 });
 typedef _Feed = ({List<_Entry> entries, Set<String> read, bool failed});
 
@@ -68,26 +76,58 @@ class _Bell extends StatefulWidget {
 
 class _BellState extends State<_Bell> {
   late Future<_Feed> _future = _load();
+  List<_Entry>? _activity;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    UpcomingReleases.recent.addListener(_changed);
+    UpdateCheck.available.addListener(_changed);
+    UpdateCheck.refresh().ignore();
+    BackendCache.watchHistory.addListener(_changed);
+    _timer = Timer.periodic(const Duration(minutes: 5), (_) {
+      UpdateCheck.refresh().ignore();
+      _reload();
+    });
+  }
+
+  // New releases, or an episode that has now been watched. Reuse the loaded
+  // activity and do not fetch releases again from their own update.
+  void _changed() => _reload(fetch: false);
+
+  void _reload({bool fetch = true}) {
+    if (!mounted) return;
+    final request = _load(fetch: fetch);
+    setState(() {
+      _future = request;
+    });
+  }
   final _justRead = ValueNotifier<Set<String>>({});
 
   // Keep the existing storage key so upgrading retains desktop read history.
   String get _readKey => 'desktopNotificationsRead:${widget.scope}';
 
-  Future<_Feed> _load() async {
+  Future<_Feed> _load({bool fetch = true}) async {
     final profile = widget.profile;
     if (profile == null)
       return (entries: <_Entry>[], read: <String>{}, failed: false);
-    final activity = ProfileNotifications.recent(profile)
-        .then((items) => (items ?? []).map(_social).toList());
+    final cached = _activity;
+    // Your own watchlist and follow actions are not news; they stay in Activity.
+    final activity = !fetch && cached != null
+        ? Future.value(cached)
+        : ProfileNotifications.recent(profile).then((items) => _activity = [
+            for (final item in items ?? const <ProfileNotification>[])
+              if (item.kind == ProfileNotificationKind.newFollower) _follower(item),
+          ]);
     final releases = Future(() async {
       if (widget.scope != BackendApi.profileCacheKey) return <_Entry>[];
-      await UpcomingReleases.fetch();
+      if (fetch) await UpcomingReleases.fetch();
       if (widget.scope != BackendApi.profileCacheKey) return <_Entry>[];
-      final today = DateTime.now();
-      return UpcomingReleases.items.value
-          .where((e) => e.releasesOn(today))
-          .map(_release)
-          .toList();
+      return releaseGroups(
+        UpcomingReleases.recent.value,
+        BackendCache.watchHistory.value,
+      ).map(_release).toList();
     });
     var failed = false;
     final sources = await Future.wait(
@@ -98,7 +138,10 @@ class _BellState extends State<_Bell> {
         }),
       ),
     );
-    final entries = sources.expand((source) => source).toList()
+    final entries = [
+      if (UpdateCheck.available.value case final update?) _appUpdate(update),
+      ...sources.expand((source) => source),
+    ]
       ..sort((a, b) => b.date.compareTo(a.date));
     final prefs = await SharedPreferences.getInstance();
     return (
@@ -110,6 +153,10 @@ class _BellState extends State<_Bell> {
 
   @override
   void dispose() {
+    _timer?.cancel();
+    UpcomingReleases.recent.removeListener(_changed);
+    UpdateCheck.available.removeListener(_changed);
+    BackendCache.watchHistory.removeListener(_changed);
     _justRead.dispose();
     super.dispose();
   }
@@ -143,7 +190,11 @@ class _BellState extends State<_Bell> {
       mark: _mark,
       open: (route) {
         Navigator.of(overlay).pop();
-        router.push(route);
+        if (route.startsWith('https://')) {
+          launchUrl(Uri.parse(route), mode: LaunchMode.externalApplication).ignore();
+        } else {
+          router.push(route);
+        }
       },
     );
     if (desktop) {
@@ -347,18 +398,16 @@ class _Panel extends StatelessWidget {
                       child: ListView(
                         shrinkWrap: true,
                         padding: const EdgeInsets.only(bottom: 8),
-                        children: desktop
-                            ? all.map(row).toList()
-                            : [
-                                if (fresh.isNotEmpty) ...[
-                                  _section('New'),
-                                  ...fresh.map(row),
-                                ],
-                                if (earlier.isNotEmpty) ...[
-                                  _section('Earlier'),
-                                  ...earlier.map(row),
-                                ],
-                              ],
+                        children: [
+                          if (fresh.isNotEmpty) ...[
+                            _section('New'),
+                            ...fresh.map(row),
+                          ],
+                          if (earlier.isNotEmpty) ...[
+                            _section('Earlier'),
+                            ...earlier.map(row),
+                          ],
+                        ],
                       ),
                     ),
                 ],
@@ -426,7 +475,16 @@ class _NotificationRow extends StatelessWidget {
               child: Row(
                 spacing: 12,
                 children: [
-                  Container(
+                  if (entry.image case final image?)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: SizedBox(
+                        width: 71,
+                        height: 40,
+                        child: MediaArtwork(imageUrl: image, cacheWidth: 192),
+                      ),
+                    )
+                  else Container(
                     alignment: Alignment.center,
                     width: 40,
                     height: 40,
@@ -458,6 +516,8 @@ class _NotificationRow extends StatelessWidget {
                         ),
                         Text(
                           entry.detail,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
                             color: colors.mutedForeground,
@@ -470,7 +530,10 @@ class _NotificationRow extends StatelessWidget {
               ),
             ),
           ),
-          if (!desktop) _action(),
+          // On desktop the whole row already opens the title or profile.
+          if (!desktop || entry.playRoute != null || entry.follower != null ||
+              entry.route?.startsWith('https://') == true)
+            _action(),
           if (unread)
             Semantics(
               label: 'Unread',
@@ -504,7 +567,7 @@ class _NotificationRow extends StatelessWidget {
     if (entry.route case final route?) {
       return _NotificationAction(
         colors: colors,
-        label: 'View',
+        label: route.startsWith('https://') ? 'Get' : 'View',
         onPressed: () => _activate(route),
       );
     }
@@ -599,14 +662,53 @@ class _FollowBackState extends State<_FollowBack> {
   );
 }
 
-_Entry _release(UpcomingItem item) {
+/// Unwatched releases, newest first, with same-day episodes of a show together.
+List<List<UpcomingItem>> releaseGroups(
+  List<UpcomingItem> items,
+  List<WatchHistoryItem> history,
+) {
+  final watched = {
+    for (final h in history)
+      if (h.mediaType == MediaType.movie) ...{
+        if (WatchProgress.isWatched(h.completion)) 'movie:${h.tmdbId}:0:0',
+      } else
+        for (final e in h.episodes)
+          if (WatchProgress.isWatched(e.completion))
+            'show:${h.tmdbId}:${e.season}:${e.episode}',
+  };
+  final groups = <(MediaType, int, DateTime), List<UpcomingItem>>{};
+  for (final item in items) {
+    if (watched.contains(item.releaseKey)) continue;
+    (groups[(item.type, item.tmdbId, item.airDate)] ??= []).add(item);
+  }
+  return groups.values.toList()
+    ..forEach((g) => g.sort((a, b) => a.season == b.season
+        ? a.episode.compareTo(b.episode) : a.season.compareTo(b.season)))
+    ..sort((a, b) => b.first.airDate.compareTo(a.first.airDate));
+}
+
+_Entry _release(List<UpcomingItem> group) {
+  final item = group.first;
   final movie = item.type == MediaType.movie;
   final episode = '&s=${item.season}&e=${item.episode}';
+  final now = DateTime.now();
+  final days = DateTime.utc(now.year, now.month, now.day).difference(
+    DateTime.utc(item.airDate.year, item.airDate.month, item.airDate.day)).inDays;
+  final when = switch (days) { <= 0 => 'Today', 1 => 'Yesterday', _ => '$days days ago' };
   return (
-    id: 'release:${item.releaseKey}:${item.airDate.toIso8601String().split('T').first}',
+    // One id per title and day, so watching part of a group keeps it read.
+    id: 'release:${item.type.name}:${item.tmdbId}:${item.airDate.toIso8601String().split('T').first}',
     name: item.showName,
-    label: item.notificationLabel,
-    detail: 'Released today',
+    label: item.showName,
+    detail: [
+      if (group.length > 1)
+        '${group.length} new episodes'
+      else if (movie)
+        'Movie released'
+      else
+        'S${item.season} E${item.episode}${item.episodeName.trim().isEmpty ? '' : ' · ${item.episodeName}'}',
+      when,
+    ].join(' · '),
     date: item.airDate,
     route: movie
         ? '/movie?tmdb=${item.tmdbId}'
@@ -614,37 +716,40 @@ _Entry _release(UpcomingItem item) {
     playRoute: '/player?media=${item.tmdbId}${movie ? '' : episode}',
     follower: null,
     roundAvatar: false,
+    image: item.image,
     icon: LucideIcons.calendar,
     color: const Color(0xff33576f),
   );
 }
 
-_Entry _social(ProfileNotification event) {
-  final name = event.profileName ?? 'A profile';
-  final watchlist = event.kind == ProfileNotificationKind.watchlistAdded;
-  return (
-    id: 'activity:${event.id}',
-    name: event.profileName,
-    label: switch (event.kind) {
-      ProfileNotificationKind.watchlistAdded => 'Added to your watchlist',
-      ProfileNotificationKind.newFollower => '$name started following you',
-      ProfileNotificationKind.following => 'You followed $name',
-    },
-    detail: WatchMeta.relative(event.createdAt),
-    date: event.createdAt,
-    route: watchlist
-        ? (event.tmdbId == null || event.mediaType == null
-              ? null
-              : '/${event.mediaType == MediaType.movie ? 'movie' : 'series'}?tmdb=${event.tmdbId}')
-        : (event.profileId == null
-              ? null
-              : '/profile/${Uri.encodeComponent(event.profileId!)}'),
-    playRoute: null,
-    follower: event.kind == ProfileNotificationKind.newFollower
-        ? event.profileId
-        : null,
-    roundAvatar: !watchlist,
-    icon: watchlist ? LucideIcons.bookmark : LucideIcons.userPlus,
-    color: watchlist ? const Color(0xff206b5e) : const Color(0xff663b99),
-  );
-}
+_Entry _appUpdate(AppUpdate update) => (
+  id: 'update:${update.version}',
+  name: null,
+  label: 'Petal ${update.version} is available',
+  detail: 'You have ${update.current}',
+  date: DateTime.now(),
+  route: update.url,
+  playRoute: null,
+  follower: null,
+  roundAvatar: false,
+  image: null,
+  icon: LucideIcons.download,
+  color: const Color(0xffb81e52),
+);
+
+_Entry _follower(ProfileNotification event) => (
+  id: 'activity:${event.id}',
+  name: event.profileName,
+  label: '${event.profileName ?? 'A profile'} started following you',
+  detail: WatchMeta.relative(event.createdAt),
+  date: event.createdAt,
+  route: event.profileId == null
+      ? null
+      : '/profile/${Uri.encodeComponent(event.profileId!)}',
+  playRoute: null,
+  follower: event.profileId,
+  roundAvatar: true,
+  image: null,
+  icon: LucideIcons.userPlus,
+  color: const Color(0xff663b99),
+);

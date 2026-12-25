@@ -154,6 +154,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
             ? discoveryPreview(groups)
             : const <CatalogItem>[];
         return CustomScrollView(
+          scrollCacheExtent: PosterCardShelf.prefetch,
           primary: false,
           controller: _scroll,
           slivers: [

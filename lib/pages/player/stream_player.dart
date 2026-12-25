@@ -24,6 +24,10 @@ import 'package:petal/api/discord_presence.dart';
 import 'package:petal/api/download_manager.dart';
 import 'package:petal/api/external_player.dart';
 import 'package:petal/api/playback_source.dart';
+import 'package:petal/api/episode_sources.dart';
+import 'package:petal/api/show_tracks.dart';
+import 'package:petal/api/system_media.dart';
+import 'package:petal/utils/track_language.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/models/episode.dart';
 import 'package:petal/models/media_type.dart';
@@ -62,6 +66,8 @@ class StreamPlayerState extends State<StreamPlayer> {
   late PlaybackItem _item;
   bool _switching = true;
   bool _manualAudio = false;
+  ShowTracks? _showTracks;
+  bool _remembered = false;
   (String, bool)? _manualSubtitlePreference;
   bool _syncSuspended = false;
   final _errorGuard = PlaybackErrorGuard();
@@ -70,6 +76,12 @@ class StreamPlayerState extends State<StreamPlayer> {
   double _lastGoodProgress = 0;
   List<StreamItem>? _alternateSources;
   bool _loadingSources = false;
+  int _attempt = 0;
+  final _failedUrls = <String>{};
+  late bool _explicit;
+  Timer? _retryTimer;
+  // Consecutive autoplayed episodes without input; shared with fullscreen.
+  final _autoplays = ValueNotifier<int>(0);
   MediaType mediaType = MediaType.movie;
   final _retained = RetainedPlayer.instance;
   late final int _lease;
@@ -170,6 +182,10 @@ class StreamPlayerState extends State<StreamPlayer> {
   Future<void> _loadPresenceTitle() async {
     final item = _item;
     if (!identical(_presenceItem, item)) _playbackId = const Uuid().v4();
+    final generation = ++_discordUpdate;
+    _discordSub?.cancel();
+    bool current() => mounted && _ownsPlayer && identical(item, _item) &&
+        generation == _discordUpdate && !_switching && _failure == null && !_leaving;
     _presenceItem = item;
     _presenceTitle = null;
     _presenceEpisodeTitle = null;
@@ -177,20 +193,30 @@ class StreamPlayerState extends State<StreamPlayer> {
       final ep = item.episode;
       if (ep == null) {
         final movie = await TMDB.movie(item.mediaId);
-        if (!mounted || !_ownsPlayer || !identical(item, _item)) return;
+        if (!current()) return;
         _presenceTitle = movie.title;
+        _setupDiscord(
+          movie.releaseDate == null ? movie.title : '${movie.title} (${movie.releaseDate!.year})',
+          movie.genres.map((genre) => genre.name).join(', '),
+          movie.images?.posters.firstOrNull?.url ?? '',
+        );
       } else {
         final show = await TMDB.tvShow(item.mediaId);
-        if (!mounted || !_ownsPlayer || !identical(item, _item)) return;
+        if (!current()) return;
         _presenceTitle = show.name;
         try {
           final episode = await TMDB.tvEpisode(item.mediaId, ep.seasonNumber, ep.episodeNumber);
-          if (!mounted || !_ownsPlayer || !identical(item, _item)) return;
+          if (!current()) return;
           _presenceEpisodeTitle = episode.name;
-        } catch (_) {}
+          _setupDiscord(show.name,
+            '${episode.seasonNumber}x${episode.episodeNumber} ${episode.name}',
+            episode.stillUrl ?? '');
+        } catch (_) {
+          if (!current()) return;
+        }
       }
     } catch (_) {
-      if (!mounted || !_ownsPlayer || !identical(item, _item)) return;
+      if (!current()) return;
       _presenceTitle = 'Media ${item.mediaId}';
     }
     _publishPresence();
@@ -215,11 +241,16 @@ class StreamPlayerState extends State<StreamPlayer> {
       progress: widget.progress,
     );
 
+    _explicit = _item.stream != null;
+    _lastGoodProgress = _item.progress ?? 0;
     if (_item.episode != null) mediaType = MediaType.show;
 
     PlayerOrientation.lockLandscape();
+    unawaited(SystemMedia.instance.attach(this, player));
 
     _profileKey = BackendApi.profileCacheKey;
+    if (_profileKey != null && _item.episode != null) _showTracks = ShowTracks(_profileKey!, _item.mediaId);
+    final tracksReady = _showTracks?.load();
     _party = WatchParty(player: player, media: _item.mediaId, episode: () => _item.episode,
       ready: () => mounted && _ownsPlayer && !_switching && !_leaving && _failure == null &&
           !isOffline && _profileKey == BackendApi.profileCacheKey && player.state.duration > Duration.zero,
@@ -242,6 +273,8 @@ class StreamPlayerState extends State<StreamPlayer> {
           if (!_warnedAudio) setState(() => _warnedAudio = true);
           return;
         }
+        // A stationary clock is expected while the user has paused a loaded item.
+        if (!player.state.playing && player.state.duration > Duration.zero) return;
         final item = _item;
         _errorGuard.check(
           position: () => player.state.position,
@@ -255,14 +288,21 @@ class StreamPlayerState extends State<StreamPlayer> {
     _watchPlayback();
     _presenceTimer = Timer.periodic(const Duration(seconds: 10), (_) => _publishPresence());
     _subscriptions.add(player.stream.playing.listen((playing) {
-      if (playing) _transferred = false;
+      if (playing) {
+        _transferred = false;
+      } else if (player.state.duration > Duration.zero) {
+        _errorGuard.cancel();
+      }
+      _watchBuffer();
       _publishPresence();
       if (_party.hosting) unawaited(_party.sync());
     }));
     _subscriptions.add(player.stream.buffering.listen((_) {
+      _watchBuffer();
       if (_party.hosting) unawaited(_party.sync());
     }));
     _opening = _retained.serialize(() async {
+      await tracksReady;
       if (!mounted || !_ownsPlayer) return;
       if (retained != null && _retained.loaded == retained) {
         selectedStream = retained.source;
@@ -272,7 +312,7 @@ class StreamPlayerState extends State<StreamPlayer> {
         _lastWrittenProgress = retained.lastWritten;
         setState(() => _switching = false);
         await player.play();
-        if (mounted && _ownsPlayer && !isOffline) { _setupDiscord(); unawaited(_loadPresenceTitle()); }
+        if (mounted && _ownsPlayer && !isOffline) unawaited(_loadPresenceTitle());
       } else {
         await player.stop();
         if (mounted && _ownsPlayer) await _startStream();
@@ -303,17 +343,18 @@ class StreamPlayerState extends State<StreamPlayer> {
     }
   }
 
-  void _setupDiscord() {
-    if (isOffline) return;
-    _discordSub?.cancel();
-    _discordUpdate++;
+  // Reuse the title lookup for the whole item, not one TMDB request per toggle.
+  void _setupDiscord(String title, String subtitle, String artwork) {
+    SystemMedia.instance.describe(this, title: title,
+      subtitle: _item.episode == null ? null : subtitle, artwork: artwork);
     final item = _item;
 
     final stream$ = Rx.combineLatest2<bool, Duration, (bool, Duration)>(
       player.stream.playing.startWith(player.state.playing),
       player.stream.duration.startWith(player.state.duration),
       (playing, duration) => (playing, duration),
-    ).where((data) => data.$2 > Duration.zero).distinct();
+    ).where((data) => data.$2 > Duration.zero).distinct()
+        .debounceTime(const Duration(milliseconds: 250));
 
     _discordSub = stream$.listen((data) async {
       final update = ++_discordUpdate;
@@ -327,42 +368,10 @@ class StreamPlayerState extends State<StreamPlayer> {
           update == _discordUpdate;
 
       if (!isCurrent()) return;
-      try {
-        final episode = item.episode;
-        if (episode != null) {
-          final show = await TMDB.tvShow(item.mediaId);
-          if (!isCurrent()) return;
-          final ep = await TMDB.tvEpisode(
-            item.mediaId,
-            episode.seasonNumber,
-            episode.episodeNumber,
-          );
-          if (!isCurrent()) return;
-          await Discord.updateStatus(
-            show.name,
-            '${ep.seasonNumber}x${ep.episodeNumber} ${ep.name}',
-            player.state.position,
-            data.$2,
-            ep.stillUrl ?? '',
-            data.$1,
-            isCurrent: isCurrent,
-          );
-        } else {
-          final movie = await TMDB.movie(item.mediaId);
-          if (!isCurrent()) return;
-          await Discord.updateStatus(
-            movie.releaseDate == null ? movie.title : '${movie.title} (${movie.releaseDate!.year})',
-            movie.genres.map((genre) => genre.name).join(', '),
-            player.state.position,
-            data.$2,
-            movie.images?.posters.firstOrNull?.url ?? '',
-            data.$1,
-            isCurrent: isCurrent,
-          );
-        }
-      } catch (_) {
-        // Missing metadata and Discord outages must not interrupt playback.
-      }
+      await Discord.updateStatus(
+        title, subtitle, player.state.position, data.$2, artwork, data.$1,
+        isCurrent: isCurrent,
+      );
     });
   }
 
@@ -390,6 +399,7 @@ class StreamPlayerState extends State<StreamPlayer> {
       }
       if (_profileKey == null || _profileKey != BackendApi.profileCacheKey)
         return;
+      final current = _item;
       await BackendApi.setProgress(
         _item.mediaId,
         mediaType,
@@ -397,6 +407,9 @@ class StreamPlayerState extends State<StreamPlayer> {
         season: _item.episode?.seasonNumber,
         episode: _item.episode?.episodeNumber,
       );
+      if (completion == 1 && current.episode != null && _party.code == null && mounted && _ownsPlayer && !isOffline) {
+        unawaited(DownloadManager.downloadNext(_profileKey!, current.mediaId, current.episode!).catchError((Object _) {}));
+      }
     } catch (_) {
       if (_lastWrittenProgress == completion) _lastWrittenProgress = null;
       // A failed save must not interrupt playback or trigger online fallback.
@@ -434,6 +447,11 @@ class StreamPlayerState extends State<StreamPlayer> {
       player.stream.position.listen((position) {
         if (!_ownsPlayer || _switching || _failure != null) return;
         if (_ratio() > 0) _lastGoodProgress = _ratio();
+        if (!_remembered && position.inSeconds >= 5 && player.state.playing && !isOffline && _showTracks != null &&
+            _party.code == null && selectedStream != null && _profileKey == BackendApi.profileCacheKey) {
+          _remembered = true;
+          EpisodeSources.remember(_profileKey!, _item.mediaId, selectedStream!).ignore();
+        }
         if (_finishedThisSession &&
             position.inSeconds <= 5 &&
             player.state.playing &&
@@ -491,11 +509,43 @@ class StreamPlayerState extends State<StreamPlayer> {
     );
   }
 
+  void _watchBuffer() {
+    _errorGuard.watchBuffer(
+      waiting: () => mounted && _ownsPlayer && !_switching && !_leaving &&
+          !isOffline && _failure == null && _party.code == null && !player.state.completed &&
+          player.state.playing && player.state.buffering,
+      position: () => player.state.position,
+      onStalled: _handleFailure,
+    );
+  }
+
   void _handleFailure() {
     _errorGuard.cancel();
-    if (!mounted || !_ownsPlayer || _failure != null) return;
+    if (!mounted || _leaving || !_ownsPlayer || _failure != null) return;
     if (!_switching && _ratio() > 0) _lastGoodProgress = _ratio();
     _discordSub?.cancel();
+    if (!isOffline && !_transferred && _incoming == null &&
+        _party.code == null && widget.partyCode == null && _profileKey == BackendApi.profileCacheKey &&
+        PlaybackPreferences.instance.autoRecover && _attempt < (_explicit ? 1 : 2)) {
+      _attempt++;
+      if (selectedStream case final source?) _failedUrls.add(source.url);
+      setState(() => _switching = true);
+      player.pause().catchError((Object _) {});
+      _retryTimer?.cancel();
+      _retryTimer = Timer(Duration(seconds: _attempt), () {
+        if (!mounted || !_ownsPlayer || _leaving) return;
+        if (_party.code != null || _profileKey != BackendApi.profileCacheKey) {
+          _attempt = 2;
+          _handleFailure();
+          return;
+        }
+        _item = PlaybackItem(mediaId: _item.mediaId, episode: _item.episode,
+          stream: _attempt == 1 ? selectedStream ?? _item.stream : null, progress: _lastGoodProgress);
+        _resumeApplied = false;
+        unawaited(_runOpening());
+      });
+      return;
+    }
     () async {
       try {
         final video = _videoKey.currentState;
@@ -509,34 +559,36 @@ class StreamPlayerState extends State<StreamPlayer> {
     });
   }
 
+  void _onAudioSelected(AudioTrack track) {
+    _manualAudio = true;
+    final show = _showTracks;
+    if (show == null || show.profile != BackendApi.profileCacheKey) return;
+    final language = TrackLanguage.normalize(track.language);
+    if (language == null && track.id != 'auto') return;
+    show.audio = language;
+    show.save().ignore();
+  }
+
   void _onSubtitleSelected(SubtitleTrack track) {
-    final language = track.language?.trim().toLowerCase();
+    final show = _showTracks;
+    if (show != null && show.profile == BackendApi.profileCacheKey) {
+      show.enabled = track.id != 'no';
+      show.subtitle = TrackLanguage.normalize(track.language) ?? show.subtitle;
+      show.save().ignore();
+    }
     _manualSubtitlePreference = (
-      language == null || language.isEmpty
-          ? PlaybackPreferences.instance.subtitleLanguage
-          : language,
+      TrackLanguage.normalize(track.language) ?? PlaybackPreferences.instance.subtitleLanguage,
       track.id != 'no',
     );
   }
 
   void _preferencesChanged() {
     final prefs = PlaybackPreferences.instance;
-    if (_manualSubtitlePreference != (prefs.subtitleLanguage, prefs.subtitles)) {
+    if (_showTracks == null && _manualSubtitlePreference != (prefs.subtitleLanguage, prefs.subtitles)) {
       _manualSubtitlePreference = null;
     }
     if (mounted) {
       setState(() {});
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted)
-          _videoKey.currentState?.setSubtitleViewPadding(
-            EdgeInsets.fromLTRB(
-              16,
-              0,
-              16,
-              PlaybackPreferences.instance.subtitleBottom,
-            ),
-          );
-      });
     }
     if (!mounted || !_ownsPlayer || _switching || _failure != null) return;
     PlaybackPreferences.instance.apply(player).catchError((Object _) {});
@@ -551,6 +603,8 @@ class StreamPlayerState extends State<StreamPlayer> {
 
   Future<void> _recover({StreamItem? source}) async {
     if (_switching || !mounted) return;
+    _explicit = true;
+    _attempt = 2;
     final previous = _item;
     final selected = source ?? selectedStream ?? previous.stream;
     setState(() {
@@ -598,7 +652,14 @@ class StreamPlayerState extends State<StreamPlayer> {
   }
 
   Future<void> _playEpisode(Episode next) async {
-    if (_switching || isOffline || !mounted || _party.code != null) return;
+    if (_switching || !mounted || !_ownsPlayer || _party.code != null) return;
+    final previous = _item;
+    final local = isOffline ? await EpisodeSources.local(_item.mediaId, next) : null;
+    if (!mounted || !_ownsPlayer || _switching || _leaving || !identical(previous, _item) || _party.code != null) return;
+    if (isOffline && local == null) {
+      showToast(context: context, builder: (_, _) => const Text('This download is missing or incomplete.'));
+      return;
+    }
     _party.leave();
     _errorGuard.cancel();
     setState(() => _switching = true);
@@ -607,13 +668,19 @@ class StreamPlayerState extends State<StreamPlayer> {
       await _saveCurrentProgress(duringSwitch: true);
       if (!mounted) return;
       await _discordSub?.cancel();
-      _item = PlaybackItem(mediaId: _item.mediaId, episode: next, progress: 0);
+      if (!mounted || !_ownsPlayer || _leaving) return;
+      _attempt = 0;
+      _failedUrls.clear();
+      _explicit = false;
+      final saved = local?.download?.playbackProgress ?? 0;
+      _item = PlaybackItem(mediaId: _item.mediaId, episode: next, stream: local,
+        progress: WatchProgress.isPartial(saved) ? saved : null);
       mediaType = MediaType.show;
       _resumeApplied = false;
       _finishedThisSession = false;
       _lastWrittenProgress = null;
       selectedStream = null;
-      _lastGoodProgress = 0;
+      _lastGoodProgress = _item.progress ?? 0;
       _failure = null;
       await _runOpening();
     } catch (_) {
@@ -642,14 +709,31 @@ class StreamPlayerState extends State<StreamPlayer> {
         mediaId: _item.mediaId,
         episode: _item.episode,
         selected: _item.stream,
+        profile: _profileKey,
+        allowLocal: _incoming == null && widget.partyCode == null && _party.code == null && _attempt == 0,
+        exclude: _attempt == 2 ? _failedUrls : const {},
       );
       if (!mounted || !_ownsPlayer) return;
       if (stream == null) {
+        // An empty provider response is not a transient decoder failure.
+        _attempt = 2;
         _handleFailure();
         return;
       }
+      if (_leaving) return;
       selectedStream = stream;
-      if (!isOffline && _incoming == null && _party.code == null &&
+      _remembered = false;
+      if (stream.isLocal && !isOffline) {
+        final saved = stream.download?.playbackProgress ?? 0;
+        _item = PlaybackItem(mediaId: _item.mediaId, episode: _item.episode, stream: stream,
+          progress: _item.progress ?? (WatchProgress.isPartial(saved) ? saved : 0));
+        _lastGoodProgress = _item.progress ?? 0;
+        if (!_syncSuspended) OfflineProgressSync.instance.suspend();
+        _syncSuspended = true;
+        _stopPresence();
+        if (_presenceTitle != null) unawaited(Discord.resetStatus());
+      }
+      if (!isOffline && _attempt == 0 && _incoming == null && _party.code == null &&
           _item.stream == null &&
           await ExternalPlayer.openTracked(
             stream: stream,
@@ -661,6 +745,9 @@ class StreamPlayerState extends State<StreamPlayer> {
         if (mounted && _ownsPlayer) await _leave();
         return;
       }
+      SystemMedia.instance.describe(this,
+        title: stream.download?.displayTitle ?? 'Petal',
+        subtitle: stream.download?.episodeLabel);
       await _mediaSession.open(
         Media(
           stream.url,
@@ -672,6 +759,7 @@ class StreamPlayerState extends State<StreamPlayer> {
             'subtitle': stream.download?.episodeLabel,
           },
         ),
+        shouldPlay: () => mounted && _ownsPlayer && !_leaving && _failure == null,
         beforePlay: () async {
           if (!mounted || !_ownsPlayer || _failure != null)
             throw StateError('Playback opening cancelled');
@@ -712,48 +800,15 @@ class StreamPlayerState extends State<StreamPlayer> {
         },
       );
       if (!mounted || !_ownsPlayer) return;
+      if (_leaving || _failure != null || _switching) return;
       _retained.loaded = RetainedMedia(item: _item, source: stream, profileKey: _profileKey);
       if (_party.code != null) unawaited(_party.sync());
       setState(() => _switching = false);
-      if (!isOffline) { _setupDiscord(); unawaited(_loadPresenceTitle()); }
+      _watchBuffer();
+      if (!isOffline) unawaited(_loadPresenceTitle());
     } catch (_) {
       if (mounted) _handleFailure();
     }
-  }
-
-  bool _matchesLanguage(String? language, String? title, String preferred) {
-    String baseLanguage(String tag) =>
-        tag.toLowerCase().trim().split(RegExp('[-_]')).first;
-    final want = baseLanguage(preferred);
-    final lang = baseLanguage(language ?? '');
-    final name = (title ?? '').toLowerCase();
-
-    if (want.isEmpty) return false;
-
-    const aliases = <String, Set<String>>{
-      'en': {'en', 'eng', 'en-us', 'en-gb', 'english'},
-      'eng': {'en', 'eng', 'en-us', 'en-gb', 'english'},
-      'ja': {'ja', 'jpn', 'jp', 'japanese'},
-      'jpn': {'ja', 'jpn', 'jp', 'japanese'},
-      'ko': {'ko', 'kor', 'korean'},
-      'zh': {'zh', 'chi', 'zho', 'chinese', 'cmn'},
-      'es': {'es', 'spa', 'spanish'},
-      'fr': {'fr', 'fra', 'fre', 'french'},
-      'de': {'de', 'deu', 'ger', 'german'},
-      'pt': {'pt', 'por', 'portuguese'},
-      'ru': {'ru', 'rus', 'russian'},
-      'it': {'it', 'ita', 'italian'},
-      'vi': {'vi', 'vie', 'vietnamese'},
-    };
-
-    final names = aliases.values.firstWhere(
-      (names) => names.contains(want),
-      orElse: () => {want},
-    );
-    if (names.contains(lang)) return true;
-    return names.any(
-      (n) => n.length > 2 && RegExp('\\b${RegExp.escape(n)}\\b').hasMatch(name),
-    );
   }
 
   bool _isCommentary(String? title) {
@@ -791,7 +846,7 @@ class StreamPlayerState extends State<StreamPlayer> {
       if (preferCommentary && !commentary) return false;
       if (!allowCommentary && commentary) return false;
 
-      return _matchesLanguage(language(t), title(t), preferred);
+      return TrackLanguage.matches(language(t), title(t), preferred);
     }
 
     final matches = tracks.where(ok).toList();
@@ -832,20 +887,20 @@ class StreamPlayerState extends State<StreamPlayer> {
     required String subtitleLang,
   }) {
     if (!_manualAudio) {
-      final audio = preferredAudioTrack(audios, audioLang);
+      final audio = preferredAudioTrack(audios, _showTracks?.audio ?? audioLang);
       if (audio != null && player.state.track.audio.id != audio.id) {
         player.setAudioTrack(audio);
       }
     }
 
     if (_manualSubtitlePreference != null) return;
-    if (!PlaybackPreferences.instance.subtitles) {
+    if (!(_showTracks?.enabled ?? PlaybackPreferences.instance.subtitles)) {
       player.setSubtitleTrack(SubtitleTrack.no());
       return;
     }
     final sub = pickTrack<SubtitleTrack>(
       tracks: subtitles,
-      preferred: subtitleLang,
+      preferred: _showTracks?.subtitle ?? subtitleLang,
       language: (t) => t.language,
       title: (t) => t.title,
       preferCommentary: false,
@@ -856,10 +911,6 @@ class StreamPlayerState extends State<StreamPlayer> {
     if (sub != null) {
       player.setSubtitleTrack(sub);
     }
-  }
-
-  Future<void> closeStream() async {
-    print("Progress is: ${_ratio()}");
   }
 
   @override
@@ -881,6 +932,9 @@ class StreamPlayerState extends State<StreamPlayer> {
         position: player.state.position, duration: player.state.duration) : null);
     }
     PlaybackPreferences.instance.removeListener(_preferencesChanged);
+    SystemMedia.instance.detach(this);
+    _retryTimer?.cancel();
+    _autoplays.dispose();
     if (_syncSuspended) OfflineProgressSync.instance.resume();
     for (final subscription in _subscriptions) {
       subscription.cancel();
@@ -949,8 +1003,10 @@ class StreamPlayerState extends State<StreamPlayer> {
                         state: state,
                         audioUnavailable: _warnedAudio,
                         partyActive: _party.code != null,
+                        autoplays: _autoplays,
                         onParty: isOffline || _profileKey == null ? null : _openParty,
-                        onAudioSelected: () => _manualAudio = true,
+                        showPreferences: _showTracks != null,
+                        onAudioSelected: _onAudioSelected,
                         onSubtitleSelected: _onSubtitleSelected,
                       ),
                     ),

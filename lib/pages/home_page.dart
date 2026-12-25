@@ -296,7 +296,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               builder: (context, _) => CustomScrollView(
                 controller: HomeFeedScroll.maybeOf(context),
                 primary: false,
-                scrollCacheExtent: ScrollCacheExtent.pixels(200),
+                scrollCacheExtent: const ScrollCacheExtent.pixels(320),
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   SliverToBoxAdapter(

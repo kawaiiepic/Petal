@@ -1,4 +1,5 @@
 import 'package:petal/widgets/media/poster_monogram.dart';
+import 'package:petal/utils/thumbnail_url.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:petal/widgets/media/media_artwork_placeholder.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -35,7 +36,7 @@ class MediaArtwork extends StatelessWidget {
             : MediaArtworkPlaceholder(title: fallbackTitle));
     if (url == null || url.isEmpty) return unavailable;
     return CachedNetworkImage(
-      imageUrl: url,
+      imageUrl: cacheWidth == null ? url : thumbnailUrl(url, cacheWidth!),
       fit: fit,
       alignment: alignment,
       memCacheWidth: cacheWidth,

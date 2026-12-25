@@ -63,11 +63,13 @@ void main() {
           ],
         },
       });
-      await Future.wait([
+      final results = await Future.wait([
         TMDB.tvShow(42),
         TMDB.titleLogo(42, MediaType.show),
         TMDB.tvShow(42),
       ]);
+      expect(results.last, same(results.first));
+      expect(await TMDB.tvShow(42), same(results.first));
       expect(adapter.requests.length, 1);
       expect(
         await TMDB.titleLogo(42, MediaType.show),
@@ -78,6 +80,9 @@ void main() {
       expect(query.keys, contains('url'));
       expect(query['url'], contains('&include_image_language=en,null'));
       expect(query.keys, isNot(contains('include_image_language')));
+      TMDB.clearCache();
+      expect(await TMDB.tvShow(42), isNot(same(results.first)));
+      expect(adapter.requests, hasLength(2));
     },
   );
 

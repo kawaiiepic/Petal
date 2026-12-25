@@ -2,8 +2,6 @@ import 'package:petal/models/library/library_title.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/on_deck_entry.dart';
 import 'package:petal/models/watch_history/continue_watching_item.dart';
-import 'package:petal/models/watch_history/movie_item.dart';
-import 'package:petal/models/watch_history/show_item.dart';
 import 'package:petal/models/watch_history/watch_history_item.dart';
 import 'package:petal/utils/watch_progress.dart';
 
@@ -40,14 +38,7 @@ List<OnDeckEntry> selectOnDeck({
   }
   final candidates = <String, OnDeckEntry>{};
   for (final item in progress) {
-    final eligible = switch (item) {
-      MovieItem movie => WatchProgress.isPartial(movie.completion),
-      ShowItem show =>
-        show.nextEpisode != null &&
-            !WatchProgress.isWatched(show.nextEpisode!.completion),
-      _ => false,
-    };
-    if (!eligible) continue;
+    if (!WatchProgress.hasNext(item)) continue;
     final id = key(item.tmdbId, item.mediaType);
     candidates.putIfAbsent(
       id,
@@ -57,6 +48,12 @@ List<OnDeckEntry> selectOnDeck({
         lastWatched: item.lastWatched ?? explicitDates[id] ?? activity[id],
       ),
     );
+  }
+  // Watchlist suggestions are titles you have not got into yet.
+  for (final item in history) {
+    final id = key(item.tmdbId, item.mediaType);
+    if (!candidates.containsKey(id) && WatchProgress.leftWatchlist(item))
+      saved.remove(id);
   }
   int compare(OnDeckEntry a, OnDeckEntry b) {
     final order = (b.lastWatched?.millisecondsSinceEpoch ?? 0).compareTo(

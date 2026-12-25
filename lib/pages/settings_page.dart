@@ -2,7 +2,7 @@ import 'package:petal/router/editable_cupertino_page.dart';
 import 'package:petal/widgets/ios/confirm_change.dart';
 import 'package:petal/widgets/downloads/download_network_card.dart';
 import 'package:petal/api/external_player.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:petal/api/cache/artwork_cache.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:package_info_plus/package_info_plus.dart';
@@ -13,6 +13,7 @@ import 'package:petal/api/upcoming_releases.dart';
 import 'package:petal/theme/app_theme.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/widgets/library_import_card.dart';
+import 'package:petal/widgets/settings/library_export_button.dart';
 import 'package:petal/widgets/settings/discord_link_card.dart';
 import 'package:petal/widgets/settings/offline_sync_card.dart';
 import 'package:petal/widgets/settings/playback_preferences_card.dart';
@@ -183,7 +184,7 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() => _clearingCache = true);
     var message = 'Image cache cleared.';
     try {
-      await DefaultCacheManager().emptyCache();
+      await ArtworkCache.clear();
     } catch (_) {
       message = 'Could not clear the image cache. Try again.';
     }
@@ -465,6 +466,7 @@ class _SettingsPageState extends State<SettingsPage> {
         child: const Text('Manage playback history'),
       ),
       const LibraryImportCard(),
+      const LibraryExportButton(),
       _categoryLink(
         title: 'Downloads & Storage',
         description: 'Wi-Fi, offline sync and image cache',

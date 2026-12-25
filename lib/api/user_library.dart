@@ -7,6 +7,7 @@ import 'package:petal/utils/frame_safe_value_notifier.dart';
 import 'package:petal/api/history_actions.dart';
 import 'package:flutter/foundation.dart' show setEquals, mapEquals;
 import 'package:petal/api/backend/backend_api.dart';
+import 'package:petal/api/library_status.dart';
 import 'package:petal/api/backend/backend_cache.dart';
 import 'package:petal/api/backend/library_api.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
@@ -67,6 +68,63 @@ class UserLibrary {
         .toList();
   }
 
+  static Set<String> _watchedKeys() => {
+    for (final item in BackendCache.continueWatching.value)
+      if (WatchProgress.leftWatchlistNext(item)) _id(item.tmdbId, item.mediaType),
+    for (final item in BackendCache.watchHistory.value)
+      if (WatchProgress.leftWatchlist(item)) _id(item.tmdbId, item.mediaType),
+  };
+
+  /// Saved titles without a finished movie or episode. Finishing one removes it, but rows
+  /// saved by older versions or other clients can remain until cleaned up.
+  static List<LibraryTitle> openWatchlist() {
+    final watched = _watchedKeys();
+    return watchlistTitles()
+        .where((t) => !watched.contains(_id(t.tmdbId, t.type)))
+        .toList();
+  }
+
+  /// Take a title off the watchlist once a movie or episode is finished. Returns false if the
+  /// change could not be saved; it stays hidden and the next save tries again.
+  static Future<bool> removeWatched(int tmdbId, MediaType type) async {
+    final profile = BackendApi.profileCacheKey;
+    final key = _id(tmdbId, type);
+    if (profile == null || !watchlist.value.contains(key)) return true;
+    _revision++;
+    watchlist.value = {...watchlist.value}..remove(key);
+    try {
+      await LibraryApi.upsert(tmdbId: tmdbId, mediaType: type, watchlisted: false);
+      return true;
+    } catch (_) {
+      if (profile == BackendApi.profileCacheKey) {
+        _revision++;
+        watchlist.value = {...watchlist.value, key};
+      }
+      return false;
+    }
+  }
+
+  /// Remove every title [openWatchlist] hides. Returns how many could not be saved.
+  static Future<int> removeAllWatched() async {
+    final profile = BackendApi.profileCacheKey;
+    final watched = _watchedKeys();
+    final titles = watchlistTitles()
+        .where((t) => watched.contains(_id(t.tmdbId, t.type))).toList();
+    var failed = 0;
+    for (var i = 0; i < titles.length; i += 5) {
+      if (profile != BackendApi.profileCacheKey) return failed;
+      final saved = await Future.wait(titles.skip(i).take(5)
+          .map((t) => removeWatched(t.tmdbId, t.type)));
+      failed += saved.where((ok) => !ok).length;
+    }
+    return failed;
+  }
+
+  /// Everything [openWatchlist] depends on.
+  static final openWatchlistChanges = Listenable.merge([
+    watchlist, BackendCache.watchHistory, BackendCache.continueWatching,
+  ]);
+
   static List<LibraryTitle> ratedTitles() {
     return ratings.value.entries
         .where((e) => e.value != TitleRating.none)
@@ -91,15 +149,18 @@ class UserLibrary {
       watchlist.value = {};
       ratings.value = {};
     }
+    final statuses = LibraryStatuses.load(key);
     final pending = LibraryApi.fetch(force: force);
     final revision = _revision;
     final apiRevision = LibraryApi.revision;
     try {
       final rows = await pending;
+      await statuses;
       if (key != BackendApi.profileCacheKey ||
           revision != _revision ||
           apiRevision != LibraryApi.revision)
         return;
+      if (key != null) unawaited(LibraryStatuses.merge(key, rows));
       final nextWatchlist = <String>{};
       final nextRatings = <String, TitleRating>{};
       for (final row in rows) {
@@ -161,10 +222,17 @@ class UserLibrary {
   }) async {
     final profile = BackendApi.profileCacheKey;
     if (profile == null) return;
-    _revision++;
     final key = _id(tmdbId, type);
     final next = {...watchlist.value};
     final adding = !next.contains(key);
+    if (adding && _watchedKeys().contains(key)) {
+      AppNotifications.sendNotification(
+        const Text('Already watched'),
+        const Text('You’ve finished this movie or an episode of this show. Find it in your library.'),
+      );
+      return;
+    }
+    _revision++;
     if (adding) {
       next.add(key);
     } else {

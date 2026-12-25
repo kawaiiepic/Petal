@@ -44,7 +44,9 @@ class Discord {
           statusDisplayType: DiscordStatusDisplayType.details,
           details: details,
           state: state,
-          timestamps: DiscordTimestamps.ending(DateTime.now().add(duration)),
+          timestamps: isPlaying && duration > position
+              ? DiscordTimestamps.ending(DateTime.now().add(duration - position))
+              : null,
           largeAsset: assetUrl.isEmpty
               ? null
               : DiscordAsset(url: assetUrl, text: details),

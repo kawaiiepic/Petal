@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:petal/api/cache/artwork_cache.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
@@ -42,9 +42,7 @@ class _FeaturedTitleState extends State<FeaturedTitle> {
           ? await TMDB.titleLogo(id, type)
           : null;
       if (path == null || path.isEmpty) return null;
-      final file = await DefaultCacheManager().getSingleFile(
-        Api.proxyImage(path),
-      );
+      final file = await ArtworkCache.logoFile(Api.proxyImage(path));
       return (
         bytes: await file.readAsBytes(),
         svg: Uri.parse(path).path.toLowerCase().endsWith('.svg'),

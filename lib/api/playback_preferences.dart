@@ -1,14 +1,26 @@
 import 'dart:convert';
 
 import 'package:media_kit/media_kit.dart';
+import 'package:petal/utils/track_language.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart';
+
+enum SourceMode { automatic, best, saver }
+
+enum ChapterMode { ask, skip, off }
 
 class PlaybackPreferences extends ChangeNotifier {
   static final instance = PlaybackPreferences();
   String audioLanguage = 'en';
   String subtitleLanguage = 'en';
   bool subtitles = true;
+  SourceMode sourceMode = SourceMode.automatic;
+  ChapterMode chapterMode = ChapterMode.ask;
+  bool preferDownloads = true;
+  bool autoRecover = true;
+  bool seekPreviews = true;
+  static const countdowns = [0, 5, 10, 15, 30, 45];
+  int autoplaySeconds = 45;
   double speed = 1;
   double subtitleDelay = 0;
   double subtitleSize = 32, subtitleOutline = 2, subtitleBottom = 24;
@@ -26,9 +38,24 @@ class PlaybackPreferences extends ChangeNotifier {
         );
         if (raw != null && revision == _revision) {
           final map = jsonDecode(raw) as Map<String, dynamic>;
-          audioLanguage = map['audio'] as String? ?? 'en';
-          subtitleLanguage = map['subtitle'] as String? ?? 'en';
+          audioLanguage = TrackLanguage.normalize(map['audio']) ?? 'en';
+          subtitleLanguage = TrackLanguage.normalize(map['subtitle']) ?? 'en';
           subtitles = map['subtitles'] as bool? ?? true;
+          sourceMode = SourceMode.values.firstWhere(
+            (m) => m.name == map['sourceMode'],
+            orElse: () => SourceMode.automatic,
+          );
+          chapterMode = ChapterMode.values.firstWhere(
+            (m) => m.name == map['chapterMode'],
+            orElse: () => ChapterMode.ask,
+          );
+          preferDownloads = map['preferDownloads'] != false;
+          autoRecover = map['autoRecover'] != false;
+          seekPreviews = map['seekPreviews'] != false;
+          autoplaySeconds = countdowns.firstWhere(
+            (s) => s == map['autoplaySeconds'],
+            orElse: () => 45,
+          );
           subtitleSize = _number(map['subtitleSize'], 32, 12, 64);
           subtitleOutline = _number(map['subtitleOutline'], 2, 0, 6);
           subtitleBottom = _number(map['subtitleBottom'], 24, 0, 240);
@@ -65,13 +92,17 @@ class PlaybackPreferences extends ChangeNotifier {
     double? outline,
     double? bottom,
     bool? background,
+    SourceMode? sourceMode,
+    ChapterMode? chapterMode,
+    bool? preferDownloads,
+    bool? autoRecover,
+    bool? seekPreviews,
+    int? autoplaySeconds,
   }) {
     _loaded = true;
     _revision++;
-    if (audio != null && audio.trim().isNotEmpty)
-      audioLanguage = audio.trim().toLowerCase();
-    if (subtitle != null && subtitle.trim().isNotEmpty)
-      subtitleLanguage = subtitle.trim().toLowerCase();
+    audioLanguage = TrackLanguage.normalize(audio) ?? audioLanguage;
+    subtitleLanguage = TrackLanguage.normalize(subtitle) ?? subtitleLanguage;
     if (enabled != null) subtitles = enabled;
     if (rate != null && rate.isFinite) speed = rate.clamp(.25, 3);
     if (delay != null && delay.isFinite) subtitleDelay = delay.clamp(-60, 60);
@@ -79,8 +110,21 @@ class PlaybackPreferences extends ChangeNotifier {
     if (outline != null) subtitleOutline = _number(outline, 2, 0, 6);
     if (bottom != null) subtitleBottom = _number(bottom, 24, 0, 240);
     if (background != null) subtitleBackground = background;
+    if (sourceMode != null) this.sourceMode = sourceMode;
+    if (chapterMode != null) this.chapterMode = chapterMode;
+    if (preferDownloads != null) this.preferDownloads = preferDownloads;
+    if (autoRecover != null) this.autoRecover = autoRecover;
+    if (seekPreviews != null) this.seekPreviews = seekPreviews;
+    if (autoplaySeconds != null && countdowns.contains(autoplaySeconds))
+      this.autoplaySeconds = autoplaySeconds;
     notifyListeners();
     final raw = jsonEncode({
+      'sourceMode': this.sourceMode.name,
+      'chapterMode': this.chapterMode.name,
+      'autoRecover': this.autoRecover,
+      'seekPreviews': this.seekPreviews,
+      'preferDownloads': this.preferDownloads,
+      'autoplaySeconds': this.autoplaySeconds,
       'audio': audioLanguage,
       'subtitle': subtitleLanguage,
       'subtitles': subtitles,

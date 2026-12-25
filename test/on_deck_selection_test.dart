@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:petal/models/library/library_title.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/watch_history/continue_watching_item.dart';
+import 'package:petal/models/watch_history/episode_progress.dart';
 import 'package:petal/models/watch_history/movie_item.dart';
 import 'package:petal/models/watch_history/next_episode.dart';
 import 'package:petal/models/watch_history/show_item.dart';
@@ -131,6 +132,49 @@ void main() {
       );
     },
   );
+
+  test('watchlist titles with a finished episode are not suggested', () {
+    WatchHistoryItem seen(int id, List<double> episodes) => WatchHistoryItem(
+      tmdbId: id,
+      mediaType: MediaType.show,
+      completion: 1,
+      updatedAt: date(1),
+      episodes: [
+        for (final (i, value) in episodes.indexed)
+          EpisodeProgress(season: 1, episode: i + 1, completion: value),
+      ],
+    );
+    final history = [
+      seen(1, [1, 1]), // Finished.
+      seen(2, [1]), // Another episode is next up.
+      seen(3, [1, .4]), // Partly watched.
+      seen(4, [.4]), // Partly watched first episode.
+      WatchHistoryItem(
+        tmdbId: 5,
+        mediaType: MediaType.movie,
+        completion: 1,
+        updatedAt: date(1),
+      ),
+    ];
+    final entries = selectOnDeck(
+      progress: [show(2)],
+      history: history,
+      watchlist: [
+        for (var i = 1; i <= 4; i++) saved(i),
+        saved(5, type: MediaType.movie),
+        saved(6),
+      ],
+    );
+    expect(entries.map((e) => e.key).toSet(), {
+      'show:2', 'show:4', 'show:6',
+    });
+    // Nothing left to reserve must not break the shelf.
+    expect(
+      selectOnDeck(progress: [show(9)], history: history, watchlist: [saved(1)])
+          .single.tmdbId,
+      9,
+    );
+  });
 
   test('completed progress is omitted and movie/show IDs do not collide', () {
     final entries = selectOnDeck(

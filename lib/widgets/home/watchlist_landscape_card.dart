@@ -66,7 +66,7 @@ class WatchlistLandscapeCard extends StatelessWidget {
             : 1;
         return MediaCard(
           showTitleOnArtworkError: true,
-          isLoading: snapshot.connectionState != ConnectionState.done,
+          isLoading: !snapshot.hasData && snapshot.connectionState != ConnectionState.done,
           orientation: Orientation.landscape,
           onTap: () => context.push(
             isShow

@@ -55,6 +55,7 @@ class LibraryApi {
     required MediaType mediaType,
     bool? watchlisted,
     String? rating,
+    ({String? value})? status,
     bool merge = false,
   }) async {
     final profileId = BackendApi.authState.selectedProfile?.id;
@@ -64,6 +65,7 @@ class LibraryApi {
     final data = <String, dynamic>{'merge': merge};
     if (watchlisted != null) data['watchlisted'] = watchlisted;
     if (rating != null) data['rating'] = rating;
+    if (status != null) data['status'] = status.value;
     await BackendApi.dio.put(
       '${Api.ServerUrl}/track/library/$profileId/$type/$tmdbId',
       data: data,

@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/retryable_write.dart';
+import 'package:petal/api/user_library.dart';
+import 'package:petal/models/media_type.dart';
 import 'package:petal/models/watch_history/episode_progress.dart';
 import 'package:petal/utils/show_watch_plan.dart';
 
@@ -55,5 +58,7 @@ abstract final class ShowWatchWriter {
           Map<String, dynamic>.from(e as Map))).toList();
       },
     );
+    if (completion >= 1 && BackendApi.profileCacheKey == profile)
+      unawaited(UserLibrary.removeWatched(id, MediaType.show));
   }
 }

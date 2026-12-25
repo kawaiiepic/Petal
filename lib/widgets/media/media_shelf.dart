@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:petal/widgets/scrollable_widget.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -66,6 +67,8 @@ class _MediaShelfState extends State<MediaShelf> {
         final width = widget.cardWidth ?? height * ratio;
         if (widget.scrollDirection == Axis.vertical) {
           return GridView.builder(
+            // Lay out one extra row so its images can start loading offscreen.
+            scrollCacheExtent: ScrollCacheExtent.pixels((width + spacing) / ratio + spacing),
             controller: _controller,
             primary: false,
             shrinkWrap: !constraints.hasBoundedHeight,
@@ -88,6 +91,7 @@ class _MediaShelfState extends State<MediaShelf> {
             controller: _controller,
             offset: 0,
             child: ListView.separated(
+              scrollCacheExtent: ScrollCacheExtent.pixels(width + spacing),
               controller: _controller,
               primary: false,
               scrollDirection: Axis.horizontal,

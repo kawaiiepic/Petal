@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/models/catalog_item.dart';
 import 'package:petal/models/addon.dart';
@@ -112,7 +115,65 @@ class PetalCatalog {
     return (response.data['results'] as List).whereType<Map>().toList();
   }
 
-  static Future<List<Map>> titles(CatalogFeed feed) async {
+  // Only the five public Home feeds are eligible. Never persist searches,
+  // addon URLs or personalized rows. Cache failures cannot break a live feed.
+  static Future<List<Map>> _home(
+    String key,
+    Future<List<Map>> Function() fetch,
+  ) async {
+    final name = 'home.v1.$key';
+    late List<Map> rows;
+    try {
+      rows = await fetch();
+    } catch (error, stack) {
+      try {
+        final raw = (await SharedPreferences.getInstance()).getString(name);
+        if (raw != null) {
+          final saved = jsonDecode(raw) as Map;
+          final age = DateTime.now().difference(
+            DateTime.fromMillisecondsSinceEpoch(saved['time'] as int),
+          );
+          if (!age.isNegative && age < const Duration(days: 7))
+            return (saved['rows'] as List).whereType<Map>().toList();
+        }
+      } catch (_) {}
+      Error.throwWithStackTrace(error, stack);
+    }
+    _saveSnapshot(name, rows).ignore();
+    return rows;
+  }
+
+  static Future<void> _saveSnapshot(String name, List<Map> rows) async {
+    final prefs = await SharedPreferences.getInstance();
+    const fields = [
+      'id',
+      'media_type',
+      'name',
+      'title',
+      'poster_path',
+      'backdrop_path',
+      'overview',
+      'genre_ids',
+      'release_date',
+      'first_air_date',
+    ];
+    final raw = jsonEncode({
+      'time': DateTime.now().millisecondsSinceEpoch,
+      'rows': [
+        for (final row in rows.take(24))
+          {
+            for (final field in fields)
+              if (row.containsKey(field)) field: row[field],
+          },
+      ],
+    });
+    if (raw.length <= 65536) await prefs.setString(name, raw);
+  }
+
+  static Future<List<Map>> titles(CatalogFeed feed) =>
+      _home(feed.id, () => _titles(feed));
+
+  static Future<List<Map>> _titles(CatalogFeed feed) async {
     if (feed == CatalogFeed.trendingTv || feed == CatalogFeed.trendingMovies) {
       return _results('/trending/${feed.type}/week');
     }
@@ -138,7 +199,7 @@ class PetalCatalog {
       _results('/watch/providers/movie?watch_region=$region');
 
   static Future<List<CatalogItem>> featured() async {
-    final rows = await _results('/trending/all/week');
+    final rows = await _home('featured', () => _results('/trending/all/week'));
     String image(dynamic path, String size) => path is String && path.isNotEmpty
         ? 'https://image.tmdb.org/t/p/$size$path'
         : '';

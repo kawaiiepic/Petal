@@ -12,6 +12,30 @@ abstract final class WatchProgress {
   static double storedCompletion(double ratio) =>
       isWatched(ratio) ? 1 : ratio.clamp(0, 1);
 
+  /// A finished movie, or a show with at least one finished episode. These leave
+  /// the watchlist; a partly watched movie or first episode does not.
+  static bool leftWatchlist(WatchHistoryItem item) =>
+      item.mediaType == MediaType.movie
+      ? isWatched(item.completion)
+      : item.episodes.any((e) => isWatched(e.completion));
+
+  /// [leftWatchlist] for next-up rows, which can update before history does.
+  static bool leftWatchlistNext(ContinueWatchingItem item) => switch (item) {
+    MovieItem movie => isWatched(movie.completion),
+    ShowItem show => show.seasons.any(
+      (s) => s.episodes.any((e) => isWatched(e.completion)),
+    ),
+    _ => false,
+  };
+
+  /// Whether a next-up row has something left to play.
+  static bool hasNext(ContinueWatchingItem item) => switch (item) {
+    MovieItem movie => isPartial(movie.completion),
+    ShowItem show =>
+      show.nextEpisode != null && !isWatched(show.nextEpisode!.completion),
+    _ => false,
+  };
+
   /// Progress for a specific movie or episode, never an aggregate show ratio.
   static double? playbackCompletion({
     required int tmdbId,

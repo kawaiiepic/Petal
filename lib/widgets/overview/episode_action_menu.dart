@@ -1,4 +1,5 @@
 import 'package:petal/api/tmdb/tmdb.dart';
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:petal/utils/show_playback.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/backend/backend_api.dart';
@@ -35,7 +36,7 @@ class _EpisodeActionMenuState extends State<EpisodeActionMenu> {
         nextUp: BackendCache.continueWatching.value,
       ) ?? 0;
 
-  Future<void> _run({bool play = false, bool rewatch = false,
+  Future<void> _run({bool play = false, bool rewatch = false, bool through = false,
       double? completion}) async {
     final profile = BackendApi.profileCacheKey;
     if (_busy || profile == null) return;
@@ -43,7 +44,17 @@ class _EpisodeActionMenuState extends State<EpisodeActionMenu> {
     final resume = _completion;
     setState(() => _busy = true);
     try {
-      if (rewatch) {
+      if (through) {
+        final confirmed = await ios.showCupertinoDialog<bool>(context: context, builder: (ctx) => ios.CupertinoAlertDialog(
+          title: Text('Mark watched through S$season E$episode?'),
+          content: const Text('Includes earlier aired episodes, excluding specials. This bulk edit cannot be undone.'),
+          actions: [ios.CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            ios.CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, true), child: const Text('Mark watched'))],
+        ));
+        if (!mounted || confirmed != true || profile != BackendApi.profileCacheKey) return;
+        await HistoryActions.markThrough(id, (season: season, episode: episode));
+        if (mounted && profile == BackendApi.profileCacheKey) showToast(context: context, builder: (_, _) => Text('Watched through S$season E$episode'));
+      } else if (rewatch) {
         await HistoryActions.rewatch(id, MediaType.show,
           season: season, episode: episode);
       } else if (completion != null) {
@@ -123,6 +134,10 @@ class _EpisodeActionMenuState extends State<EpisodeActionMenu> {
                 (_) => _run(completion: watched ? 0 : 1),
             child: Text(_busy ? 'Saving…' :
                 watched ? 'Mark as unwatched' : 'Mark as watched'),
+          ),
+          if (widget.season > 0 && (widget.season > 1 || widget.episode > 1)) MenuButton(
+            onPressed: disabled ? null : (_) => _run(through: true),
+            child: const Text('Mark watched through this episode'),
           ),
           MenuButton(
             leading: const Icon(LucideIcons.server),

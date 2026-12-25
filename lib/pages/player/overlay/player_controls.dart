@@ -1,7 +1,13 @@
 import 'package:petal/pages/player/overlay/player_glass_panel.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:petal/api/playback_preferences.dart';
+import 'package:petal/api/intro_database.dart';
+import 'package:petal/api/system_media.dart';
+import 'package:petal/api/episode_sources.dart';
+import 'package:petal/api/download_manager.dart';
+import 'package:petal/models/downloads/download_status.dart';
+import 'package:petal/pages/player/overlay/chapter_skip.dart';
 import 'package:petal/api/playback_volume_store.dart';
 import 'package:petal/pages/player/playback_scope.dart';
 
@@ -42,8 +48,10 @@ class PlayerControls extends StatefulWidget {
 
   final ValueChanged<BuildContext>? onParty;
   final bool partyActive;
+  final ValueNotifier<int>? autoplays;
   final bool audioUnavailable;
-  final VoidCallback? onAudioSelected;
+  final ValueChanged<AudioTrack>? onAudioSelected;
+  final bool showPreferences;
   final ValueChanged<SubtitleTrack>? onSubtitleSelected;
 
   const PlayerControls({
@@ -51,8 +59,10 @@ class PlayerControls extends StatefulWidget {
     required this.state,
     this.onParty,
     this.partyActive = false,
+    this.autoplays,
     this.audioUnavailable = false,
     this.onAudioSelected,
+    this.showPreferences = false,
     this.onSubtitleSelected,
   });
 
@@ -66,6 +76,9 @@ class _PlayerControlsState extends State<PlayerControls> {
   final _timedCommentsKey = GlobalKey<TimedCommentsOverlayState>();
   final _commentMarkers = ValueNotifier<List<Duration>>(const []);
   bool _fullscreen = false;
+  static const _stillWatchingAfter = 3;
+  late final _autoplays = widget.autoplays ?? ValueNotifier<int>(0);
+  void _interacted() => _autoplays.value = 0;
   bool _openingNext = false;
   late bool _isShow;
   late Future<(TmdbShow, TmdbEpisode)> _showData;
@@ -73,12 +86,8 @@ class _PlayerControlsState extends State<PlayerControls> {
   Timer? _hideTimer;
 
   double _doubleTapX = 0;
-  int _leftSeekSeconds = 0;
-  int _rightSeekSeconds = 0;
-  bool _showLeftSeek = false;
-  bool _showRightSeek = false;
-  Timer? _leftSeekTimer;
-  Timer? _rightSeekTimer;
+  final _seekSeconds = ValueNotifier<int>(0);
+  Timer? _seekTimer;
   late Future<TmdbEpisode?> _nextUpEpisode;
 
   Map<String, dynamic>? extras;
@@ -97,55 +106,60 @@ class _PlayerControlsState extends State<PlayerControls> {
     _startHideTimer();
   }
 
-  void _seekBackward() {
-    final newPosition =
-        widget.state.widget.controller.player.state.position -
-        const Duration(seconds: 10);
-    player.seek(newPosition < Duration.zero ? Duration.zero : newPosition);
+  void _seekBy(int seconds) {
+    final state = player.state;
+    if (state.duration <= Duration.zero) return;
+    final target = state.position + Duration(seconds: seconds);
+    player.seek(Duration(microseconds: target.inMicroseconds
+        .clamp(0, state.duration.inMicroseconds)));
 
-    setState(() {
-      _showControls = true;
-      _leftSeekSeconds += 10;
-      _showLeftSeek = true;
-    });
-
-    _startHideTimer();
-    _leftSeekTimer?.cancel();
-    _leftSeekTimer = Timer(const Duration(milliseconds: 700), () {
-      if (mounted) {
-        setState(() {
-          _showLeftSeek = false;
-          _leftSeekSeconds = 0;
-        });
-      }
-    });
+    // Only the two seek buttons need to rebuild during a burst of skips.
+    final previous = _seekSeconds.value;
+    _seekSeconds.value = previous.sign == seconds.sign ? previous + seconds : seconds;
+    _seekTimer?.cancel();
+    _seekTimer = Timer(const Duration(milliseconds: 700), () => _seekSeconds.value = 0);
+    _onMouseMove();
   }
 
-  void _seekForward() {
-    final duration = player.state.duration;
-    final newPosition = player.state.position + const Duration(seconds: 10);
-    player.seek(newPosition > duration ? duration : newPosition);
+  Future<TmdbEpisode?> _localNext() async {
+    final next = Episode(seasonNumber: episode.seasonNumber, episodeNumber: episode.episodeNumber + 1);
+    final file = await EpisodeSources.local(mediaId, next);
+    if (file == null) return null;
+    return TmdbEpisode.fromJson({'id': 0, 'season_number': next.seasonNumber,
+      'episode_number': next.episodeNumber, 'name': file.download?.episodeTitle ?? 'Downloaded episode'});
+  }
 
-    setState(() {
-      _showControls = true;
-      _rightSeekSeconds += 10;
-      _showRightSeek = true;
-    });
+  Widget _downloadStep(int step) {
+    final target = Episode(seasonNumber: episode.seasonNumber, episodeNumber: episode.episodeNumber + step);
+    final entry = DownloadManager.find(tmdbId: mediaId, season: target.seasonNumber, episode: target.episodeNumber);
+    if (entry?.status != DownloadStatus.done) return const SizedBox.shrink();
+    return ControlButton(label: step < 0 ? 'Previous episode' : 'Next episode',
+      onTap: () => PlaybackScope.maybeOf(context)?.playEpisode(target),
+      icon: Icon(step < 0 ? LucideIcons.skipBack : LucideIcons.skipForward, size: 20));
+  }
 
-    _startHideTimer();
-    _rightSeekTimer?.cancel();
-    _rightSeekTimer = Timer(const Duration(milliseconds: 700), () {
-      if (mounted) {
-        setState(() {
-          _showRightSeek = false;
-          _rightSeekSeconds = 0;
-        });
-      }
-    });
+  void _downloads(BuildContext anchor) {
+    final session = PlaybackScope.maybeOf(context);
+    showPlayerMenu(anchor, anchor: playerMenuAnchor(anchor), title: 'Downloaded episodes', actions: [
+      for (final entry in EpisodeSources.episodes(mediaId)) PlayerMenuAction(
+        label: entry.episodeLabel!,
+        icon: entry.season == episode.seasonNumber && entry.episode == episode.episodeNumber ? const Icon(LucideIcons.check) : null,
+        onPressed: () {
+          if (mounted && entry.tmdbId == mediaId && _offline && (entry.season != episode.seasonNumber || entry.episode != episode.episodeNumber)) {
+            session?.playEpisode(Episode(seasonNumber: entry.season!, episodeNumber: entry.episode!));
+          }
+        }),
+    ]);
+  }
+
+  void _systemNext() {
+    if (!mounted) return;
+    _interacted();
+    _playNextEpisode();
   }
 
   void _playNextEpisode() async {
-    if (_offline || widget.partyActive || _openingNext) return;
+    if (widget.partyActive || _openingNext) return;
     final request = _nextUpEpisode;
     final currentMedia = mediaId;
     final currentSeason = episode.seasonNumber;
@@ -154,7 +168,7 @@ class _PlayerControlsState extends State<PlayerControls> {
     try {
       final next = await request;
       if (!mounted ||
-          next == null ||
+          widget.partyActive || !identical(request, _nextUpEpisode) || next == null ||
           currentMedia != mediaId ||
           currentSeason != episode.seasonNumber ||
           currentEpisode != episode.episodeNumber)
@@ -183,6 +197,7 @@ class _PlayerControlsState extends State<PlayerControls> {
   @override
   void initState() {
     super.initState();
+    PlaybackPreferences.instance.addListener(_preferencesChanged);
     player = widget.state.widget.controller.player;
     _playingSub = player.stream.playing.listen((playing) {
       if (!mounted) return;
@@ -216,12 +231,13 @@ class _PlayerControlsState extends State<PlayerControls> {
     }
     extras = newExtras;
     _isShow = extras?["episode"] != null;
+    SystemMedia.instance.next = _isShow && !widget.partyActive ? _systemNext : null;
     mediaId = extras?["mediaId"] ?? 0;
     init = true;
     _offline = extras?['offline'] == true;
     if (_offline) {
       if (_isShow) episode = extras!['episode'];
-      _nextUpEpisode = Future.value(null);
+      _nextUpEpisode = _isShow ? _localNext() : Future.value(null);
       return;
     }
 
@@ -275,15 +291,35 @@ class _PlayerControlsState extends State<PlayerControls> {
         HardwareKeyboard.instance.isMetaPressed ||
         HardwareKeyboard.instance.isAltPressed)
       return KeyEventResult.ignored;
-    final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.keyK) {
+    final key = switch (event.logicalKey) {
+      LogicalKeyboardKey.gameButtonA || LogicalKeyboardKey.gameButtonStart || LogicalKeyboardKey.mediaPlayPause => LogicalKeyboardKey.space,
+      LogicalKeyboardKey.mediaPlay when !player.state.playing => LogicalKeyboardKey.space,
+      LogicalKeyboardKey.mediaPause || LogicalKeyboardKey.mediaStop when player.state.playing => LogicalKeyboardKey.space,
+      LogicalKeyboardKey.gameButtonLeft1 => LogicalKeyboardKey.arrowLeft,
+      LogicalKeyboardKey.gameButtonRight1 => LogicalKeyboardKey.arrowRight,
+      LogicalKeyboardKey.gameButtonX => LogicalKeyboardKey.keyS,
+      LogicalKeyboardKey.gameButtonY => LogicalKeyboardKey.keyF,
+      LogicalKeyboardKey.gameButtonB => LogicalKeyboardKey.escape,
+      _ => event.logicalKey,
+    };
+    if (event is KeyRepeatEvent &&
+        (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.keyK ||
+         key == LogicalKeyboardKey.keyM || key == LogicalKeyboardKey.keyF ||
+         key == LogicalKeyboardKey.keyS || key == LogicalKeyboardKey.escape)) {
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.mediaTrackNext && _isShow && event is KeyDownEvent) {
+      _playNextEpisode();
+    } else if (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.keyK) {
       player.playOrPause();
     } else if (key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.keyJ) {
-      _seekBackward();
+      _seekBy(-10);
+      return KeyEventResult.handled;
     } else if (key == LogicalKeyboardKey.arrowRight ||
         key == LogicalKeyboardKey.keyL) {
-      _seekForward();
+      _seekBy(10);
+      return KeyEventResult.handled;
     } else if (key == LogicalKeyboardKey.arrowUp) {
       _keyboardVolume(player.state.volume + 5);
     } else if (key == LogicalKeyboardKey.arrowDown) {
@@ -304,10 +340,14 @@ class _PlayerControlsState extends State<PlayerControls> {
       }
     } else if (key == LogicalKeyboardKey.keyS) {
       final p = PlaybackPreferences.instance;
-      p.update(enabled: !p.subtitles).catchError((Object _) {});
-      player.setSubtitleTrack(
-        p.subtitles ? SubtitleTrack.auto() : SubtitleTrack.no(),
-      );
+      if (widget.showPreferences) {
+        final track = player.state.track.subtitle.id == 'no' ? SubtitleTrack.auto() : SubtitleTrack.no();
+        widget.onSubtitleSelected?.call(track);
+        player.setSubtitleTrack(track);
+      } else {
+        p.update(enabled: !p.subtitles).catchError((Object _) {});
+        player.setSubtitleTrack(p.subtitles ? SubtitleTrack.auto() : SubtitleTrack.no());
+      }
     } else if (key == LogicalKeyboardKey.equal ||
         key == LogicalKeyboardKey.numpadAdd ||
         key == LogicalKeyboardKey.minus ||
@@ -377,7 +417,7 @@ class _PlayerControlsState extends State<PlayerControls> {
       (s) => s.seasonNumber == episode.seasonNumber,
     );
     if (realSeason.episodeCount <= episode.episodeNumber) {
-      if (show.seasons.length <= episode.seasonNumber) {
+      if (!show.seasons.any((s) => s.seasonNumber == episode.seasonNumber + 1)) {
         return null;
       }
       nextEp = await TMDB.tvEpisode(mediaId, episode.seasonNumber + 1, 1);
@@ -393,7 +433,7 @@ class _PlayerControlsState extends State<PlayerControls> {
     final today = DateTime.now();
     final todayOnly = DateTime(today.year, today.month, today.day);
 
-    if (airDate?.isBefore(todayOnly) ?? false) {
+    if (airDate != null && !airDate.isAfter(todayOnly)) {
       return nextEp;
     }
 
@@ -402,25 +442,58 @@ class _PlayerControlsState extends State<PlayerControls> {
 
   @override
   void dispose() {
-    _leftSeekTimer?.cancel();
-    _rightSeekTimer?.cancel();
+    PlaybackPreferences.instance.removeListener(_preferencesChanged);
+    if (SystemMedia.instance.next == _systemNext) SystemMedia.instance.next = null;
+    _seekTimer?.cancel();
+    _seekSeconds.dispose();
     _hideTimer?.cancel();
     _playlistSub?.cancel();
     _playingSub?.cancel();
     _commentMarkers.dispose();
+    if (widget.autoplays == null) _autoplays.dispose();
     super.dispose();
+  }
+
+  static const _controlsHeight = 136.0;
+  double? _subtitleBottom;
+
+  /// Keep subtitles above the bottom bar while it is visible. Each Video
+  /// (inline or fullscreen) has its own controls and subtitle view.
+  void _syncSubtitles() {
+    final preferred = PlaybackPreferences.instance.subtitleBottom;
+    final bottom = _showControls ? math.max(preferred, _controlsHeight) : preferred;
+    if (bottom == _subtitleBottom) return;
+    _subtitleBottom = bottom;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || bottom != _subtitleBottom) return;
+      widget.state.setSubtitleViewPadding(
+        EdgeInsets.fromLTRB(16, 0, 16, bottom),
+        duration: const Duration(milliseconds: 200),
+      );
+    });
+  }
+
+  void _preferencesChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
+    _syncSubtitles();
     if (!init) {
       return const SplashScreen(status: 'Preparing playback…');
     }
 
     return Focus(
       autofocus: true,
-      onKeyEvent: _handleKey,
-      child: GestureDetector(
+      onKeyEvent: (node, event) {
+        _interacted();
+        return _handleKey(node, event);
+      },
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => _interacted(),
+        child: GestureDetector(
         behavior: HitTestBehavior.deferToChild,
         onDoubleTapDown: (details) {
           _doubleTapX = details.localPosition.dx;
@@ -431,22 +504,21 @@ class _PlayerControlsState extends State<PlayerControls> {
               context.size?.width ?? MediaQuery.of(context).size.width;
           final tapX = _doubleTapX;
 
-          if (tapX < width / 2) {
-            _seekBackward();
-          } else {
-            _seekForward();
-          }
+          _seekBy(tapX < width / 2 ? -10 : 10);
         },
         onTap: () => _onMouseMove(toggle: true),
         child: MouseRegion(
-          onHover: (event) => _onMouseMove(),
+          onHover: (event) {
+            _interacted();
+            _onMouseMove();
+          },
           onEnter: (_) => _onMouseMove(),
           onExit: (_) {
             if (!_showDebug && player.state.playing && _activePointers.isEmpty) setState(() => _showControls = false);
           },
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final nextBottom = _showControls ? 136.0 : 24.0;
+              final nextBottom = _showControls ? _controlsHeight : 24.0;
               final nextWidth = math.min(
                 320.0,
                 math.min(
@@ -509,25 +581,41 @@ class _PlayerControlsState extends State<PlayerControls> {
                         ),
                       ),
                     ),
-                  if (_isShow && !_offline && !widget.partyActive)
+                  if (!widget.partyActive && !_showDebug && PlaybackPreferences.instance.chapterMode != ChapterMode.off)
+                    Positioned(left: 20, bottom: nextBottom, child: ChapterSkip(
+                      key: ObjectKey(extras), player: player, mode: PlaybackPreferences.instance.chapterMode,
+                      lookup: _offline || !_isShow || mediaId <= 0 ? null : () => IntroDatabase.episode(
+                        mediaId, episode.seasonNumber, episode.episodeNumber))),
+                  if (_isShow && !widget.partyActive)
                     AnimatedPositioned(
                       duration: const Duration(milliseconds: 200),
                       right: 20,
                       bottom: nextBottom,
                       width: nextWidth,
-                      child: NextUpCard(
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: _autoplays,
+                        builder: (_, count, _) => NextUpCard(
                         player: player,
+                        askStillWatching: count >= _stillWatchingAfter,
+                        onAutoplay: () {
+                          _autoplays.value++;
+                          _playNextEpisode();
+                        },
                         nextEpisode: _nextUpEpisode,
+                        countdownSeconds: PlaybackPreferences.instance.autoplaySeconds,
                         suppressed: _showDebug || nextWidth < 160,
-                        playNextEpisode: _playNextEpisode,
-                      ),
+                        playNextEpisode: () {
+                          _interacted();
+                          _playNextEpisode();
+                        },
+                      )),
                     ),
                 ],
               );
             },
           ),
         ),
-      ),
+      )),
     );
   }
 
@@ -568,19 +656,20 @@ class _PlayerControlsState extends State<PlayerControls> {
     );
   }
 
-  Widget _glassTransport({required Widget child}) => glass.GlassButton.custom(
+  Widget _glassTransport({required Widget child}) => glass.GlassContainer(
     useOwnLayer: true,
-    style: glass.GlassButtonStyle.filled,
-    tintColor: const Color(0x990B0B10),
     shape: const glass.LiquidRoundedRectangle(borderRadius: 28),
-    // The surface is visual only; each nested control owns its interaction.
-    onTap: () {},
     child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: child),
   );
 
-  Widget _seekButton({required bool backward}) {
-    final active = backward ? _showLeftSeek : _showRightSeek;
-    final seconds = backward ? _leftSeekSeconds : _rightSeekSeconds;
+  Widget _seekButton({required bool backward}) => ValueListenableBuilder<int>(
+    valueListenable: _seekSeconds,
+    builder: (_, offset, _) => _buildSeekButton(backward, offset),
+  );
+
+  Widget _buildSeekButton(bool backward, int offset) {
+    final active = backward ? offset < 0 : offset > 0;
+    final seconds = offset.abs();
     return AnimatedScale(
       scale: active && !MediaQuery.disableAnimationsOf(context) ? .88 : 1,
       duration: const Duration(milliseconds: 140),
@@ -588,7 +677,7 @@ class _PlayerControlsState extends State<PlayerControls> {
       child: ControlButton(
         filled: true,
         label: backward ? 'Seek backward 10 seconds' : 'Seek forward 10 seconds',
-        onTap: backward ? _seekBackward : _seekForward,
+        onTap: () => _seekBy(backward ? -10 : 10),
         icon: SizedBox.square(
           dimension: 27,
           child: active
@@ -609,8 +698,8 @@ class _PlayerControlsState extends State<PlayerControls> {
           decoration: BoxDecoration(gradient: LinearGradient(
             begin: Alignment.topCenter, end: Alignment.bottomCenter,
             stops: const [0, .28, .5, .72, 1],
-            colors: const [Color(0xDB000000), Color(0x36000000),
-              Color(0x26000000), Color(0x99000000), Color(0xD6000000)],
+            colors: const [Color(0x80000000), Color(0x12000000),
+              Colors.transparent, Color(0x30000000), Color(0x80000000)],
           )),
         )),
         Center(child: Row(
@@ -663,16 +752,22 @@ class _PlayerControlsState extends State<PlayerControls> {
                     LayoutBuilder(builder: (context, constraints) {
                       final controls = [
                         if (!Api.isMobile()) VolumeButton(player: player),
-                        if (_isShow && !_offline && !widget.partyActive) ...[
-                          EpisodeDrawer(showData: _showData, tmdbId: mediaId),
-                          ControlButton(label: 'Next episode', onTap: _playNextEpisode,
-                            icon: const Icon(LucideIcons.skipForward, size: 20)),
+                        if (_isShow && !widget.partyActive) ...[
+                          if (_offline) ...[
+                            Builder(builder: (anchor) => ControlButton(label: 'Downloaded episodes', onTap: () => _downloads(anchor), icon: const Icon(LucideIcons.list, size: 20))),
+                            _downloadStep(-1), _downloadStep(1),
+                          ] else ...[
+                            EpisodeDrawer(showData: _showData, tmdbId: mediaId),
+                            ControlButton(label: 'Next episode', onTap: _playNextEpisode,
+                              icon: const Icon(LucideIcons.skipForward, size: 20)),
+                          ],
                         ],
                         SubtitleAudioMenuButton(
                           key: ValueKey((mediaId, _isShow ? episode.seasonNumber : null,
                             _isShow ? episode.episodeNumber : null)),
-                          player: player, mediaId: mediaId,
+                          player: player, mediaId: _offline ? 0 : mediaId,
                           onAudioSelected: widget.onAudioSelected,
+                          showPreferences: widget.showPreferences,
                           onSubtitleSelected: widget.onSubtitleSelected,
                           season: _isShow ? episode.seasonNumber : null,
                           episode: _isShow ? episode.episodeNumber : null,

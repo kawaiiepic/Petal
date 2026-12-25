@@ -18,15 +18,13 @@ get their own files. Files use `snake_case` and describe the component they cont
 | `lib/widgets/overview/` | Shared cast, season, recommendation, and title actions |
 | `lib/api/backend/` | Petal backend, caches, library endpoints, and presence |
 | `lib/api/tmdb/` | TMDB requests |
-| `lib/api/trakt/` | Trakt import operations |
 | `lib/api/imports/` | Pure import-file parsing helpers |
 | `lib/models/` | Data contracts grouped by service or feature |
 | `lib/theme/` | Theme preference and existing responsive typography |
 | `lib/utils/` | Formatting, collection progress, notifications, and watch metadata |
 
 Import the defining file when working inside the app. Model aggregate files such
-as `models/tmdb/tmdb_models.dart`, `models/trakt/trakt_models.dart`, and
-`models/media_state.dart` remain available when a caller needs the model family.
+as `models/tmdb/tmdb_models.dart` and `models/media_state.dart` remain available when a caller needs the model family.
 The aggregate files contain exports rather than implementations.
 
 Data models do not belong in pages or API service files. Parsing helpers should
@@ -87,12 +85,18 @@ MediaShelf(
 
 | Data | Freshness and behavior |
 | --- | --- |
-| TMDB requests, including title logos and episode details | Six hours; at most 256 request entries; simultaneous callers share work |
+| TMDB requests, including title logos and episode details | Six hours (two minutes for partial metadata); at most 256 entries. Callers share requests and parsed models. Copy lists before sorting or modifying them. |
 | Library rows | One minute, scoped to account/profile; invalidated after library writes |
 | Watch history and next-up | One minute, scoped to account/profile; invalidated after progress writes |
-| Artwork and logo files | Image/cache manager storage; PNG and SVG logo files share the disk cache |
+| Title and episode summaries | Up to 1,000 lightweight records persisted across launches, keyed by server, type, ID and episode. Stale entries stay visible during refresh. |
+| Artwork and logo files | App cache directory (`artwork-v1`), including SVGs. Periodic cleanup retains up to 2,000 files and 256 MiB of indexed images. The OS can evict cached files. |
 
-Request caches are in memory and reset when the app restarts. Failed requests
+Home, search and library grids build roughly one row beyond the viewport. Card
+requests select smaller TMDB variants without rewriting other hosts or signed URLs.
+Badges and logos can use only one of the three metadata slots and at most two
+concurrent image downloads. Settings clears decoded images and both disk caches.
+
+Raw request caches are in memory and reset when the app restarts. Failed requests
 are evicted for retry. Profile switches/logout clear displayed user data, and
 late responses cannot replace another profile's results. Transient library load
 failures retain already displayed values for the same profile.
@@ -101,6 +105,16 @@ User refreshes use `force: true`. Bulk watched/import writes suppress per-episod
 next-up refreshes and reconcile once at the end. Completing a single title updates
 both history and next-up. Cached reads do not repeatedly notify shelves when the
 underlying result has not changed.
+
+## Library and discovery
+
+- Media cards → Library status changes the active profile's local Home and Watching filters. Library exposes On hold, Dropped and Removed filters only after the first override. Restore from the same menu. This never sends a progress reset or deletes watch history.
+- Titles leave the watchlist once a movie or one episode is finished (90%); partial viewing keeps them. Saving that progress calls `UserLibrary.removeWatched`, and such titles cannot be added again. `openWatchlist` hides rows left by older versions, other clients or imports; the Watchlist page can show them or remove them after confirmation. Upcoming releases follows history as well as the watchlist.
+- `ReleaseSchedule` rotates release checks through every followed title, 30 at a time (one batch a minute until each has been checked), then rechecks by last known schedule. Titles releasing within range are always refreshed. The bell shows unwatched releases from the past week, grouped by show and day, plus new followers. Your own watchlist and follow actions stay in Activity.
+- The episode menu's confirmed “Mark watched through this episode” uses `ShowWatchPlan` and `ShowWatchWriter` to verify earlier aired episodes, excluding specials, unknown air dates and missing numbers. Bulk changes do not have single-edit undo.
+- Library & Downloads → Export saves JSON with TMDB identifiers, ratings, watchlist, playback history and local statuses. This is a data export, not a restorable database backup. It omits cookies and stream URLs.
+- Enter a year in parentheses, e.g. `Dune (2021)`, in unfiltered title search. Exact and prefix matches precede other matches, with provider order retained within each group.
+- Home's public built-in feeds retain at most 24 rows each for up to seven days as an error fallback. User searches and addon endpoints are not part of these snapshots.
 
 ## Playback and downloads
 
@@ -115,11 +129,16 @@ index. Missing names from older downloads can be filled while browsing online.
 `DownloadContextMenu` provides Play, View Show/Movie, and Delete actions. Deletion
 cancels an active download and removes the local file as well as its index entry.
 
-`PlaybackSource.resolve` returns an explicitly supplied stream immediately. Local
+`PlaybackSource.resolve` returns an explicitly supplied stream immediately. Otherwise, a completed, nonempty download of the expected size takes priority unless disabled, joining a party, or receiving a handoff. Automatic, Best quality and Data saver rank stream labels; resolution is a heuristic, not a bandwidth guarantee. Successful shows remember provider, release and track hints by profile without storing source URLs. Local
 file sources bypass metadata and stream discovery. `StreamPlayer` and its controls
 use saved labels, native tracks, and local progress for these sources: no backend
 tracking, TMDB lookups, Discord metadata requests, online episode drawer, or next-up
-discovery. Local progress is not queued for later backend synchronization.
+discovery. Adjacent same-season episodes must be downloaded for offline autoplay;
+the downloaded episode menu also works across gaps and seasons. File availability
+is checked again before switching. Offline progress upload remains opt-in.
+Smart downloads are separately opt-in for one profile per device: after an online
+episode reaches watched status, queue its next aired same-season episode if missing.
+This respects the Wi-Fi setting and never auto-deletes files.
 
 `ExternalPlaybackSession` waits for a successful launch and an actual app
 background/foreground round trip before asking whether the episode was finished.
@@ -178,8 +197,9 @@ The player seek slider commits its final drag value on pointer release even when
 shadcn suppresses an equal-value `onChangeEnd` callback. A release sends one seek;
 cancellation sends none. It awaits the native command, handles failure, and ignores
 outdated command completions after another seek or a player change. Position and
-buffer events are unthrottled; interpolation stops while dragging, seeking,
-paused, hidden, or buffering and respects playback rate. Unknown durations disable
+buffer changes drive the visible slider directly from the native clock, without
+an independent frame ticker. Drag and pending seek previews take precedence over
+native position updates. Unknown durations disable
 the slider instead of dividing by zero.
 
 The player Info button toggles a scrollable diagnostics panel over the video.
@@ -197,7 +217,7 @@ updates immediately on buffer events, clamps to duration, and ignores gestures.
 Up Next uses a 16:9 card capped at 320 px and constrained to the player's available
 width/height above its controls. Cancel autoplay dismisses it for the current
 playback item, including after seeks, control visibility changes, and diagnostics.
-The 45-second countdown starts only near the end with valid next-episode metadata;
+The countdown (off, 5, 10, 15, 30 or 45 seconds; default 45) starts only near the end with valid next-episode metadata;
 it pauses while playback is paused, buffering, or the panel is suppressed. It may
 finish after EOF, and manual play cancels its timer to prevent a duplicate launch.
 A new playback item resets dismissal. Hidden cards do not intercept input.
@@ -214,19 +234,29 @@ volume/mute changes (including the last audible volume) for future sessions and
 works offline. A volume adjustment made during source loading wins over the prior
 value. Opening failures never start playback at the backend's default volume.
 
+Automatic recovery retries once, then tries one different internal source for auto-selected streams only. A 25-second stationary buffering clock also triggers recovery. Parties, local files and pending handoffs do not use automatic failover.
 Playback recovery retains the active media, last confirmed position, volume, and
 saved language settings. Retry reopens the same source; Choose another source
 fetches fresh candidates without replacing the player. Downloads only offer local
 retry. Recovery exits fullscreen to show its controls, and pending old-media events
 cannot mark the new playback item watched during a transition.
 
+Subtitles rise above the bottom bar while player controls are visible, then return
+to the saved subtitle position. Positions already above the bar stay put.
+
 Playback preferences are device-local: preferred audio/subtitle language,
 subtitles enabled, speed (0.25–3×), and native subtitle delay (±60 seconds). Settings
-and the player menu expose an editor; explicit track selections remember their
+exposes the editor; explicit track selections remember their
 language. ISO aliases/regional codes are supported. The fullscreen button uses the
 video controller's fullscreen API. Player shortcuts: Space/K play, arrows/J/L seek,
 up/down volume, M mute, S subtitles, F fullscreen, Esc exit, +/- speed, [/] delay.
-Text entry and modifier shortcuts are excluded.
+Text entry and modifier shortcuts are excluded. On systems that forward Flutter gamepad keys, A/Start toggles playback, shoulders seek, X toggles subtitles, Y toggles fullscreen and B acts like Escape.
+
+After three consecutive autoplayed episodes without player input, Up Next asks "Are you still watching?" and waits. Any mouse, touch or key input resets the count.
+
+On Android, player options opens the system screen-casting settings (not direct remote media streaming). Audio & subtitles accepts local UTF-8 SRT, VTT, ASS and SSA files up to 8 MiB. When a streamed episode has no labeled intro, `IntroDatabase` asks theintrodb.org by TMDB id, season and episode. On desktop, hovering the seek bar loads small frames through a second muted player (`SeekPreview`), closed after 30 idle seconds and switched off for a source after an error. `SystemMedia` exposes playback over MPRIS on Linux while the player is open; other platforms only receive media keys Flutter forwards to the focused window. `UpdateCheck` reads the latest GitHub release daily for the bell. Library statuses sync once the backend supports [`status`](library_status_sync.md).
+
+Chapter skipping requires an exact recognized chapter label and a valid next boundary; it does not guess based on runtime or skip a final chapter without an end marker.
 
 Customize Home (Home header or Settings) shows/hides and reorders sections,
 including separate Recent/Stalled/Rewatched entries and addon catalogs as a group.
@@ -257,6 +287,8 @@ flutter test test/watch_progress_test.dart test/external_playback_session_test.d
 flutter test test/on_deck_selection_test.dart test/on_deck_shelf_test.dart
 flutter test test/completion_skeleton_collection_test.dart test/frame_safe_value_notifier_test.dart
 flutter test test/media_playback_progress_test.dart
+flutter test test/artwork_cache_test.dart test/thumbnail_metadata_test.dart test/metadata_request_queue_test.dart
+flutter test benchmark/metadata_lookup_test.dart  # Warm metadata lookup microbenchmark, not playback FPS
 flutter test test/seek_slider_test.dart
 flutter test test/player_debug_buffer_test.dart
 flutter test test/next_up_card_test.dart

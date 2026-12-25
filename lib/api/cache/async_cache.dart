@@ -43,6 +43,13 @@ class AsyncCache<K, V> {
     return entry.future;
   }
 
+  /// Reuse an in-flight or fresh request without starting a new one.
+  Future<V>? peek(K key) {
+    final entry = _entries[key];
+    if (entry == null || (!entry.pending && !_now().isBefore(entry.expiresAt))) return null;
+    return entry.future;
+  }
+
   void invalidate(K key) => _entries.remove(key);
   void clear() => _entries.clear();
 }

@@ -95,7 +95,7 @@ Install Apple's [TestFlight app](https://apps.apple.com/app/testflight/id8992476
 ### Prerequisites
 
 - [Flutter](https://docs.flutter.dev/get-started/install) 3.27+
-- For Linux: `ninja-build`, `libgtk-3-dev`, `libmpv-dev`
+- For Linux: `ninja-build`, `libgtk-3-dev`, `libmpv-dev`, and CMake 3.18+ for the Wayland EGL workaround
 
 ### Steps
 
@@ -124,7 +124,7 @@ flutter build windows
 
 > **Android maintainers:** See [release signing](docs/android-release-signing.md) for publishing APKs that can update in place.
 
-> **Linux users:** After building, run the app from inside `build/linux/x64/release/bundle/` or set `LD_LIBRARY_PATH` to point at its `lib/` folder.
+> **Linux users:** After building, run the app from inside `build/linux/x64/release/bundle/` or set `LD_LIBRARY_PATH` to point at its `lib/` folder. If video is blank or flickers on Wayland, try `PETAL_VIDEO_SOFTWARE=1 ./blssmpetal` to use software video rendering for that launch.
 
 ---
 

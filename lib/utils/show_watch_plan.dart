@@ -9,15 +9,19 @@ typedef ShowEpisodeTarget = ({int season, int episode});
 abstract final class ShowWatchPlan {
   static Future<List<ShowEpisodeTarget>> load(TmdbShow show, {
     required Future<TmdbSeason> Function(int) loadSeason, DateTime? now,
+    ShowEpisodeTarget? through,
   }) async {
     final today = now ?? DateTime.now();
     final seasons = show.seasons.map((s) => s.seasonNumber)
         .where((s) => s >= 0).toSet().toList()..sort();
     final targets = <ShowEpisodeTarget>{};
     for (final number in seasons) {
+      if (through != null && (number == 0 || number > through.season)) continue;
       final season = await loadSeason(number);
       for (final ep in season.episodes) {
         if (ep.episodeNumber < 1 || ep.seasonNumber < 0) continue;
+        if (through != null && (ep.seasonNumber != number || ep.airDate == null ||
+            (number == through.season && ep.episodeNumber > through.episode))) continue;
         if (ep.airDate != null && ep.airDate!.isAfter(today)) continue;
         targets.add((season: ep.seasonNumber, episode: ep.episodeNumber));
       }

@@ -1,9 +1,13 @@
+import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:petal/app/petal_app.dart';
 import 'package:petal/pages/player/overlay/player_controls.dart';
+import 'package:petal/pages/player/overlay/control_button.dart';
+import 'package:petal/pages/player/overlay/volume_button.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'package:sizer/sizer.dart';
@@ -60,6 +64,13 @@ class FeatureController extends Fake implements VideoController {
 }
 
 class FeatureVideoState extends Fake implements VideoState {
+  EdgeInsets? subtitlePadding;
+  @override
+  void setSubtitleViewPadding(
+    EdgeInsets padding, {
+    Duration duration = const Duration(milliseconds: 100),
+  }) => subtitlePadding = padding;
+
   @override
   final Video widget;
   bool fullscreen = false;
@@ -104,9 +115,42 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(tester.getTopLeft(find.textContaining('Sound unavailable')).dy,
-          greaterThanOrEqualTo(tester.getBottomLeft(find.text('Local video')).dy));
-      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      final filled = find.byWidgetPredicate(
+        (w) => w is ControlButton && w.filled,
+      );
+      expect(filled, findsWidgets);
+      for (final element in filled.evaluate()) {
+        final button = element.widget as ControlButton;
+        expect(
+          tester.getSize(find.byWidget(button)),
+          Size.square(button.diameter),
+        );
+        expect(
+          find.descendant(
+            of: find.byWidget(button),
+            matching: find.byType(glass.GlassButton),
+          ),
+          findsOneWidget,
+        );
+      }
+      final volume = find.byType(VolumeButton);
+      final height = tester.getSize(volume).height;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(volume));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.descendant(of: volume, matching: find.byType(glass.GlassSlider)), findsOneWidget);
+      expect(tester.getSize(volume).height, height);
+      await mouse.removePointer();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(
+        tester.getTopLeft(find.textContaining('Sound unavailable')).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(find.text('Local video')).dy),
+      );
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
       await tester.pump();
       expect(player.state.playing, isTrue);
       double visibility() => tester
@@ -114,17 +158,24 @@ void main() {
           .opacity;
       await tester.pump(const Duration(seconds: 4));
       expect(visibility(), 0);
+      expect(video.subtitlePadding?.bottom, 24);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
       await tester.pump();
       expect(player.state.playing, isFalse);
       await tester.pump(const Duration(seconds: 4));
       expect(visibility(), 1);
+      expect(video.subtitlePadding?.bottom, 136);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pump();
       expect(native.seeks.last, const Duration(seconds: 30));
+      expect(find.text('+10'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
       await tester.pump();
       expect(native.seeks.last, const Duration(seconds: 20));
+      expect(find.text('+10'), findsNothing);
+      expect(find.text('−10'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.text('−10'), findsNothing);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
       expect(player.state.volume, 95);
@@ -147,6 +198,13 @@ void main() {
       await tester.pump();
       expect(video.fullscreen, isFalse);
       expect(video.toggles, 2);
+      await tester.sendKeyEvent(LogicalKeyboardKey.gameButtonA);
+      await tester.pump();
+      expect(player.state.playing, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.gameButtonRight1);
+      expect(native.seeks.last, const Duration(seconds: 30));
+      await tester.sendKeyEvent(LogicalKeyboardKey.gameButtonLeft1);
+      expect(native.seeks.last, const Duration(seconds: 20));
       final before = native.seeks.length;
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyL);

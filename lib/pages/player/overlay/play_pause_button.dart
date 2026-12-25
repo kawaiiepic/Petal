@@ -44,9 +44,9 @@ class _PlayPauseButtonState extends State<PlayPauseButton> {
     return ControlButton(
       label: _playing ? 'Pause' : 'Play',
       filled: true,
-      padding: 16,
+      diameter: 64,
       onTap: () => widget.player.playOrPause(),
-      icon: _buffering
+      icon: _playing && _buffering
           ? const PetalActivityIndicator(size: 32, color: Colors.white)
           : Icon(_playing ? ios.CupertinoIcons.pause_fill : ios.CupertinoIcons.play_fill, size: 32),
     );

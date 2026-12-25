@@ -8,10 +8,10 @@ class WatchlistShelf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder(
-      valueListenable: UserLibrary.watchlist,
-      builder: (context, _, __) {
-        final items = UserLibrary.watchlistTitles()
+    return ListenableBuilder(
+      listenable: UserLibrary.openWatchlistChanges,
+      builder: (context, _) {
+        final items = UserLibrary.openWatchlist()
             .take(12)
             .map((t) => ShelfItem(tmdbId: t.tmdbId, type: t.type))
             .toList();

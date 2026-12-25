@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:petal/api/backend/session_restore.dart';
 import 'package:petal/api/device_release_alerts.dart';
@@ -13,6 +14,8 @@ import 'package:petal/api/api.dart';
 import 'package:petal/api/api_cache.dart';
 import 'package:petal/api/auth_state.dart';
 import 'package:petal/api/backend/backend_cache.dart';
+import 'package:petal/api/user_library.dart';
+import 'package:petal/utils/watch_progress.dart';
 import 'package:petal/api/backend/watch_presence_client.dart';
 import 'package:petal/models/addon.dart';
 import 'package:petal/models/media_type.dart';
@@ -381,6 +384,8 @@ class BackendApi {
 
     if (progress >= 1.0) {
       await _writeProgress(url, data, profileKey);
+      if (profileCacheKey == profileKey)
+        unawaited(UserLibrary.removeWatched(tmdbId, mediaType));
       if (notify) {
         AppNotifications.sendNotification(
           const Text('Updated'),
@@ -485,6 +490,8 @@ class BackendApi {
     if (profileCacheKey == profileKey)
       BackendCache.continueWatching.value = list;
     await _writeProgress(url, data, profileKey);
+    if (WatchProgress.isWatched(progress) && profileCacheKey == profileKey)
+      unawaited(UserLibrary.removeWatched(tmdbId, mediaType));
   }
 
   static Future<void> _writeProgress(

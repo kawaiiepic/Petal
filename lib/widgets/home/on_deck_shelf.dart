@@ -1,5 +1,6 @@
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/backend/backend_cache.dart';
+import 'package:petal/api/library_status.dart';
 import 'package:petal/api/user_library.dart';
 import 'package:petal/utils/on_deck_selection.dart';
 import 'package:petal/widgets/home/continue_watching_card.dart';
@@ -42,13 +43,14 @@ class _OnDeckShelfState extends State<OnDeckShelf> {
       BackendCache.continueWatching,
       BackendCache.watchHistory,
       UserLibrary.watchlist,
+      LibraryStatuses.values,
     ]),
     builder: (context, _) {
       final entries = selectOnDeck(
         progress: BackendCache.continueWatching.value,
         history: BackendCache.watchHistory.value,
         watchlist: UserLibrary.watchlistTitles(),
-      );
+      ).where((e) => !LibraryStatuses.values.value.containsKey(e.key)).toList();
       if (entries.isEmpty) return const SizedBox.shrink();
       return HomeSection.landscape(
         title: 'On deck',

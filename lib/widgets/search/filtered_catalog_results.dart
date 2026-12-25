@@ -117,6 +117,7 @@ class _FilteredCatalogResultsState extends State<FilteredCatalogResults> {
         );
       final result = snapshot.requireData;
       return CustomScrollView(
+        scrollCacheExtent: PosterCardShelf.prefetch,
         key: ValueKey(_page),
         slivers: [
           if (result.items.isEmpty)

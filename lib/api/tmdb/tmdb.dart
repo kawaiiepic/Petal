@@ -9,6 +9,7 @@ import 'package:petal/models/tmdb/images.dart';
 import 'package:petal/models/tmdb/media_platform.dart';
 import 'package:petal/models/tmdb/tmdb_episode.dart';
 import 'package:petal/models/tmdb/tmdb_image_urls.dart';
+import 'package:petal/models/tmdb/tmdb_images.dart';
 import 'package:petal/models/tmdb/tmdb_movie.dart';
 import 'package:petal/models/tmdb/tmdb_person.dart';
 import 'package:petal/models/tmdb/tmdb_search_result.dart';
@@ -27,14 +28,14 @@ class TMDB {
 
   static final _queue = MetadataRequestQueue();
 
-  static Future<Response> tmdbApi(String path) => _requests.get(
+  static Future<Response> tmdbApi(String path, {bool decoration = false}) => _requests.get(
     path,
     () async {
       final response = await _queue.read(() => BackendApi.dio.get(
         '${Api.ServerUrl}/tmdb/proxy',
         queryParameters: {'url': path},
         options: Options(receiveTimeout: const Duration(seconds: 35)),
-      ));
+      ), decoration: decoration);
       return response;
     },
     ttlFor: (response) => response.headers.value('X-Petal-Partial-Metadata') == '1'
@@ -48,10 +49,19 @@ class TMDB {
   }
 
   static Future<String?> titleLogo(int tmdbId, MediaType type) async {
-    final images = type == MediaType.movie
-        ? (await movie(tmdbId)).images
-        : (await tvShow(tmdbId)).images;
-    return images?.preferredLogo?.url;
+    final path = '/${type == MediaType.movie ? 'movie' : 'tv'}/$tmdbId';
+    // Reuse details if available, but don't request credits, recommendations
+    // and videos merely to decorate a thumbnail.
+    if (_requests.peek('$path$_details') != null) {
+      final images = type == MediaType.movie
+          ? (await movie(tmdbId)).images
+          : (await tvShow(tmdbId)).images;
+      return images?.preferredLogo?.url;
+    }
+    final response = await tmdbApi('$path/images?include_image_language=en,null', decoration: true);
+    final data = response.data;
+    if (data is! Map) return null;
+    return TmdbImages.fromJson({'logos': data['logos']}).preferredLogo?.url;
   }
 
   /// Prefer the original network for TV. For other titles, only show a
@@ -65,8 +75,14 @@ class TMDB {
     final hasRegion =
         country != null && RegExp(r'^[A-Z]{2}$').hasMatch(country);
     if (type == MediaType.show) {
+      final existing = _requests.peek('/tv/$tmdbId') ?? _requests.peek('/tv/$tmdbId$_details');
+      if (existing != null) {
+        final data = (await existing).data;
+        final network = data is Map ? _platformWithLogo(data['networks'], original: true) : null;
+        if (network != null || !hasRegion) return network;
+      }
       final suffix = hasRegion ? '?append_to_response=watch/providers' : '';
-      final data = (await tmdbApi('/tv/$tmdbId$suffix')).data;
+      final data = (await tmdbApi('/tv/$tmdbId$suffix', decoration: true)).data;
       if (data is! Map) return null;
       return _platformWithLogo(data['networks'], original: true) ??
           (hasRegion
@@ -74,7 +90,7 @@ class TMDB {
               : null);
     }
     if (!hasRegion) return null;
-    final data = (await tmdbApi('/movie/$tmdbId/watch/providers')).data;
+    final data = (await tmdbApi('/movie/$tmdbId/watch/providers', decoration: true)).data;
     return _regionalPlatform(data, country);
   }
 
@@ -125,62 +141,48 @@ class TMDB {
     });
   }
 
-  // Fetch functions
-
-  static Future<TmdbSearchResult> search(String searchedId) async {
-    final response = await tmdbApi('/find/$searchedId?external_source=imdb_id');
-
-    if (response.statusCode != 200) throw Exception('Search failed');
-
-    return TmdbSearchResult.fromJson(response.data);
+  // Store the parsed model with its response so both expire together, including
+  // the shorter TTL for partial metadata. Callers must treat models as read-only.
+  static Future<T> _model<T>(
+    String path,
+    T Function(Map<String, dynamic>) decode,
+  ) async {
+    final response = await tmdbApi(path);
+    if (response.statusCode != 200) throw Exception('Metadata lookup failed');
+    return response.extra.putIfAbsent('petal.model', () => decode(response.data)) as T;
   }
+
+  static const _details = '?append_to_response=images,external_ids,videos,credits,recommendations&include_image_language=en,null';
+
+  static Future<TmdbSearchResult> search(String searchedId) => _model(
+    '/find/$searchedId?external_source=imdb_id',
+    TmdbSearchResult.fromJson,
+  );
 
   static Future<TmdbEpisode> tvEpisode(
     int tmdbId,
     int seasonNumber,
     int episodeNumber,
-  ) async {
-    final response = await tmdbApi(
-      '/tv/$tmdbId/season/$seasonNumber/episode/$episodeNumber?append_to_response=images',
-    );
+  ) => _model(
+    '/tv/$tmdbId/season/$seasonNumber/episode/$episodeNumber?append_to_response=images',
+    TmdbEpisode.fromJson,
+  );
 
-    if (response.statusCode != 200) throw Exception('Search failed');
-
-    return TmdbEpisode.fromJson(response.data);
-  }
-
-  static Future<TmdbSeason> tvSeason(int tmdbId, int seasonNumber) async {
-    final response = await tmdbApi('/tv/$tmdbId/season/$seasonNumber');
-
-    if (response.statusCode != 200) throw Exception('Search failed');
-
-    return TmdbSeason.fromJson(response.data);
-  }
+  static Future<TmdbSeason> tvSeason(int tmdbId, int seasonNumber) =>
+      _model('/tv/$tmdbId/season/$seasonNumber', TmdbSeason.fromJson);
 
   static Future<TmdbShow> tvShow(int tmdbId) async {
     if (tmdbId <= 0) throw ArgumentError.value(tmdbId, 'tmdbId');
-    final response = await tmdbApi(
-      '/tv/$tmdbId?append_to_response=images,external_ids,videos,credits,recommendations&include_image_language=en,null',
-    );
-
-    if (response.statusCode != 200) throw Exception('Search failed');
-
-    return TmdbShow.fromJson(response.data);
+    return _model('/tv/$tmdbId$_details', TmdbShow.fromJson);
   }
 
-  static Future<TmdbMovie> movie(int tmdbId) async {
-    final response = await tmdbApi(
-      '/movie/$tmdbId?append_to_response=images,external_ids,videos,credits,recommendations&include_image_language=en,null',
-    );
+  static Future<TmdbMovie> movie(int tmdbId) =>
+      _model('/movie/$tmdbId$_details', TmdbMovie.fromJson);
 
-    if (response.statusCode != 200) throw Exception('Search failed');
-
-    return TmdbMovie.fromJson(response.data);
-  }
-
-  static Future<TmdbPerson> person(int id) =>
-      tmdbApi('/person/$id?append_to_response=combined_credits,external_ids')
-          .then((json) => TmdbPerson.fromJson(json.data));
+  static Future<TmdbPerson> person(int id) => _model(
+    '/person/$id?append_to_response=combined_credits,external_ids',
+    TmdbPerson.fromJson,
+  );
 
   static Future<String> _fetchEpisodeStill(
     String tmdb,

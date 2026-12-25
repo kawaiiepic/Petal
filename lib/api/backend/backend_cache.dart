@@ -25,7 +25,7 @@ class BackendCache {
   );
   static final _history = BackendDatasets.create<List<WatchHistoryItem>>(
     name: 'history', versionField: 'progress_version',
-    encode: (items) => items.map(_historyJson).toList(),
+    encode: (items) => items.map(historyJson).toList(),
     decode: (raw) => (raw as List).map((r) =>
       WatchHistoryItem.fromJson(Map<String, dynamic>.from(r as Map))).toList(),
   );
@@ -135,7 +135,7 @@ class BackendCache {
 
 int? _unix(DateTime? date) => date == null ? null : date.toUtc().millisecondsSinceEpoch ~/ 1000;
 
-Map<String, dynamic> _historyJson(WatchHistoryItem item) => {
+Map<String, dynamic> historyJson(WatchHistoryItem item) => {
   'tmdb_id': item.tmdbId, 'media_type': item.mediaType.name,
   'completion': item.completion, 'updated_at': _unix(item.updatedAt),
   'last_watched': _unix(item.lastWatched), 'watched_at': _unix(item.watchedAt),

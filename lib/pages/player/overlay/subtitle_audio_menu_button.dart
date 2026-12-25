@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
 import 'package:petal/api/builtin_addons.dart';
 import 'package:petal/pages/player/overlay/player_glass_panel.dart';
@@ -14,7 +17,8 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 class SubtitleAudioMenuButton extends StatelessWidget {
   final Player player;
   final VoidCallback onChanged;
-  final VoidCallback? onAudioSelected;
+  final ValueChanged<AudioTrack>? onAudioSelected;
+  final bool showPreferences;
   final ValueChanged<SubtitleTrack>? onSubtitleSelected;
   final int mediaId;
   final int? season;
@@ -27,6 +31,7 @@ class SubtitleAudioMenuButton extends StatelessWidget {
     this.season,
     this.episode,
     this.onAudioSelected,
+    this.showPreferences = false,
     this.onSubtitleSelected,
   });
 
@@ -99,7 +104,7 @@ class SubtitleAudioMenuButton extends StatelessWidget {
         language: result.language,
       );
       onSubtitleSelected?.call(track);
-      await PlaybackPreferences.instance.update(subtitle: track.language, enabled: true);
+      if (!showPreferences) await PlaybackPreferences.instance.update(subtitle: track.language, enabled: true);
       if (!stillPlaying()) return;
       await player.setSubtitleTrack(track);
       if (stillPlaying()) onChanged();
@@ -147,7 +152,8 @@ class SubtitleAudioMenuButton extends StatelessWidget {
     if (subtitles == null) return;
     if (subtitles!) {
       SubtitleTrack? selected;
-      bool online = false;
+      bool online = false, local = false;
+      final playlist = player.state.playlist;
       final current = player.state.track.subtitle.id;
       await showPlayerMenu(
         context, anchor: anchor, title: 'Subtitles',
@@ -155,6 +161,7 @@ class SubtitleAudioMenuButton extends StatelessWidget {
           PlayerMenuAction(label: 'Off',
             icon: current == 'no' ? const Icon(LucideIcons.check) : null,
             onPressed: () => selected = SubtitleTrack.no()),
+          PlayerMenuAction(label: 'Open subtitle file', icon: const Icon(LucideIcons.fileText), onPressed: () => local = true),
           if (mediaId > 0 && subtitlesEnabled) PlayerMenuAction(label: 'Find on OpenSubtitles',
             icon: const Icon(LucideIcons.search), onPressed: () => online = true),
           for (final track in player.state.tracks.subtitle.where((t) => t.id != 'auto' && t.id != 'no'))
@@ -165,12 +172,31 @@ class SubtitleAudioMenuButton extends StatelessWidget {
       );
       if (!context.mounted) return;
       if (online) { await _searchOnline(context, anchor); return; }
+      if (local) {
+        try {
+          final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['srt','vtt','ass','ssa']);
+          if (file == null) return;
+          final bytes = BytesBuilder(copy: false);
+          await for (final chunk in file.readAsByteStream()) {
+            if (bytes.length + chunk.length > 8 * 1024 * 1024) throw const FormatException();
+            bytes.add(chunk);
+          }
+          final text = utf8.decode(bytes.takeBytes());
+          if (text.trim().isEmpty || text.contains('\u0000')) throw const FormatException();
+          selected = SubtitleTrack.data(text, title: file.name);
+        } catch (_) {
+          if (context.mounted) showToast(context: context, builder: (_, _) => const Text('Choose a UTF-8 subtitle file under 8 MB.'));
+          return;
+        }
+      }
       final track = selected;
-      if (track == null) return;
+      if (!context.mounted || track == null || player.state.playlist != playlist) return;
       onSubtitleSelected?.call(track);
-      await PlaybackPreferences.instance.update(subtitle: track.language, enabled: track.id != 'no');
-      if (!context.mounted) return;
-      await player.setSubtitleTrack(track);
+      if (!showPreferences) await PlaybackPreferences.instance.update(subtitle: track.language, enabled: track.id != 'no');
+      if (!context.mounted || player.state.playlist != playlist) return;
+      try { await player.setSubtitleTrack(track); } catch (_) {
+        if (context.mounted) showToast(context: context, builder: (_, _) => const Text('Could not load subtitles.'));
+      }
     } else {
       AudioTrack? selected;
       final current = player.state.track.audio.id;
@@ -188,8 +214,9 @@ class SubtitleAudioMenuButton extends StatelessWidget {
       );
       final track = selected;
       if (!context.mounted || track == null) return;
-      onAudioSelected?.call();
-      await PlaybackPreferences.instance.update(audio: track.language);
+      onAudioSelected?.call(track);
+      if (!showPreferences) await PlaybackPreferences.instance.update(audio: track.language);
+      if (!context.mounted) return;
       await player.setAudioTrack(track);
     }
     if (context.mounted) onChanged();

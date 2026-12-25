@@ -1,4 +1,10 @@
+import 'dart:async';
 import 'package:petal/api/retryable_write.dart';
+import 'package:petal/api/show_watch_writer.dart';
+import 'package:petal/api/user_library.dart';
+import 'package:petal/utils/watch_progress.dart';
+import 'package:petal/api/tmdb/tmdb.dart';
+import 'package:petal/utils/show_watch_plan.dart';
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -37,6 +43,39 @@ abstract final class HistoryActions {
   static Future<void> rewatch(int id, MediaType type,
       {int? season, int? episode}) =>
       _edit(id, type, 'rewatch', season: season, episode: episode);
+
+  static Future<void> markThrough(int id, ShowEpisodeTarget target) async {
+    final profile = BackendApi.profileCacheKey;
+    final profileId = BackendApi.authState.selectedProfile?.id;
+    if (profile == null || profileId == null) throw StateError('Select a profile first.');
+    final plan = await ShowWatchPlan.load(await TMDB.tvShow(id), through: target,
+      loadSeason: (n) { _checkProfile(profile); return TMDB.tvSeason(id, n); });
+    if (!plan.contains(target)) throw StateError('Episode air date could not be verified.');
+    await exclusive(() async {
+      _checkProfile(profile);
+      final history = await BackendApi.watchHistory();
+      _checkProfile(profile);
+      final row = history.where((h) => h.mediaType == MediaType.show && h.tmdbId == id).firstOrNull;
+      final missing = ShowWatchPlan.missing(plan, row?.episodes ?? const [], 1);
+      if (missing.isEmpty) return;
+      canUndo.value = false;
+      _undo = null;
+      try {
+        await ShowWatchWriter.save(profile: profile, profileId: profileId, id: id, targets: missing, completion: 1);
+        for (final ep in missing) {
+          _checkProfile(profile);
+          final download = DownloadManager.find(tmdbId: id, season: ep.season, episode: ep.episode);
+          if (download == null) continue;
+          await OfflineProgressSync.instance.discard(profileKey: profile, mediaId: id, season: ep.season, episode: ep.episode);
+          _checkProfile(profile);
+          await DownloadManager.setPlaybackProgress(download.id, 1, sync: false);
+        }
+      } finally {
+        BackendCache.invalidateProgress(profileKey: profile);
+        if (profile == BackendApi.profileCacheKey) await _refresh();
+      }
+    });
+  }
 
   static Future<void> startTitleRewatch(int id, MediaType type) async {
     if (_busy) throw StateError('A history update is already in progress.');
@@ -173,6 +212,7 @@ abstract final class HistoryActions {
         editedLocalProgress = saved;
         await DownloadManager.setPlaybackProgress(download.id, saved, sync: false);
       }
+      if (action == 'set' && WatchProgress.isWatched(completion ?? 0)) unawaited(UserLibrary.removeWatched(id, type));
       if (refresh) await _refresh();
     } finally {
       OfflineProgressSync.instance.resume();

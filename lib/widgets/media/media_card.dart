@@ -6,6 +6,8 @@ import 'package:petal/widgets/media/media_artwork.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/api_cache.dart';
 import 'package:petal/api/backend/backend_api.dart';
+import 'package:flutter/cupertino.dart' as ios;
+import 'package:petal/api/library_status.dart';
 import 'package:petal/api/backend/backend_cache.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/api/user_library.dart';
@@ -356,6 +358,26 @@ class _MediaCardState extends State<MediaCard> {
     if (next != _menuState) setState(() => _menuState = next);
   }
 
+  Future<void> _status(int id) async {
+    final profile = BackendApi.profileCacheKey;
+    if (profile == null || !mounted) return;
+    final type = widget.target!.type;
+    final current = LibraryStatuses.get(id, type);
+    final result = await ios.showCupertinoModalPopup<int>(context: context, builder: (ctx) => ios.CupertinoActionSheet(
+      title: Text(widget.label ?? 'Library status'),
+      message: Text('${LibraryStatuses.synced.value ? '' : 'Only on this device. '}Your progress and watch history stay saved.'),
+      actions: [
+        if (current != null) ios.CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx, -1), child: const Text('Restore to active titles')),
+        for (final status in LibraryStatus.values) if (status != current)
+          ios.CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx, status.index), child: Text(status == LibraryStatus.hidden ? 'Remove from Continue Watching' : status.label)),
+      ],
+      cancelButton: ios.CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+    ));
+    if (result != null && profile == BackendApi.profileCacheKey) {
+      await LibraryStatuses.set(profile, id, type, result < 0 ? null : LibraryStatus.values[result]);
+    }
+  }
+
   List<MenuItem> _contextItems() {
     final target = widget.target;
     final defaults = <MenuItem>[];
@@ -382,6 +404,7 @@ class _MediaCardState extends State<MediaCard> {
             child: const Text('More Info'),
             onPressed: (_) => context.push(_infoRoute),
           ),
+          MenuButton(child: const Text('Library status'), onPressed: (_) => _run(() => _libraryAction(_status))),
           MenuButton(
             child: const Text('Manage playback history'),
             onPressed: (_) => context.push('/history'),
@@ -545,12 +568,17 @@ class _MediaCardState extends State<MediaCard> {
         image: widget.isLoading
             ? const MediaArtworkPlaceholder(loading: true)
             : widget.image ??
-                  MediaArtwork(
-                    imageUrl: widget.imageUrl,
-                    fallbackTitle: widget.showTitleOnArtworkError ? widget.label : null,
-                    monogramTitle: widget.showTitleOnArtworkError ? null : widget.label,
-                    cacheWidth: 780,
-                  ),
+                  LayoutBuilder(builder: (context, bounds) {
+                    // Allow for hover zoom and reuse decodes across similar card sizes.
+                    final pixels = bounds.maxWidth * MediaQuery.devicePixelRatioOf(context) * 1.07;
+                    final width = pixels.isFinite ? ((pixels / 64).ceil() * 64).clamp(64, 780) : 780;
+                    return MediaArtwork(
+                      imageUrl: widget.imageUrl,
+                      fallbackTitle: widget.showTitleOnArtworkError ? widget.label : null,
+                      monogramTitle: widget.showTitleOnArtworkError ? null : widget.label,
+                      cacheWidth: width,
+                    );
+                  }),
       ),
     );
   }

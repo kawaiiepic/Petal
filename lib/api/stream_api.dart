@@ -10,6 +10,8 @@ import 'package:petal/models/catalog.dart';
 import 'package:petal/models/catalog_item.dart';
 import 'package:petal/models/episode.dart';
 import 'package:petal/models/stream_item.dart';
+import 'package:petal/api/episode_sources.dart';
+import 'package:petal/api/playback_preferences.dart';
 
 typedef SourceResults = ({List<StreamItem> streams, int providers, int failed});
 
@@ -76,21 +78,20 @@ class StreamApi {
     });
   }
 
-  static StreamItem? autoSelectStream(List<StreamItem> streams) {
-    if (streams.isEmpty) return null;
-
-    print("Auto selecting stream");
-
-    final sorted = [...streams]..sort((a, b) => _score(b).compareTo(_score(a)));
-
-    print("Selected: ${sorted.first.title}");
-    return sorted.first;
+  static StreamItem? autoSelectStream(List<StreamItem> streams, {SourceMode mode = SourceMode.automatic, List<String> preferred = const []}) {
+    StreamItem? best;
+    var high = 0;
+    for (final stream in streams) {
+      final score = _score(stream, mode, preferred);
+      if (best == null || score > high) { best = stream; high = score; }
+    }
+    return best;
   }
 
-  static int _score(StreamItem s) {
+  static int _score(StreamItem s, SourceMode mode, List<String> preferred) {
     int score = 0;
 
-    final name = s.name.toUpperCase();
+    final name = '${s.name} ${s.title}'.toUpperCase();
 
     if (name.contains('2160P') || name.contains('4K')) {
       score += 40;
@@ -101,6 +102,15 @@ class StreamApi {
     else if (name.contains('480P'))
       score += 10;
 
+    if (mode == SourceMode.best) score *= 12;
+    if (mode == SourceMode.saver) score = score == 0 ? 0 : (50 - score) * 12;
+    if (preferred.isNotEmpty) {
+      final labels = EpisodeSources.fingerprint(s);
+      if (labels.first == preferred.first) score += 24;
+      for (final label in labels.skip(1)) {
+        if (preferred.contains(label)) score += label.startsWith('group:') ? 18 : 3;
+      }
+    }
     if (name.contains('BLURAY') || name.contains('BLU-RAY')) {
       score += 15;
     } else if (name.contains('WEB-DL') || name.contains('WEBDL'))
@@ -118,7 +128,7 @@ class StreamApi {
 
     if (name.contains('⚡')) score += 30;
 
-    if (!s.external) score += 5;
+    if (s.external) score -= 1000;
 
     return score;
   }

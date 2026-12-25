@@ -30,6 +30,13 @@ class DebugVideoController extends Fake implements VideoController {
 }
 
 class DebugVideoState extends Fake implements VideoState {
+  EdgeInsets? subtitlePadding;
+  @override
+  void setSubtitleViewPadding(
+    EdgeInsets padding, {
+    Duration duration = const Duration(milliseconds: 100),
+  }) => subtitlePadding = padding;
+
   @override
   String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
       'DebugVideoState';
