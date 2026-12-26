@@ -32,6 +32,7 @@ import 'package:petal/pages/player/overlay/next_up_card.dart';
 import 'package:petal/pages/player/overlay/play_pause_button.dart';
 import 'package:petal/pages/player/overlay/player_settings_menu_button.dart';
 import 'package:petal/pages/player/overlay/position_display.dart';
+import 'package:petal/pages/player/overlay/scrub_frame_view.dart';
 import 'package:petal/pages/player/overlay/seek_slider.dart';
 import 'package:petal/pages/player/overlay/timed_comments_overlay.dart';
 import 'package:petal/pages/player/overlay/subtitle_audio_menu_button.dart';
@@ -75,6 +76,7 @@ class _PlayerControlsState extends State<PlayerControls> {
   bool _showDebug = false;
   final _timedCommentsKey = GlobalKey<TimedCommentsOverlayState>();
   final _commentMarkers = ValueNotifier<List<Duration>>(const []);
+  final _scrubFrame = ValueNotifier<Uint8List?>(null);
   bool _fullscreen = false;
   static const _stillWatchingAfter = 3;
   late final _autoplays = widget.autoplays ?? ValueNotifier<int>(0);
@@ -450,6 +452,7 @@ class _PlayerControlsState extends State<PlayerControls> {
     _playlistSub?.cancel();
     _playingSub?.cancel();
     _commentMarkers.dispose();
+    _scrubFrame.dispose();
     if (widget.autoplays == null) _autoplays.dispose();
     super.dispose();
   }
@@ -530,6 +533,7 @@ class _PlayerControlsState extends State<PlayerControls> {
               );
               return Stack(
                 children: [
+                  Positioned.fill(child: ScrubFrameView(frame: _scrubFrame)),
                   AnimatedOpacity(
                     opacity: _showControls ? 1.0 : 0.0,
                     duration: const Duration(milliseconds: 300),
@@ -747,7 +751,8 @@ class _PlayerControlsState extends State<PlayerControls> {
                     PositionDisplay(player: player, visible: _showControls),
                     const SizedBox(height: 4),
                     RepaintBoundary(child: SeekSlider(player: player,
-                      visible: _showControls, commentMarkers: _commentMarkers)),
+                      visible: _showControls, commentMarkers: _commentMarkers,
+                      scrubFrame: _scrubFrame)),
                     const SizedBox(height: 8),
                     LayoutBuilder(builder: (context, constraints) {
                       final controls = [

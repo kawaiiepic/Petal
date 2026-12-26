@@ -3,6 +3,9 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassSlider;
 
 import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:petal/api/seek_preview.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
@@ -58,7 +61,59 @@ Widget harness(Player player, {bool visible = true}) => ShadcnApp(
   ),
 );
 
+class FakePreview extends SeekPreview {
+  FakePreview(super.url);
+  final requests = <Duration>[];
+  final frame = Uint8List(1);
+  bool loaded = false;
+  void Function()? arrived;
+  @override
+  void warm() {}
+  @override
+  Uint8List? near(Duration at) => loaded ? frame : null;
+  @override
+  void request(Duration at, void Function() onFrame) {
+    requests.add(at);
+    arrived = onFrame;
+  }
+}
+
 void main() {
+  testWidgets('dragging publishes a full-size frame until the seek settles', (tester) async {
+    late FakePreview preview;
+    SeekSlider.createPreview = (url) => preview = FakePreview(url);
+    addTearDown(() => SeekSlider.createPreview = SeekPreview.new);
+    final native = FakeSeekPlayer()..pending = Completer<void>();
+    native.state = native.state.copyWith(playlist: Playlist([Media('file:///a.mkv')]));
+    final player = Player(platformPlayer: native);
+    final frame = ValueNotifier<Uint8List?>(null);
+    await tester.pumpWidget(ShadcnApp(home: Scaffold(child: SizedBox(width: 400,
+      child: SeekSlider(player: player, visible: true, scrubFrame: frame)))));
+    GlassSlider slider() => tester.widget<GlassSlider>(find.byType(GlassSlider));
+    slider().onChangeStart!(.2);
+    slider().onChanged!(.5);
+    await tester.pump();
+    // Requests go out during the drag, and the main player is left alone.
+    expect(preview.requests.last, const Duration(seconds: 50));
+    expect(native.targets, isEmpty);
+    expect(frame.value, isNull);
+    preview.loaded = true;
+    preview.arrived!();
+    expect(frame.value, same(preview.frame));
+    slider().onChangeEnd!(.5);
+    await tester.pump(const Duration(seconds: 1));
+    expect(frame.value, isNotNull);
+    native.pending!.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump();
+    expect(frame.value, isNull);
+    expect(native.targets, [const Duration(seconds: 50)]);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await player.dispose();
+    frame.dispose();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets(
     'releasing after a rendered drag sends the final position exactly once',
     (tester) async {

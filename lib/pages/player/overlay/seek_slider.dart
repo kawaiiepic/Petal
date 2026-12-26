@@ -3,6 +3,8 @@ import 'package:petal/pages/player/overlay/seek_buffer_track.dart';
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:media_kit/media_kit.dart';
 import 'package:petal/api/playback_preferences.dart';
 import 'package:petal/api/seek_preview.dart';
@@ -14,11 +16,18 @@ class SeekSlider extends StatefulWidget {
   final Player player;
   final bool visible;
   final ValueNotifier<List<Duration>>? commentMarkers;
+
+  /// Receives the frame to show over the whole video while dragging.
+  final ValueNotifier<Uint8List?>? scrubFrame;
+
+  @visibleForTesting
+  static SeekPreview Function(String url) createPreview = SeekPreview.new;
   const SeekSlider({
     super.key,
     required this.player,
     required this.visible,
     this.commentMarkers,
+    this.scrubFrame,
   });
 
   @override
@@ -42,26 +51,70 @@ class _SeekSliderState extends State<SeekSlider> {
 
   void _hovered(double? fraction) {
     if (!_previews || _duration <= Duration.zero) return;
+    // The pointer can leave the bar while it is still dragging the thumb.
+    if (fraction == null && _isDragging) return;
     setState(() => _hover = fraction);
-    _previewTimer?.cancel();
-    _restTimer?.cancel();
     if (fraction == null) {
-      _restTimer = Timer(const Duration(seconds: 30), () => _preview?.rest());
+      _previewTimer?.cancel();
+      _warmPreview();
       return;
     }
-    // Wait for the pointer to settle, so crossing the bar loads nothing.
-    _previewTimer = Timer(const Duration(milliseconds: 120), () {
-      final playlist = widget.player.state.playlist;
-      if (!mounted || playlist.medias.isEmpty) return;
-      final url = playlist.medias[playlist.index].uri;
-      if (_preview?.url != url) {
-        _preview?.dispose();
-        _preview = SeekPreview(url);
-      }
-      _preview!.request(_duration * fraction, () {
-        if (mounted) setState(() {});
-      });
+    _warmPreview();
+    if (_isDragging) {
+      _previewTimer?.cancel();
+      _requestPreview();
+    } else if (!(_previewTimer?.isActive ?? false)) {
+      // Keep loading while the pointer moves instead of waiting for it to stop.
+      _previewTimer = Timer(const Duration(milliseconds: 60), _requestPreview);
+    }
+  }
+
+  /// Connects early, then releases the second player after a quiet spell.
+  void _warmPreview() {
+    final playlist = widget.player.state.playlist;
+    if (!_previews || _duration <= Duration.zero || playlist.medias.isEmpty) return;
+    final url = playlist.medias[playlist.index].uri;
+    if (_preview?.url != url) {
+      _preview?.dispose();
+      _preview = SeekSlider.createPreview(url);
+    }
+    _preview!.warm();
+    _restTimer?.cancel();
+    _restTimer = Timer(const Duration(minutes: 2), () => _preview?.rest());
+  }
+
+  void _requestPreview() {
+    final fraction = _hover;
+    if (!mounted || fraction == null) return;
+    _preview?.request(_duration * fraction, () {
+      if (!mounted) return;
+      setState(() {});
+      _showScrubFrame();
     });
+    _showScrubFrame();
+  }
+
+  void _showScrubFrame() {
+    final fraction = _hover;
+    if (!_isDragging || fraction == null) return;
+    // Keep the previous picture until one near the new position arrives.
+    final frame = _preview?.near(_duration * fraction);
+    if (frame != null) widget.scrubFrame?.value = frame;
+  }
+
+  /// Hold the picture until the main video has caught up with the seek.
+  Future<void> _releaseScrubFrame(int generation) async {
+    if (widget.scrubFrame?.value == null) return;
+    final player = widget.player;
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    if (mounted && player.state.buffering) {
+      await player.stream.buffering
+          .firstWhere((buffering) => !buffering)
+          .timeout(const Duration(seconds: 5), onTimeout: () => false)
+          .catchError((Object _) => false);
+    }
+    if (mounted && !_isDragging && generation == _seekGeneration)
+      widget.scrubFrame?.value = null;
   }
 
   double _fraction(double x) {
@@ -98,7 +151,9 @@ class _SeekSliderState extends State<SeekSlider> {
     setState(() {
       _isDragging = false;
       _dragValue = null;
+      _hover = null;
     });
+    widget.scrubFrame?.value = null;
   }
 
   Future<void> _finishDrag(double value) async {
@@ -114,6 +169,7 @@ class _SeekSliderState extends State<SeekSlider> {
     setState(() {
       _isDragging = false;
       _dragValue = null;
+      _hover = null;
       _seekTarget = target;
       _seekFailed = false;
     });
@@ -128,11 +184,15 @@ class _SeekSliderState extends State<SeekSlider> {
       _seekTarget = null;
       _seekFailed = failed;
     });
+    unawaited(_releaseScrubFrame(generation));
   }
 
   @override
   void didUpdateWidget(covariant SeekSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Controls appearing mid-playback usually means a seek may follow.
+    if (widget.visible && !oldWidget.visible &&
+        widget.player.state.position > const Duration(seconds: 5)) _warmPreview();
     if (oldWidget.player != widget.player) {
       _seekGeneration++;
       for (final sub in _subscriptions) {
@@ -178,9 +238,6 @@ class _SeekSliderState extends State<SeekSlider> {
           onHover: (event) => _hovered(_fraction(event.localPosition.dx)),
           onExit: (_) => _hovered(null),
           child: Listener(
-          onPointerMove: (event) {
-            if (_isDragging) _hovered(_fraction(event.localPosition.dx));
-          },
           onPointerUp: (_) {
             // Commit the last pointer update after gesture dispatch.
             scheduleMicrotask(() {
@@ -226,6 +283,7 @@ class _SeekSliderState extends State<SeekSlider> {
                                 _isDragging = true;
                                 _dragValue = value;
                               });
+                              _hovered(value);
                             },
                       onChanged: !ready
                           ? null
@@ -237,6 +295,7 @@ class _SeekSliderState extends State<SeekSlider> {
                                 return;
                               }
                               setState(() => _dragValue = value);
+                              _hovered(value);
                             },
                       onChangeEnd: !ready
                           ? null
@@ -249,7 +308,10 @@ class _SeekSliderState extends State<SeekSlider> {
                 Positioned(left: 0, right: 0, bottom: 38,
                   child: SeekPreviewCard(
                     fraction: _hover!, time: duration * _hover!,
-                    frame: _preview?[duration * _hover!],
+                    // The whole video shows the frame while dragging.
+                    frame: _isDragging && widget.scrubFrame != null
+                        ? null
+                        : _preview?.near(duration * _hover!),
                   ))
               else if (_isDragging && _dragValue != null)
                 Positioned(

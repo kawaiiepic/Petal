@@ -4,14 +4,14 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 
-/// Small frames for the seek bar, taken by a second muted player that only
-/// exists after the pointer rests on the bar. Any failure turns previews off for
-/// this source; it must never affect the main player.
+/// Frames for the seek bar and full-size scrubbing, taken by a second muted
+/// player. Repeated failures turn previews off for this source; they must never
+/// affect the main player.
 class SeekPreview {
   SeekPreview(this.url);
   final String url;
-  static const step = Duration(seconds: 10);
-  static const _keep = 80;
+  static const step = Duration(seconds: 5);
+  static const _keep = 120;
 
   /// Pointer hover and spare decoding power make this a desktop feature.
   static bool get supported => !kIsWeb && const {
@@ -22,21 +22,41 @@ class SeekPreview {
   Player? _player;
   int? _wanted;
   bool _busy = false, _failed = false, _disposed = false;
-  int _misses = 0;
+  int _misses = 0, _failures = 0;
+  void Function()? _onFrame;
 
   static int bucket(Duration at) => at.inSeconds ~/ step.inSeconds;
-  Uint8List? operator [](Duration at) => _frames[bucket(at)];
+
+  /// The loaded frame closest to [at], within 30 seconds.
+  Uint8List? near(Duration at) {
+    final wanted = bucket(at);
+    for (var distance = 0; distance <= 6; distance++) {
+      final frame = _frames[wanted - distance] ?? _frames[wanted + distance];
+      if (frame != null) return frame;
+    }
+    return null;
+  }
+
+  /// Connects ahead of the first request, which is the slowest part.
+  void warm() {
+    if (!_failed && !_disposed && !_busy && _player == null) unawaited(_run());
+  }
 
   /// Loads the frame near [at]. Only the newest request is kept while busy.
   /// [onFrame] runs whenever a frame arrives.
   void request(Duration at, void Function() onFrame) {
     final wanted = bucket(at);
-    if (_failed || _disposed || _frames.containsKey(wanted)) return;
+    if (_failed || _disposed) return;
+    _onFrame = onFrame;
+    if (_frames.containsKey(wanted)) {
+      _wanted = null;
+      return;
+    }
     _wanted = wanted;
-    if (!_busy) unawaited(_run(onFrame));
+    if (!_busy) unawaited(_run());
   }
 
-  Future<void> _run(void Function() onFrame) async {
+  Future<void> _run() async {
     _busy = true;
     try {
       final player = _player ??= await _open();
@@ -45,7 +65,10 @@ class SeekPreview {
         final target = _wanted!;
         _wanted = null;
         await player.seek(step * target);
-        final frame = await _settled(native) ? await player.screenshot() : null;
+        final settled = await _settled(native);
+        if (_disposed) return;
+        if (!settled && _wanted != null) continue;
+        final frame = settled ? await player.screenshot() : null;
         if (_disposed) return;
         if (frame == null || frame.isEmpty) {
           if (++_misses >= 3) throw StateError('No preview frames');
@@ -54,10 +77,11 @@ class SeekPreview {
         _misses = 0;
         _frames[target] = frame;
         if (_frames.length > _keep) _frames.remove(_frames.keys.first);
-        onFrame();
+        _onFrame?.call();
       }
     } catch (_) {
-      _failed = true;
+      _failed = ++_failures >= 2;
+      _misses = 0;
       _close();
     } finally {
       _busy = false;
@@ -77,7 +101,7 @@ class SeekPreview {
         ('hr-seek', 'no'), ('cache-on-disk', 'no'),
         ('vd-lavc-threads', '2'), ('vd-lavc-skiploopfilter', 'all'),
         ('cache-secs', '2'), ('demuxer-readahead-secs', '1'),
-        ('vf', 'scale=320:-2'),
+        ('vf', 'scale=640:-2'),
       ]) {
         await native.setProperty(name, value);
       }
@@ -98,7 +122,10 @@ class SeekPreview {
   }
 
   Future<bool> _settled(NativePlayer native) async {
-    for (var i = 0; i < 120 && !_disposed; i++) {
+    final elapsed = Stopwatch()..start();
+    while (!_disposed && elapsed.elapsed < const Duration(seconds: 10)) {
+      // Give slow sources time, but do not hold up a newer position for long.
+      if (_wanted != null && elapsed.elapsed > const Duration(seconds: 3)) break;
       await Future<void>.delayed(const Duration(milliseconds: 40));
       if (await native.getProperty('seeking') == 'no') return !_disposed;
     }
