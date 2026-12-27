@@ -4,16 +4,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:media_kit/media_kit.dart';
 
-/// iOS can take the hardware decoder away while the app is covered, e.g. by the
-/// notification shade. mpv then stays on software decoding, with slow playback
-/// and different colors, or keeps dropping frames, until the video is reopened. After the app returns, look for either
-/// and restart the decoder at the current position.
+/// iOS takes the hardware decoder away while the app is covered, e.g. by the
+/// notification shade. mpv then moves to software decoding in the middle of a
+/// scene, with grey or smeared frames and slow playback, until the video is
+/// reopened. Rebuild the decoder as soon as the app returns, and check that it
+/// is still using hardware afterwards.
 class DecoderRecovery with WidgetsBindingObserver {
   DecoderRecovery({
     required this.get,
     required this.set,
     required this.playing,
-    this.window = const Duration(seconds: 2),
   });
 
   static DecoderRecovery? forPlayer(Player player) {
@@ -25,19 +25,20 @@ class DecoderRecovery with WidgetsBindingObserver {
       playing: () => player.state.playing);
   }
 
-  static const _windows = 3;
-  static const _pollsPerWindow = 4;
-  // Dropped frames in one window that count as visible stutter.
-  static const _maxDrops = 10;
-  static const _maxDesync = .3;
+  static const _poll = Duration(milliseconds: 500);
+  static const _polls = 12;
+  static const _maxRestarts = 3;
+  static const _fallback = 'vd-lavc-software-fallback';
 
   final Future<String> Function(String) get;
   final Future<void> Function(String, String) set;
   final bool Function() playing;
-  final Duration window;
+  String? _path;
   bool _hadHardware = false;
   bool _left = false;
+  bool _suspended = false;
   bool _pending = false;
+  Future<void> _noted = Future.value();
   int _generation = 0;
 
   void start() => WidgetsBinding.instance.addObserver(this);
@@ -54,71 +55,74 @@ class DecoderRecovery with WidgetsBindingObserver {
       if (!_left) return;
       _left = false;
       _pending = true;
-      onPlaying();
-    } else if (!_left) {
-      _left = true;
-      _generation++;
-      unawaited(_noteDecoder());
+      unawaited(_check(++_generation).catchError((Object _) {}));
+      return;
     }
+    if (state == AppLifecycleState.paused) _suspended = true;
+    if (_left) return;
+    _left = true;
+    _generation++;
+    _noted = _noteDecoder().catchError((Object _) {});
   }
 
-  /// Playback may stay paused after returning, so the check waits for it.
+  /// A paused video only finds out that its decoder is gone once it continues.
   void onPlaying() {
-    if (!_pending || !playing()) return;
-    _pending = false;
+    if (!_pending || _left) return;
     unawaited(_check(++_generation).catchError((Object _) {}));
   }
 
+  /// Remember hardware decoding for the whole file. Leaving again after the
+  /// decoder was lost must not make software decoding look normal.
   Future<void> _noteDecoder() async {
-    try {
-      _hadHardware = _isHardware(await get('hwdec-current'));
-    } catch (_) {}
-  }
-
-  static bool _isHardware(String value) => value.isNotEmpty && value != 'no';
-
-  Future<int> _drops() async {
-    var total = 0;
-    for (final name in const ['frame-drop-count', 'decoder-frame-drop-count']) {
-      total += int.tryParse(await get(name)) ?? 0;
+    final path = await get('path');
+    if (path != _path) {
+      _path = path;
+      _hadHardware = false;
     }
-    return total;
+    final mode = await get('hwdec-current');
+    if (mode.isNotEmpty && mode != 'no') _hadHardware = true;
   }
 
   Future<void> _check(int generation) async {
     bool current() => generation == _generation;
-    var strikes = 0;
-    var drops = await _drops();
-    // A lost decoder also shifts the colors, so look for it more often than for
-    // stutter, which needs a longer sample.
-    for (var poll = 0; poll <= _windows * _pollsPerWindow; poll++) {
-      if (poll > 0) await Future<void>.delayed(window ~/ _pollsPerWindow);
-      if (!current()) return;
-      if (!playing()) {
-        _pending = true;
-        return;
-      }
-      final lost = _hadHardware && (await get('hwdec-current')) == 'no';
-      if (poll > 0 && poll % _pollsPerWindow == 0) {
-        final next = await _drops();
-        final desync = (double.tryParse(await get('avsync')) ?? 0).abs();
-        // The first moments after returning may legitimately drop a few frames.
-        strikes = next - drops >= _maxDrops || desync > _maxDesync ? strikes + 1 : 0;
-        drops = next;
-      }
-      if (!current()) return;
-      if (lost || strikes >= 2) return _restart(current);
+    await _noted;
+    if (!current()) return;
+    if (!_hadHardware || await get('path') != _path) {
+      _pending = false;
+      return;
     }
+    var restarts = 0;
+    if (_suspended) {
+      // The old session is dead even if mpv has not noticed yet.
+      _suspended = false;
+      restarts++;
+      await _restart();
+    }
+    for (var i = 0; i < _polls; i++) {
+      await Future<void>.delayed(_poll);
+      if (!current() || await get('path') != _path) return;
+      if (await get('hwdec-current') != 'no') continue;
+      if (restarts == _maxRestarts) break;
+      restarts++;
+      await _restart();
+    }
+    // While paused, look again when playback continues.
+    if (current() && playing()) _pending = false;
   }
 
-  Future<void> _restart(bool Function() current) async {
+  Future<void> _restart() async {
     final mode = await get('hwdec');
-    if (!current() || mode.isEmpty || mode == 'no') return;
-    // Changing hwdec makes mpv rebuild the decoder and seek to the same frame.
-    try {
-      await set('hwdec', 'no');
-    } finally {
-      await set('hwdec', mode);
-    }
+    if (mode.isEmpty || mode == 'no') return;
+    final fallback = await get(_fallback);
+    // The new decoder first sees the rest of the current scene, which it cannot
+    // decode, before mpv seeks back to a keyframe. By default three such frames
+    // are enough to give up on hardware.
+    await set(_fallback, '1000');
+    // Only a changed value makes mpv rebuild the decoder and seek to the same
+    // frame. The repeated entry has the same meaning, without a detour through
+    // software decoding.
+    await set('hwdec', mode == 'auto,auto' ? 'auto' : 'auto,auto');
+    // The running decoder keeps the higher limit; files opened later do not.
+    await set(_fallback, fallback.isEmpty ? '3' : fallback);
   }
 }
