@@ -2,6 +2,7 @@ import 'package:petal/pages/player/playback_error_guard.dart';
 import 'package:petal/api/watch_party.dart';
 import 'package:petal/widgets/watch_party_dialog.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
+import 'package:petal/api/decoder_recovery.dart';
 import 'package:petal/api/retained_player.dart';
 import 'package:petal/pages/player/player_theme.dart';
 import 'package:petal/api/playback_volume_store.dart';
@@ -71,6 +72,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   (String, bool)? _manualSubtitlePreference;
   bool _syncSuspended = false;
   final _errorGuard = PlaybackErrorGuard();
+  DecoderRecovery? _decoderRecovery;
   bool _warnedAudio = false;
   String? _failure;
   double _lastGoodProgress = 0;
@@ -285,11 +287,13 @@ class StreamPlayerState extends State<StreamPlayer> {
       }),
     );
 
+    _decoderRecovery = DecoderRecovery.forPlayer(player)?..start();
     _watchPlayback();
     _presenceTimer = Timer.periodic(const Duration(seconds: 10), (_) => _publishPresence());
     _subscriptions.add(player.stream.playing.listen((playing) {
       if (playing) {
         _transferred = false;
+        _decoderRecovery?.onPlaying();
       } else if (player.state.duration > Duration.zero) {
         _errorGuard.cancel();
       }
@@ -916,6 +920,7 @@ class StreamPlayerState extends State<StreamPlayer> {
   @override
   void dispose() {
     _errorGuard.cancel();
+    _decoderRecovery?.dispose();
     if (_presenceClient?.pauseForTransfer == _pauseForTransfer) _presenceClient?.pauseForTransfer = null;
     _party.dispose();
     _presenceTimer?.cancel();
