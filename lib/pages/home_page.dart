@@ -7,6 +7,7 @@ import 'package:petal/api/upcoming_releases.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/backend/backend_cache.dart';
 import 'package:petal/api/user_library.dart';
+import 'package:petal/api/retained_player.dart';
 import 'package:petal/widgets/home/home_shelf_skeleton.dart';
 import 'package:petal/api/home_layout.dart';
 import 'package:flutter/rendering.dart';
@@ -51,6 +52,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   late Future<void> _homeData;
   String? _profileKey;
   Timer? _refreshTimer;
+  bool _refreshAfterPlayback = false;
 
   @override
   void initState() {
@@ -67,6 +69,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _profileKey = BackendApi.profileCacheKey;
     _homeData = _loadHomeData();
     BackendApi.authState.addListener(_onProfileChanged);
+    RetainedPlayer.instance.watching.addListener(_onWatchingChanged);
   }
 
   Future<void> _loadHomeData() async {
@@ -81,6 +84,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Future<void> _revalidate() async {
     if (BackendApi.profileCacheKey == null) return;
+    // Home stays mounted under the player. Decoding, saving and rebuilding the
+    // whole history there drops video frames, e.g. each time the notification
+    // shade closes, so refresh once when the player closes instead.
+    if (RetainedPlayer.instance.watching.value) {
+      _refreshAfterPlayback = true;
+      return;
+    }
     try {
       await Future.wait([
         BackendCache.fetchWatchHistory(force: true),
@@ -98,6 +108,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) unawaited(_revalidate());
   }
 
+  void _onWatchingChanged() {
+    if (RetainedPlayer.instance.watching.value || !_refreshAfterPlayback) return;
+    _refreshAfterPlayback = false;
+    unawaited(_revalidate());
+  }
+
   void _onProfileChanged() {
     final key = BackendApi.profileCacheKey;
     if (key == _profileKey) return;
@@ -113,6 +129,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _refreshTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     BackendApi.authState.removeListener(_onProfileChanged);
+    RetainedPlayer.instance.watching.removeListener(_onWatchingChanged);
     super.dispose();
   }
 
