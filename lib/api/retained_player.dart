@@ -30,6 +30,9 @@ class RetainedPlayer {
     configuration: VideoControllerConfiguration());
   late final PlaybackMediaSession mediaSession = PlaybackMediaSession(player);
   final available = ValueNotifier<RetainedMedia?>(null);
+  /// True while a player page is open. Background work that would compete with
+  /// playback on the UI thread waits for this to clear.
+  final watching = ValueNotifier<bool>(false);
   RetainedMedia? loaded;
   int _generation = 0;
   int? _owner;
@@ -53,6 +56,7 @@ class RetainedPlayer {
       _owner = null;
       loaded = null;
       available.value = null;
+      watching.value = false;
       if (hadSession) unawaited(serialize(() async {
         await controller.pictureInPicture.stop();
         await player.stop();
@@ -70,6 +74,7 @@ class RetainedPlayer {
     _owner = ++_generation;
     // Avoid notifying the browsing shell during a route build.
     final lease = _owner!;
+    watching.value = true;
     scheduleMicrotask(() {
       if (owns(lease)) available.value = null;
     });
@@ -82,7 +87,10 @@ class RetainedPlayer {
     final generation = _generation;
     loaded = media;
     scheduleMicrotask(() {
-      if (_owner == null && generation == _generation) available.value = media;
+      if (_owner == null && generation == _generation) {
+        available.value = media;
+        watching.value = false;
+      }
     });
     unawaited(serialize(() async {
       await controller.pictureInPicture.stop();

@@ -21,10 +21,31 @@ class PlayerDebugOverlay extends StatefulWidget {
 
 class _PlayerDebugOverlayState extends State<PlayerDebugOverlay> {
   Timer? _refresh;
+  final _live = <String, String>{};
+  bool _reading = false;
+
+  Future<void> _readLive() async {
+    final native = widget.player.platform;
+    if (_reading || native is! NativePlayer) return;
+    _reading = true;
+    try {
+      for (final name in const [
+        'hwdec-current', 'frame-drop-count', 'decoder-frame-drop-count', 'avsync',
+      ]) {
+        _live[name] = await native.getProperty(name);
+      }
+    } catch (_) {
+      // Diagnostics are optional and must not disturb playback.
+    } finally {
+      _reading = false;
+    }
+  }
   @override
   void initState() {
     super.initState();
+    unawaited(_readLive());
     _refresh = Timer.periodic(const Duration(seconds: 1), (_) {
+      unawaited(_readLive());
       if (mounted) setState(() {});
     });
   }
@@ -118,6 +139,16 @@ class _PlayerDebugOverlayState extends State<PlayerDebugOverlay> {
       ),
       ('Video codec', text(video.codec)),
       ('Video decoder', text(video.decoder)),
+      ('Hardware decoding', switch (_live['hwdec-current']) {
+        null || '' => '—',
+        'no' => 'Off (software)',
+        final mode => mode,
+      }),
+      (
+        'Dropped frames (display / decoder)',
+        '${text(_live['frame-drop-count'])} / ${text(_live['decoder-frame-drop-count'])}',
+      ),
+      ('A/V sync', text(_live['avsync'])),
       ('Source FPS', video.fps == null ? '—' : video.fps!.toStringAsFixed(3)),
       ('Video bitrate', bitrate(video.bitrate)),
       ('Pixel format', text(state.videoParams.pixelformat)),
