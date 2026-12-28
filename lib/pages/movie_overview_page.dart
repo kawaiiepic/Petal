@@ -1,3 +1,4 @@
+import 'package:petal/widgets/overview/title_information.dart';
 import 'package:petal/widgets/overview/overview_hero.dart';
 import 'package:petal/widgets/overview/overview_details.dart';
 import 'package:petal/utils/taste_match.dart';
@@ -138,6 +139,18 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                       type: MediaType.movie,
                     ),
                   ),
+            genres: [for (final genre in movie?.genres ?? const []) genre.name],
+            synopsis: movie?.overview,
+            facts: [
+              if (movie != null) ...[
+                  if (movie.releaseDate != null) '${movie.releaseDate!.year}',
+                  if ((movie.runtime ?? 0) > 0)
+                    MediaFormatting.formatRuntime(movie.runtime!),
+                
+                if (movie.voteAverage > 0)
+                  'TMDB ${movie.voteAverage.toStringAsFixed(1)}',
+              ],
+            ],
             actions: OverviewHeroActions(
               mediaType: MediaType.movie,
               tmdbId: _resolvedTmdbId,
@@ -171,7 +184,7 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
                               '/player?media=${movie.id}&p=$_resumeProgress',
                             )
                           : null,
-                      leading: const Icon(LucideIcons.play, size: 18),
+                      leading: const Icon(BootstrapIcons.playFill, size: 18),
                       child: Text(
                         style: TextStyle(fontSize: 16),
                         _resumeProgress > 0 ? 'Resume' : 'Play',
@@ -185,16 +198,8 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
           children: [
             if (movie != null) ...[
               OverviewDetails(
-                facts: [
-                  if (movie.releaseDate != null) '${movie.releaseDate!.year}',
-                  if ((movie.runtime ?? 0) > 0)
-                    MediaFormatting.formatRuntime(movie.runtime!),
-                ],
-                overview: movie.overview,
                 tagline: movie.tagline,
                 director: director,
-                genres: movie.genres.map((g) => g.name).toList(),
-                rating: movie.voteAverage,
                 affinity: TitleAffinity(target: TasteTitle.movie(movie)),
                 onSource: () => router.push('/streams?movie=${movie.id}'),
                 onDownload: () =>
@@ -207,8 +212,9 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
             TrailersShelf(videos: movie?.videos?.results ?? const []),
             if (loading || (recommendations?.isNotEmpty ?? false))
               OverviewSection(
-                title: 'More Like This',
+                title: 'Related',
                 child: PosterCardShelf(
+                  padding: EdgeInsets.zero,
                   itemCount: recommendations?.length ?? 10,
                   itemBuilder: (context, i) =>
                       MovieRecommendationCard(movie: recommendations?[i]),
@@ -216,9 +222,10 @@ class _MovieOverviewPageState extends State<MovieOverviewPage> {
               ),
             if (loading || (cast?.isNotEmpty ?? false))
               OverviewSection(
-                title: 'Cast',
+                title: 'Cast & Crew',
                 child: CastShelf(cast: cast),
               ),
+            if (movie != null) TitleInformation.movie(movie),
             if (_resolvedTmdbId != null) ...[
               const SizedBox(height: 8),
               CollapsibleTitleComments(

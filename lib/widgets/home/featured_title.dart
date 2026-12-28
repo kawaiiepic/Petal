@@ -62,7 +62,8 @@ class _FeaturedTitleState extends State<FeaturedTitle> {
 
   @override
   Widget build(BuildContext context) {
-    final alignment = widget.centered ? Alignment.center : Alignment.centerLeft;
+    // Rest wide logos on the line below instead of floating in the slot.
+    final alignment = widget.centered ? Alignment.bottomCenter : Alignment.bottomLeft;
     // Wrap at the available width, then scale down only if the wrapped title
     // is taller than the artwork slot. Don't clip the last line or ellipsize it.
     final fallback = LayoutBuilder(

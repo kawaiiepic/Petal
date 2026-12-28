@@ -56,15 +56,24 @@ class _PositionDisplayState extends State<PositionDisplay> {
     super.dispose();
   }
 
+  Duration get _remaining => widget.player.state.duration - _position;
+
+  // Fixed-width digits keep the times still while they count.
+  static const _style = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
+    color: Color(0xD9FFFFFF),
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
   @override
   Widget build(BuildContext context) => RepaintBoundary(
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(MediaFormatting.fmt(_position),
-          style: const TextStyle(fontSize: 14, color: Colors.white)),
-        Text(MediaFormatting.fmt(widget.player.state.duration),
-          style: TextStyle(fontSize: 14, color: Colors.white.withValues(alpha: .92))),
+        Text(MediaFormatting.fmt(_position), style: _style),
+        if (_remaining > Duration.zero)
+          Text('-${MediaFormatting.fmt(_remaining)}', style: _style),
       ],
     ),
   );

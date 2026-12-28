@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sizer/sizer.dart';
 
 import 'support/recording_adapter.dart';
+import 'support/dock_tab.dart';
 
 void main() {
   testWidgets('compact dock stays visible across Home, library, and Search', (
@@ -120,7 +121,7 @@ void main() {
     final hero = find.byType(IosFeaturedHero);
     expect(tester.getTopLeft(hero), Offset.zero);
     expect(tester.getSize(hero).width, 390);
-    expect(tester.getSize(hero).height, closeTo(844 * .60, .1));
+    expect(tester.getSize(hero).height, closeTo(844 * .72, .1));
     final heading = find.descendant(of: hero, matching: find.text('Home'));
     expect(tester.getTopLeft(heading).dy, greaterThanOrEqualTo(54));
     expect(
@@ -142,38 +143,23 @@ void main() {
     expect(find.text('Find titles for your watchlist'), findsNothing);
     await tester.drag(hero, const Offset(0, -230));
     await draw();
-    expect(find.text('Popular Movies'), findsOneWidget);
+    expect(find.text('Top 10 Movies'), findsOneWidget);
     expect(
       find.byWidgetPredicate((w) => w is CatalogItemWidget && w.rank == 1),
       findsOneWidget,
     );
 
-    Finder tab(String name) => find
-        .descendant(
-          of: find.byType(IosNavigationDock),
-          matching: find.text(name),
-        )
-        .hitTestable();
+    const tab = dockTab;
     DockDestination selected() => tester
         .widget<IosNavigationDock>(find.byType(IosNavigationDock))
         .selectedDestination;
     for (final (label, heading, destination) in [
-      ('Collection', 'Watchlist', DockDestination.collection),
-      ('History', 'History', DockDestination.history),
+      ('Library', 'Watchlist', DockDestination.collection),
       ('Downloads', 'Download on Wi-Fi only', DockDestination.downloads),
     ]) {
       await tester.tap(tab(label));
       await draw();
-      final headingFinder = destination == DockDestination.history
-          ? find.descendant(
-              of: find.byType(LibraryPageHeader),
-              matching: find.text(heading),
-            )
-          : find.text(heading);
-      expect(headingFinder.hitTestable(), findsOneWidget);
-      if (destination == DockDestination.history) {
-        expect(tester.getSize(headingFinder).height, lessThan(50));
-      }
+      expect(find.text(heading).hitTestable(), findsOneWidget);
       final libraryHeader = find.byType(LibraryPageHeader);
       expect(libraryHeader, findsOneWidget);
       expect(tester.getTopLeft(libraryHeader).dy, greaterThanOrEqualTo(54));
@@ -189,13 +175,24 @@ void main() {
       expect(tab('Home'), findsOneWidget);
       expect(selected(), destination);
       expect(router.canPop(), isFalse);
-      if (destination != DockDestination.history) {
-        expect(
-          find.bySemanticsLabel('Account').first.hitTestable(),
-          findsOneWidget,
-        );
-      }
+      expect(
+        find.bySemanticsLabel('Account').first.hitTestable(),
+        findsOneWidget,
+      );
     }
+    // History is part of Library and keeps that tab selected.
+    await tester.tap(tab('Library'));
+    await draw();
+    await tester.tap(find.bySemanticsLabel('History').hitTestable().first);
+    await draw();
+    final history = find.descendant(
+      of: find.byType(LibraryPageHeader),
+      matching: find.text('History'),
+    );
+    expect(history.hitTestable(), findsOneWidget);
+    expect(tester.getSize(history).height, lessThan(50));
+    expect(selected(), DockDestination.collection);
+
     await tester.tap(tab('Search'));
     await draw();
     expect(selected(), DockDestination.search);

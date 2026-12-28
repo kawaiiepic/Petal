@@ -134,7 +134,7 @@ void main() {
     expect(hero.top, bounds.top);
     expect(hero.left, bounds.left);
     expect(hero.right, bounds.right);
-    expect(hero.height, closeTo(bounds.height * .55, .1));
+    expect(hero.height, closeTo(bounds.height * .72, .1));
     expect(
       tester.getCenter(find.byIcon(LucideIcons.bell)).dx,
       lessThan(tvDesktopSidebarWidth),
@@ -152,8 +152,8 @@ void main() {
         tester.widget<FeaturedPagination>(find.byType(FeaturedPagination));
     expect(pager().count, 8);
     expect(pager().selectedIndex, 0);
-    final previous = find.widgetWithIcon(ArrowButton, LucideIcons.arrowBigLeft);
-    final next = find.widgetWithIcon(ArrowButton, LucideIcons.arrowBigRight);
+    final previous = find.widgetWithIcon(ArrowButton, LucideIcons.chevronLeft);
+    final next = find.widgetWithIcon(ArrowButton, LucideIcons.chevronRight);
     final previousBounds = tester.getRect(previous.hitTestable());
     final nextBounds = tester.getRect(next.hitTestable());
     expect(previousBounds.center.dy, closeTo(hero.center.dy, .1));
@@ -170,7 +170,7 @@ void main() {
     await drawFrames();
     expect(pager().selectedIndex, 0);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: tester.getCenter(find.text('Play Now')));
+    await mouse.addPointer(location: tester.getCenter(find.text('Play')));
     await drawFrames();
     await tester.pump(FeaturedAutoplay.interval);
     expect(pager().selectedIndex, 0);

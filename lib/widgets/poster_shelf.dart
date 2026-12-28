@@ -8,7 +8,8 @@ class PosterShelf extends StatelessWidget {
   final String title;
   final List<ShelfItem> items;
   final bool loading;
-  const PosterShelf({super.key, required this.title, required this.items, this.loading = false});
+  final VoidCallback? onOpen;
+  const PosterShelf({super.key, required this.title, required this.items, this.loading = false, this.onOpen});
 
   @override
   Widget build(BuildContext context) {
@@ -16,6 +17,7 @@ class PosterShelf extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     return HomeSection.posters(
       title: title,
+      onOpen: onOpen,
       itemCount: items.length,
       itemBuilder: (context, index) => ShelfPosterCard(item: items[index]),
     );

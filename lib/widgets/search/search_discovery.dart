@@ -139,9 +139,9 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
     final compact = screen != ScreenType.desktop;
     final bottom = compact ? DockClearance.of(context) : 24.0;
     final width = MediaQuery.sizeOf(context).width;
-    final columns = (width / MediaQuery.textScalerOf(context).scale(120))
+    final columns = (width / MediaQuery.textScalerOf(context).scale(190))
         .floor()
-        .clamp(2, screen == ScreenType.tablet ? 5 : 3);
+        .clamp(MediaQuery.textScalerOf(context).scale(1) > 1.6 ? 1 : 2, 4);
     return FutureBuilder<Map<String, List<CatalogItem>>>(
       future: _groups ??= _loadGroups(GoRouter.of(context)),
       builder: (context, snapshot) {
@@ -197,7 +197,16 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
                   ),
                 ),
               )
-            else if (selected == null)
+            else if (selected == null) ...[
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: Text(
+                    'Browse',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 sliver: SliverGrid.builder(
@@ -207,14 +216,14 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
                           mainAxisSpacing: 12,
                           crossAxisSpacing: 12,
                           childAspectRatio: sparse
-                              ? (names.length == 1 ? 3 : 1.55)
-                              : 2 / 3,
+                              ? (names.length == 1 ? 3 : 16 / 9)
+                              : 16 / 9,
                         )
                       : const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 184,
-                          mainAxisSpacing: 14,
-                          crossAxisSpacing: 14,
-                          childAspectRatio: 2 / 3,
+                          maxCrossAxisExtent: 280,
+                          mainAxisSpacing: 16,
+                          crossAxisSpacing: 16,
+                          childAspectRatio: 16 / 9,
                         ),
                   itemCount: names.length,
                   itemBuilder: (context, index) {
@@ -223,6 +232,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
                   },
                 ),
               ),
+            ],
             if (preview.isNotEmpty)
               const SliverToBoxAdapter(
                 child: Padding(
@@ -267,6 +277,7 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
     return Semantics(
       button: true,
       child: HoverableItem(
+        orientation: Orientation.landscape,
         onTap: () => _select(name),
         image: Stack(
           fit: StackFit.expand,
@@ -305,9 +316,9 @@ class _SearchDiscoveryState extends State<SearchDiscovery> {
           ],
         ),
         extraWidget: Positioned(
-          left: 9,
+          left: 12,
           bottom: 10,
-          right: 8,
+          right: 12,
           child: LayoutBuilder(
             builder: (_, constraints) => FittedBox(
               fit: BoxFit.scaleDown,

@@ -10,7 +10,8 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 /// TMDB's transparent title artwork. Missing artwork leaves the image untouched.
 class MediaTitleLogo extends StatefulWidget {
   final String url;
-  const MediaTitleLogo({super.key, required this.url});
+  final Alignment alignment;
+  const MediaTitleLogo({super.key, required this.url, this.alignment = Alignment.topLeft});
 
   @override
   State<MediaTitleLogo> createState() => _MediaTitleLogoState();
@@ -47,7 +48,7 @@ class _MediaTitleLogoState extends State<MediaTitleLogo> {
             ? SvgPicture.memory(
                 snapshot.data!,
                 fit: BoxFit.contain,
-                alignment: Alignment.topLeft,
+                alignment: widget.alignment,
               )
             : const SizedBox.shrink(),
       );
@@ -59,7 +60,7 @@ class _MediaTitleLogoState extends State<MediaTitleLogo> {
       cacheKey: ArtworkCache.decorationKey(url),
       memCacheWidth: pixels,
       fit: BoxFit.contain,
-      alignment: Alignment.topLeft,
+      alignment: widget.alignment,
       fadeInDuration: Duration.zero,
       placeholder: (_, _) => const SizedBox.shrink(),
       errorWidget: (_, _, _) => const SizedBox.shrink(),

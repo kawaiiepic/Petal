@@ -49,6 +49,13 @@ class FeaturePlayer extends PlatformPlayer {
     state = state.copyWith(track: Track(subtitle: track));
   }
 
+  void offer(List<SubtitleTrack> subtitles) {
+    state = state.copyWith(
+      tracks: Tracks(subtitle: subtitles),
+      track: Track(subtitle: SubtitleTrack.no()),
+    );
+  }
+
   @override
   Future<void> seek(Duration position) async {
     seeks.add(position);
@@ -215,4 +222,49 @@ void main() {
       await player.dispose();
     },
   );
+
+  testWidgets('skipping back shows subtitles briefly unless they are chosen', (
+    tester,
+  ) async {
+    final native = FeaturePlayer()
+      ..offer(const [
+        SubtitleTrack('no', null, null),
+        SubtitleTrack('1', 'French', 'fre'),
+        SubtitleTrack('2', 'English', 'eng'),
+      ]);
+    final player = Player(platformPlayer: native);
+    String subtitle() => player.state.track.subtitle.id;
+    await tester.pumpWidget(
+      Sizer(
+        builder: (_, _, _) => ShadcnApp(
+          navigatorKey: PetalApp.rootNavigatorKey,
+          home: Scaffold(
+            child: PlayerControls(state: FeatureVideoState(player)),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(subtitle(), 'no');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    expect(subtitle(), '2');
+    await tester.pump(const Duration(seconds: 6));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump(const Duration(seconds: 6));
+    expect(subtitle(), '2');
+    await tester.pump(const Duration(seconds: 5));
+    expect(subtitle(), 'no');
+
+    // Turning subtitles off by hand ends the temporary ones for good.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    expect(subtitle(), '2');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.pump();
+    final chosen = subtitle();
+    await tester.pump(const Duration(seconds: 12));
+    expect(subtitle(), chosen);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await player.dispose();
+  });
 }

@@ -4,6 +4,7 @@ import 'package:petal/api/api_cache.dart';
 import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/models/media_type.dart';
+import 'package:petal/navigation/sidebar_selection.dart';
 import 'package:petal/widgets/ios/ios_context_menu.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -138,7 +139,7 @@ class _DesktopMediaTabsViewState extends State<DesktopMediaTabsView> {
   Widget _tab(BuildContext context, DesktopMediaTab tab, bool selected) {
     final colors = Theme.of(context).colorScheme;
     final pinned = DesktopMediaTabs.contains(tab);
-    final foreground = selected ? colors.primaryForeground : colors.foreground;
+    final foreground = colors.foreground;
     return Padding(padding: const EdgeInsets.only(left: 8, bottom: 3),
       child: PetalContextMenu(items: [
         MenuButton(leading: const Icon(LucideIcons.pin),
@@ -150,12 +151,13 @@ class _DesktopMediaTabsViewState extends State<DesktopMediaTabsView> {
             widget.onNavigate('/');
           }),
       ], child: Row(children: [
-        Expanded(child: glass.GlassButton.custom(
+        Expanded(child: DecoratedBox(
+          decoration: sidebarSelection(context, selected: selected),
+          child: glass.GlassButton.custom(
           useOwnLayer: true, label: tab.title, height: 36,
           isSelected: selected,
           shape: const glass.LiquidRoundedSuperellipse(borderRadius: 9),
-          style: selected ? glass.GlassButtonStyle.prominent : glass.GlassButtonStyle.transparent,
-          tintColor: selected ? colors.primary : null,
+          style: glass.GlassButtonStyle.transparent,
           onTap: () { if (!selected) widget.onNavigate(tab.route); },
           child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Row(spacing: 7, children: [
@@ -163,7 +165,7 @@ class _DesktopMediaTabsViewState extends State<DesktopMediaTabsView> {
               Expanded(child: Text(tab.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, color: foreground))),
             ])),
-        )),
+        ))),
         _HoverlessPin(
           label: pinned ? 'Unpin ${tab.title}' : 'Pin ${tab.title}',
           width: 28, height: 32,

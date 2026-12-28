@@ -104,23 +104,22 @@ class _FeaturedDetailsButtonState extends State<FeaturedDetailsButton> {
 
   Widget _button({required String label, required IconData icon, required VoidCallback? onTap,
       bool primary = false, bool iconOnly = false, bool loading = false}) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = primary ? scheme.primaryForeground : Colors.white;
+    final color = primary ? Colors.black : Colors.white;
     return glass.GlassButton.custom(
       label: label, height: 44, width: iconOnly ? 44 : null,
       enabled: onTap != null, onTap: onTap ?? () {},
       useOwnLayer: true,
       shape: const glass.LiquidRoundedSuperellipse(borderRadius: 22),
       surfaceStyle: primary ? glass.GlassSurfaceStyle.solid : glass.GlassSurfaceStyle.glass,
-      color: primary ? scheme.primary : null,
+      color: primary ? Colors.white : null,
       style: glass.GlassButtonStyle.filled,
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: iconOnly ? 0 : 12),
+        padding: EdgeInsets.symmetric(horizontal: iconOnly ? 0 : 26),
         child: Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
           if (loading) PetalActivityIndicator(size: 16, color: color)
-          else Icon(icon, size: 16, color: color),
+          else Icon(icon, size: 18, color: color),
           if (!iconOnly) Text(label, style: TextStyle(color: color,
-            fontSize: 13, fontWeight: FontWeight.w600)),
+            fontSize: 15, fontWeight: FontWeight.w600)),
         ]),
       ),
     );
@@ -132,8 +131,8 @@ class _FeaturedDetailsButtonState extends State<FeaturedDetailsButton> {
       final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
       final compact = constraints.maxWidth < 390 * scale.clamp(1.0, 2.0);
       return Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-        _button(label: 'Play Now', icon: LucideIcons.play, primary: true,
-          iconOnly: compact && constraints.maxWidth < 152 + 66 * scale,
+        _button(label: 'Play', icon: BootstrapIcons.playFill, primary: true,
+          iconOnly: compact && constraints.maxWidth < 152 + 40 * scale,
           loading: _busy, onTap: _busy ? null : _play),
         FutureBuilder(future: _identity, builder: (context, snapshot) {
           // A changed future retains the previous title's ID while waiting.
@@ -145,12 +144,12 @@ class _FeaturedDetailsButtonState extends State<FeaturedDetailsButton> {
               final saved = id != null && UserLibrary.isInWatchlist(id, _type);
               return _button(label: saved ? 'Watchlisted' : 'Watchlist',
                 icon: saved ? LucideIcons.check : LucideIcons.plus,
-                iconOnly: compact,
+                iconOnly: true,
                 onTap: id == null ? null : () => UserLibrary.toggleWatchlist(
                   id, _type, name: widget.item.name));
             });
         }),
-        _button(label: 'Details', icon: LucideIcons.info, iconOnly: compact, onTap: _details),
+        _button(label: 'Details', icon: LucideIcons.info, iconOnly: true, onTap: _details),
       ]);
     });
   }

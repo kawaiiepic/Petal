@@ -11,6 +11,7 @@ import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/router/app_router.dart';
 import 'package:petal/theme/app_theme.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
+import 'package:shadcn_flutter_skeletonizer/shadcn_flutter_skeletonizer.dart';
 import 'package:sizer/sizer.dart';
 
 class PetalApp extends StatefulWidget {
@@ -77,7 +78,11 @@ class _PetalAppState extends State<PetalApp> {
                     ),
                     child: PetalStatusBar(
                       brightness: scheme.brightness,
-                      child: DrawerOverlay(child: child!),
+                      // Loading shapes follow the app theme, not the device's.
+                      child: SkeletonizerLayer(
+                        enableSwitchAnimation: false,
+                        child: DrawerOverlay(child: child!),
+                      ),
                     ),
                   ),
                 );

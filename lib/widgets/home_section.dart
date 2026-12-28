@@ -1,4 +1,5 @@
 import 'package:petal/widgets/media/media_shelf.dart';
+import 'package:petal/widgets/section_heading.dart';
 import 'package:petal/widgets/media/poster_card_shelf.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 import 'package:sizer/sizer.dart';
@@ -11,6 +12,7 @@ class HomeSection extends StatelessWidget {
     this.trailing,
     this.padding,
     this.editorial = false,
+    this.onOpen,
   });
 
   HomeSection.posters({
@@ -18,9 +20,11 @@ class HomeSection extends StatelessWidget {
     required String title,
     required int itemCount,
     required IndexedWidgetBuilder itemBuilder,
+    VoidCallback? onOpen,
   }) : this(
          key: key,
          title: title,
+         onOpen: onOpen,
          child: PosterCardShelf(itemCount: itemCount, itemBuilder: itemBuilder),
        );
 
@@ -29,9 +33,11 @@ class HomeSection extends StatelessWidget {
     required String title,
     required int itemCount,
     required IndexedWidgetBuilder itemBuilder,
+    VoidCallback? onOpen,
   }) : this(
          key: key,
          title: title,
+         onOpen: onOpen,
          child: MediaShelf(
            orientation: Orientation.landscape,
            itemCount: itemCount,
@@ -45,6 +51,9 @@ class HomeSection extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final bool editorial;
 
+  /// Opens the full list. Headings without one stay plain text.
+  final VoidCallback? onOpen;
+
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 600;
@@ -54,7 +63,7 @@ class HomeSection extends StatelessWidget {
           : Device.screenType == ScreenType.desktop
           ? 12.sp
           : 16.sp,
-      fontWeight: editorial ? FontWeight.w700 : FontWeight.w600,
+      fontWeight: FontWeight.w700,
     );
     return Padding(
       padding:
@@ -63,10 +72,10 @@ class HomeSection extends StatelessWidget {
               ? const EdgeInsets.only(top: 8, bottom: 18)
               : EdgeInsets.symmetric(
                   horizontal: compact ? 12 : 16,
-                  vertical: compact ? 4 : 8,
+                  vertical: compact ? 4 : 0,
                 )),
       child: Column(
-        spacing: compact ? 4 : 8,
+        spacing: compact ? 4 : 0,
         children: [
           Padding(
             padding: EdgeInsets.symmetric(
@@ -77,10 +86,13 @@ class HomeSection extends StatelessWidget {
               spacing: 8,
               children: [
                 Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(title, style: style),
-                  ),
+                  child: onOpen == null
+                      ? Semantics(
+                          header: true,
+                          child: Text(title, style: style),
+                        )
+                      : SectionHeading(
+                          title: title, style: style, onOpen: onOpen!),
                 ),
                 if (trailing != null) trailing!,
               ],

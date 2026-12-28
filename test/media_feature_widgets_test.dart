@@ -57,14 +57,14 @@ void main() {
       await tester.pumpWidget(app(const HomeCustomizationPage()));
       await tester.pumpAndSettle();
       final row = find
-          .ancestor(of: find.text('On Deck'), matching: find.byType(Row))
+          .ancestor(of: find.text('Continue Watching'), matching: find.byType(Row))
           .first;
       expect(find.descendant(of: row, matching: find.byType(PetalIconButton)), findsNothing);
       final toggle = find.descendant(of: row, matching: find.byType(PetalSwitch));
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(HomeLayout.instance.hidden, contains('deck'));
-      // On Deck is pinned, so exercise reordering with a movable section.
+      // Continue Watching is pinned, so exercise reordering with a movable section.
       final upcoming = find
           .ancestor(of: find.text('Upcoming'), matching: find.byType(Row))
           .first;
@@ -74,7 +74,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(HomeLayout.instance.order.indexOf('upcoming'), before - 1);
-      expect(find.text('On Deck'), findsOneWidget);
+      expect(find.text('Continue Watching'), findsOneWidget);
     },
   );
 }

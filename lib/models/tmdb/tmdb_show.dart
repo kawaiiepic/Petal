@@ -2,6 +2,8 @@ import 'package:petal/models/tmdb/created_by.dart';
 import 'package:petal/models/tmdb/episode_summary.dart';
 import 'package:petal/models/tmdb/genre.dart';
 import 'package:petal/models/tmdb/network.dart';
+import 'package:petal/models/tmdb/production_country.dart';
+import 'package:petal/models/tmdb/spoken_language.dart';
 import 'package:petal/models/tmdb/season_summary.dart';
 import 'package:petal/models/tmdb/tmdb_credits.dart';
 import 'package:petal/models/tmdb/tmdb_images.dart';
@@ -42,6 +44,8 @@ class TmdbShow {
   final TmdbShowRecommendations? recommendations;
 
   final String? imdbId;
+  final List<ProductionCountry> productionCountries;
+  final List<SpokenLanguage> spokenLanguages;
 
   static const _imageBase = 'https://image.tmdb.org/t/p/w500';
   // Originals are often 4K; movie overviews use this size too.
@@ -81,6 +85,8 @@ class TmdbShow {
     required this.recommendations,
 
     required this.imdbId,
+    this.productionCountries = const [],
+    this.spokenLanguages = const [],
   });
 
   String? get posterUrl => posterPath != null ? '$_imageBase$posterPath' : null;
@@ -143,5 +149,13 @@ class TmdbShow {
         ? TmdbShowRecommendations.fromJson(json['recommendations'])
         : null,
     imdbId: json['external_ids']?['imdb_id'],
+    productionCountries: [
+      for (final row in json['production_countries'] as List? ?? [])
+        ProductionCountry.fromJson(row),
+    ],
+    spokenLanguages: [
+      for (final row in json['spoken_languages'] as List? ?? [])
+        SpokenLanguage.fromJson(row),
+    ],
   );
 }

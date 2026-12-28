@@ -101,7 +101,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Rewatch S1 · E1'), findsOneWidget);
+      expect(find.text('Rewatch S1, E1'), findsOneWidget);
       final source = find.text('Source · S1 E1');
       await tester.ensureVisible(source);
       await tester.tap(source);
@@ -109,7 +109,7 @@ void main() {
       expect(find.text('/streams?show=42&s=1&e=1'), findsOneWidget);
       router.pop();
       await tester.pumpAndSettle();
-      expect(find.text('Rewatch S1 · E1'), findsOneWidget);
+      expect(find.text('Rewatch S1, E1'), findsOneWidget);
       expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
       expect(tester.takeException(), isNull);
     },

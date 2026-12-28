@@ -1,3 +1,4 @@
+import 'package:petal/widgets/overview/overview_scaffold.dart';
 import 'package:petal/models/tmdb/tmdb_video.dart';
 import 'package:petal/widgets/media/media_card.dart';
 import 'package:petal/widgets/overview/overview_thumbnail_caption.dart';
@@ -16,14 +17,11 @@ class TrailersShelf extends StatelessWidget {
       (v.type == 'Trailer' || v.type == 'Teaser') &&
       v.key.isNotEmpty && seen.add(v.key)).toList();
     if (trailers.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Trailers').h4,
-        const SizedBox(height: 12),
-        MediaShelf(
+    return OverviewSection(
+      title: 'Trailers',
+      child: MediaShelf(
           orientation: Orientation.landscape,
-          cardWidth: 208, cardHeight: 117, spacing: 10,
+          cardWidth: 256, cardHeight: 144, spacing: 16,
           padding: EdgeInsets.zero,
           itemCount: trailers.length,
           itemBuilder: (context, index) {
@@ -48,7 +46,6 @@ class TrailersShelf extends StatelessWidget {
             );
           },
         ),
-      ],
     );
   }
 }

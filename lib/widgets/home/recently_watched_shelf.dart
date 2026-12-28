@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:petal/api/backend/backend_cache.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/watch_history/recent_watch.dart';
@@ -29,6 +30,7 @@ class _RecentlyWatchedShelfState extends State<RecentlyWatchedShelf> {
     if (items.isEmpty) return const SizedBox.shrink();
     return HomeSection.landscape(
       title: 'Recently watched',
+      onOpen: () => context.push('/history'),
       itemCount: items.length,
       itemBuilder: (context, index) => RecentWatchCard(item: items[index]),
     );

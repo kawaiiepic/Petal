@@ -110,6 +110,7 @@ Future<T?> showPlayerGlassPanel<T>(BuildContext context, {
       adaptive: false,
       builder: (overlayContext) => PlayerTheme(
         child: material.Material(type: material.MaterialType.transparency,
+          textStyle: Theme.of(overlayContext).typography.sans,
           child: PlayerPanelClose(
             close: (value) {
               result = value as T?;
@@ -156,6 +157,7 @@ Future<T?> showPlayerGlassPanel<T>(BuildContext context, {
     pageBuilder: (context, _, _) => PlayerTheme(
       child: material.Material(
         type: material.MaterialType.transparency,
+        textStyle: Theme.of(context).typography.sans,
         child: SafeArea(child: Padding(
           padding: EdgeInsets.all(compact ? 10 : 24),
           child: Align(

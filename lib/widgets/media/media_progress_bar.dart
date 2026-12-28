@@ -50,7 +50,7 @@ class MediaProgressBar extends StatelessWidget {
               FractionallySizedBox(
                 alignment: Alignment.centerLeft,
                 widthFactor: completion,
-                child: const ColoredBox(color: Colors.pink),
+                child: const ColoredBox(color: Colors.white),
               ),
             ],
           ),

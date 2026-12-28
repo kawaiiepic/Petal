@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:petal/models/media_type.dart';
+import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/pages/friends_page.dart';
 import 'package:petal/pages/player/player_theme.dart';
 import 'package:petal/router/popup_page.dart';
@@ -10,6 +11,7 @@ import 'package:petal/theme/status_bar.dart';
 import 'package:petal/widgets/profile/notification_glass_surface.dart';
 import 'package:petal/widgets/overview/overview_hero.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
+import 'package:sizer/sizer.dart';
 
 void main() {
   SystemUiOverlayStyle? style(WidgetTester tester) => tester
@@ -27,20 +29,23 @@ void main() {
     tester.view.padding = const FakeViewPadding(top: 54);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      const ShadcnApp(
-        home: PetalStatusBar(
-          brightness: Brightness.light,
-          child: SingleChildScrollView(
-            child: Column(
-              children: [
-                OverviewHero(
-                  type: MediaType.movie,
-                  id: null,
-                  title: 'Petal',
-                  actions: SizedBox.shrink(),
-                ),
-                SizedBox(height: 1400),
-              ],
+      const TvLayout(
+        screenType: ScreenType.mobile,
+        child: ShadcnApp(
+          home: PetalStatusBar(
+            brightness: Brightness.light,
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  OverviewHero(
+                    type: MediaType.movie,
+                    id: null,
+                    title: 'Petal',
+                    actions: SizedBox.shrink(),
+                  ),
+                  SizedBox(height: 1400),
+                ],
+              ),
             ),
           ),
         ),

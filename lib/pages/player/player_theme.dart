@@ -1,3 +1,4 @@
+import 'package:petal/theme/app_theme.dart';
 import 'package:petal/theme/status_bar.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -13,7 +14,7 @@ class PlayerTheme extends StatelessWidget {
     brightness: Brightness.dark,
     child: Theme(
       data: Theme.of(context)
-          .copyWith(colorScheme: () => ColorSchemes.darkGray.pink),
+          .copyWith(colorScheme: () => AppTheme.desktopDarkScheme),
       child: glass.GlassTheme(
         data: const glass.GlassThemeData.ios27().copyWith(
           brightness: Brightness.dark,

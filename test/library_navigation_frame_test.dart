@@ -55,7 +55,7 @@ void main() {
 
       for (final (path, title) in [
         ('/addons', 'Add-ons'),
-        ('/collection', 'Collection'),
+        ('/collection', 'Library'),
         ('/history', 'History'),
         ('/downloads', 'Downloads'),
       ]) {

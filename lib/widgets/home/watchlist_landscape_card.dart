@@ -1,5 +1,5 @@
 import 'package:petal/models/tmdb/tmdb_show.dart';
-import 'package:petal/widgets/watch_meta_overlay.dart';
+import 'package:petal/widgets/media/artwork_caption.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/api/api.dart';
 import 'package:petal/widgets/media/title_metadata_builder.dart';
@@ -77,15 +77,20 @@ class WatchlistLandscapeCard extends StatelessWidget {
           ),
           imageUrl: image,
           overlay: openEpisode
-              ? Positioned(
-                  left: 8,
-                  right: 8,
-                  bottom: 8,
-                  child: WatchMetaOverlay(
-                    episodeLabel: isShow ? 'S$season · E1' : 'Movie',
+              ? const Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: ArtworkCaption(
+                    child: Text(
+                      'In Watchlist',
+                      style: TextStyle(color: Colors.white, fontSize: 12,
+                          fontWeight: FontWeight.w600),
+                    ),
                   ),
                 )
               : null,
+          titleBottom: openEpisode ? 36 : 12,
           label: name,
           target: MediaCardTarget(
             tmdbId: item.tmdbId,

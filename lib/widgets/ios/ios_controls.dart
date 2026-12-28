@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart' show GoRouter;
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart' as ios;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
+import 'package:petal/theme/app_theme.dart';
 import 'package:petal/widgets/ios/petal_action_menu.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart' as sh;
 
@@ -121,11 +122,14 @@ class PetalButton extends ios.StatelessWidget {
       useOwnLayer: true,
       shape: glass.LiquidRoundedRectangle(borderRadius: radius),
       style: filled
-          ? glass.GlassButtonStyle.prominent
+          ? glass.GlassButtonStyle.filled
           : _variant == _Variant.ghost
           ? glass.GlassButtonStyle.transparent
           : glass.GlassButtonStyle.filled,
-      tintColor: _variant == _Variant.destructive
+      surfaceStyle: filled
+          ? glass.GlassSurfaceStyle.solid
+          : glass.GlassSurfaceStyle.glass,
+      color: _variant == _Variant.destructive
           ? colors.destructive
           : filled
           ? colors.primary
@@ -341,7 +345,7 @@ class PetalSwitch extends ios.StatelessWidget {
         value: value,
         onChanged: onChanged ?? (_) {},
         useOwnLayer: true,
-        activeColor: sh.Theme.of(context).colorScheme.primary,
+        activeColor: AppTheme.switchOn,
       ),
     ),
   );

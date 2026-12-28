@@ -274,7 +274,7 @@ class _SeekSliderState extends State<SeekSlider> {
                       thumbRadius: thumbRadius,
                       label: 'Playback position',
                       useOwnLayer: true,
-                      activeColor: const Color(0xFFFF80AC),
+                      activeColor: const Color(0xFFFFFFFF),
                       inactiveColor: Colors.transparent,
                       onChangeStart: !ready
                           ? null

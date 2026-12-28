@@ -7,11 +7,11 @@ class PosterMonogram extends StatelessWidget {
   final String title;
 
   static const _inks = [
-    Color(0xFF873D61),
-    Color(0xFF684B84),
-    Color(0xFF985149),
+    Color(0xFF4C5A6E),
+    Color(0xFF5B5470),
+    Color(0xFF6E5650),
     Color(0xFF465983),
-    Color(0xFF854070),
+    Color(0xFF4B6462),
   ];
 
   @override
@@ -33,9 +33,9 @@ class PosterMonogram extends StatelessWidget {
               center: const Alignment(-.7, -.8),
               radius: 1.65,
               colors: [
-                Color.lerp(ink, const Color(0xFFFF8EB9), .46)!,
+                Color.lerp(ink, const Color(0xFFB9C2D0), .46)!,
                 ink,
-                const Color(0xFF231A30),
+                const Color(0xFF15171B),
               ],
               stops: const [0, .44, 1],
             ),
@@ -50,7 +50,7 @@ class PosterMonogram extends StatelessWidget {
                   textScaler: TextScaler.noScaling,
                   style: const TextStyle(
                     inherit: false,
-                    color: Color(0xFFFFEDF4),
+                    color: Color(0xFFF5F5F7),
                     fontWeight: FontWeight.w800,
                     fontSize: 40,
                     letterSpacing: -1.5,

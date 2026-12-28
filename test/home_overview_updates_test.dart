@@ -82,8 +82,8 @@ void main() {
         ),
       );
       expect(find.byIcon(LucideIcons.video), findsNothing);
-      expect(find.byIcon(LucideIcons.check), findsOneWidget);
-      expect(find.byIcon(LucideIcons.bookmark), findsOneWidget);
+      expect(find.byIcon(LucideIcons.eye), findsOneWidget);
+      expect(find.byIcon(LucideIcons.plus), findsOneWidget);
       expect(find.byIcon(LucideIcons.thumbsUp), findsOneWidget);
       expect(find.byIcon(LucideIcons.messageCircle), findsNothing);
     },

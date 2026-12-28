@@ -54,7 +54,7 @@ class InProgressIndicator extends StatelessWidget {
             child: Icon(
               finished ? LucideIcons.circleCheck : LucideIcons.circlePlay,
               size: 18,
-              color: finished ? Colors.green : Colors.pink,
+              color: finished ? Colors.green : Colors.white,
             ),
           ),
         ),

@@ -122,7 +122,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       title: switch (id) {
         'stats' => 'Stats',
         'watchlist' => 'From your watchlist',
-        'deck' => 'On deck',
+        'deck' => 'Continue Watching',
         'rewatched' => 'Most rewatched',
         _ => HomeLayout.labels[id]!,
       },

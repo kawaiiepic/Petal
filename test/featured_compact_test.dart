@@ -49,7 +49,7 @@ void main() {
         greaterThanOrEqualTo(bottom),
         reason: 'The title should clear the Home header',
       );
-      expect(find.byIcon(LucideIcons.play).hitTestable(), findsOneWidget);
+      expect(find.byIcon(BootstrapIcons.playFill).hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

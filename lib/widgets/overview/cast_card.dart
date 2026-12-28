@@ -1,3 +1,4 @@
+import 'package:petal/widgets/focus_lift.dart';
 import 'package:petal/widgets/media/media_artwork.dart';
 import 'package:go_router/go_router.dart';
 import 'package:petal/models/tmdb/cast_member.dart';
@@ -8,6 +9,9 @@ class CastCard extends StatelessWidget {
   final CastMember? member;
   final IconData fallbackIcon;
 
+  static const width = 104.0;
+  static const portrait = 96.0;
+
   const CastCard({
     super.key,
     required this.member,
@@ -16,18 +20,18 @@ class CastCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () =>
-          member != null ? context.push('/person/${member!.id}') : null,
-      child: SizedBox(
-        width: 90,
+    return FocusLift(
+      onTap: member == null ? null : () => context.push('/person/${member!.id}'),
+      scale: 1.08,
+      builder: (context, lifted) => SizedBox(
+        width: width,
         child: Column(
           children: [
             ClipOval(
               child: member != null && member!.profilePath != null
                   ? SizedBox(
-                      width: 72,
-                      height: 72,
+                      width: portrait,
+                      height: portrait,
                       child: MediaArtwork(
                         imageUrl:
                             'https://image.tmdb.org/t/p/w185${member!.profilePath}',
@@ -41,7 +45,7 @@ class CastCard extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
             if (member?.character != null)
               Text(
@@ -50,7 +54,7 @@ class CastCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   color: Theme.of(context).colorScheme.mutedForeground,
                 ),
               ),

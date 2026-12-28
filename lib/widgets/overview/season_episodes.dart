@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart' show TextInputAction;
 import 'package:petal/models/tmdb/tmdb_season.dart';
 import 'package:petal/widgets/ios/ios_controls.dart';
@@ -14,6 +16,7 @@ class SeasonEpisodes extends StatelessWidget {
     required this.season,
     required this.onRetry,
     this.fallbackImage,
+    this.currentEpisode,
   });
 
   final int tmdbId;
@@ -21,13 +24,16 @@ class SeasonEpisodes extends StatelessWidget {
   final VoidCallback onRetry;
   final String? fallbackImage;
 
+  /// The next episode to play. The row opens there.
+  final int? currentEpisode;
+
   @override
   Widget build(BuildContext context) => FutureBuilder(
     future: season,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
         return const SizedBox(
-          height: 117,
+          height: EpisodePortraitCard.artworkHeight,
           child: Center(child: PetalActivityIndicator()),
         );
       }
@@ -54,6 +60,7 @@ class SeasonEpisodes extends StatelessWidget {
         tmdbId: tmdbId,
         season: data,
         fallbackImage: fallbackImage,
+        currentEpisode: currentEpisode,
       );
     },
   );
@@ -65,11 +72,13 @@ class _EpisodeRow extends StatefulWidget {
     required this.tmdbId,
     required this.season,
     required this.fallbackImage,
+    required this.currentEpisode,
   });
 
   final int tmdbId;
   final TmdbSeason season;
   final String? fallbackImage;
+  final int? currentEpisode;
 
   @override
   State<_EpisodeRow> createState() => _EpisodeRowState();
@@ -119,9 +128,18 @@ class _EpisodeRowState extends State<_EpisodeRow> {
           MediaShelf(
             key: ValueKey(_query),
             orientation: Orientation.landscape,
-            cardWidth: 208,
-            cardHeight: 117,
-            spacing: 10,
+            cardWidth: EpisodePortraitCard.width,
+            cardHeight: EpisodePortraitCard.artworkHeight,
+            captionHeight: EpisodePortraitCard.captionHeight(context),
+            leadingIndex: _query.isNotEmpty
+                ? 0
+                : math.max(
+                    0,
+                    episodes.indexWhere(
+                      (ep) => ep.episodeNumber == widget.currentEpisode,
+                    ),
+                  ),
+            spacing: 16,
             padding: EdgeInsets.zero,
             itemCount: matches.length,
             itemBuilder: (context, i) => EpisodePortraitCard(

@@ -41,6 +41,13 @@ class MediaCard extends StatefulWidget {
   final bool isLoading;
   final bool showLogo;
   final Widget? topRightAccessory;
+
+  /// Rows for a single title already name its service in the page header.
+  final bool showPlatform;
+
+  /// Anchors the title artwork this far above the bottom edge, as key art,
+  /// and falls back to [label] when the title has none.
+  final double? titleBottom;
   final String? logoUrl;
 
   const MediaCard({
@@ -59,6 +66,8 @@ class MediaCard extends StatefulWidget {
     this.orientation = Orientation.portrait,
     this.showLogo = true,
     this.topRightAccessory,
+    this.showPlatform = true,
+    this.titleBottom,
     this.isLoading = false,
     this.progress,
     this.showProgress = true,
@@ -153,6 +162,7 @@ class _MediaCardState extends State<MediaCard> {
     final target = widget.target;
     final region = _region;
     if (widget.isLoading ||
+        !widget.showPlatform ||
         target == null ||
         !(widget.imageUrl?.isNotEmpty ?? false) ||
         (target.type == MediaType.movie && region == null) ||
@@ -411,7 +421,7 @@ class _MediaCardState extends State<MediaCard> {
           ),
           const MenuDivider(),
           MenuButton(
-            leading: const Icon(LucideIcons.bookmark),
+            leading: Icon(inWatchlist ? LucideIcons.check : LucideIcons.plus),
             child: Text(
               inWatchlist ? 'Remove from Watchlist' : 'Add to Watchlist',
             ),
@@ -460,6 +470,42 @@ class _MediaCardState extends State<MediaCard> {
     ];
   }
 
+  List<Widget> _keyArtTitle(double bottom) {
+    final title = Text(
+      widget.label ?? '',
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(color: Colors.white, fontSize: 19, height: 1.1,
+          fontWeight: FontWeight.w800, letterSpacing: -.3),
+    );
+    return [
+      const Positioned.fill(child: DecoratedBox(
+        decoration: BoxDecoration(gradient: LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [Color(0x00000000), Color(0x99000000)], stops: [.35, 1],
+        )),
+      )),
+      Positioned(
+        left: 12, right: 12, bottom: bottom,
+        child: IgnorePointer(child: SizedBox(height: 46, child: Align(
+          alignment: Alignment.bottomLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 160),
+            child: FutureBuilder<String?>(
+              future: _logo,
+              builder: (context, snapshot) => switch (snapshot) {
+                AsyncSnapshot(:final data?) =>
+                  MediaTitleLogo(url: data, alignment: Alignment.bottomLeft),
+                AsyncSnapshot(connectionState: ConnectionState.done) => title,
+                _ => const SizedBox.shrink(),
+              },
+            ),
+          ),
+        ))),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     _menuState = _readMenuState();
@@ -480,7 +526,9 @@ class _MediaCardState extends State<MediaCard> {
             ? null
             : Stack(
                 children: [
-                  if (_logo != null)
+                  if (_logo != null && widget.titleBottom != null)
+                    ..._keyArtTitle(widget.titleBottom!)
+                  else if (_logo != null)
                     Positioned(
                       top: 12,
                       left: 12,
@@ -569,7 +617,7 @@ class _MediaCardState extends State<MediaCard> {
             ? const MediaArtworkPlaceholder(loading: true)
             : widget.image ??
                   LayoutBuilder(builder: (context, bounds) {
-                    // Allow for hover zoom and reuse decodes across similar card sizes.
+                    // Allow for the hover lift and reuse decodes across similar card sizes.
                     final pixels = bounds.maxWidth * MediaQuery.devicePixelRatioOf(context) * 1.07;
                     final width = pixels.isFinite ? ((pixels / 64).ceil() * 64).clamp(64, 780) : 780;
                     return MediaArtwork(

@@ -93,7 +93,7 @@ class _ScrollableWidgetState extends State<ScrollableWidget> {
               child: Center(
                 child: ArrowButton(
                   visible: _isHovering && _canScrollLeft,
-                  icon: LucideIcons.arrowBigLeft,
+                  icon: LucideIcons.chevronLeft,
                   onPressed: () =>
                       _scrollBy(-_controller.position.viewportDimension * 0.85),
                 ),
@@ -107,7 +107,7 @@ class _ScrollableWidgetState extends State<ScrollableWidget> {
               child: Center(
                 child: ArrowButton(
                   visible: _isHovering && _canScrollRight,
-                  icon: LucideIcons.arrowBigRight,
+                  icon: LucideIcons.chevronRight,
                   onPressed: () =>
                       _scrollBy(_controller.position.viewportDimension * 0.85),
                 ),

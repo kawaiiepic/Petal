@@ -2,6 +2,8 @@ import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/backend/backend_cache.dart';
 import 'package:petal/api/library_status.dart';
 import 'package:petal/api/user_library.dart';
+import 'package:go_router/go_router.dart';
+import 'package:petal/models/library/collection_section.dart';
 import 'package:petal/utils/on_deck_selection.dart';
 import 'package:petal/widgets/home/continue_watching_card.dart';
 import 'package:petal/widgets/home/watchlist_landscape_card.dart';
@@ -53,7 +55,8 @@ class _OnDeckShelfState extends State<OnDeckShelf> {
       ).where((e) => !LibraryStatuses.values.value.containsKey(e.key)).toList();
       if (entries.isEmpty) return const SizedBox.shrink();
       return HomeSection.landscape(
-        title: 'On deck',
+        title: 'Continue Watching',
+        onOpen: () => context.push(CollectionSection.watching.route),
         itemCount: entries.length,
         itemBuilder: (context, index) {
           final entry = entries[index];
@@ -61,7 +64,6 @@ class _OnDeckShelfState extends State<OnDeckShelf> {
               ? ContinueWatchingCard(
                   key: ValueKey('deck-${entry.key}'),
                   state: entry.progress!,
-                  openOverview: true,
                 )
               : WatchlistLandscapeCard(
                   key: ValueKey('deck-${entry.key}'),

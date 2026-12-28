@@ -18,7 +18,7 @@ class NavigationBackground extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              dark ? const Color(0xFF32212D) : const Color(0xFFFFE9F0),
+              dark ? const Color(0xFF1D1F24) : const Color(0xFFF2F2F5),
               Color.alphaBlend(colors.primary.withValues(alpha: .035), colors.background),
               colors.background,
             ],
@@ -34,7 +34,7 @@ class NavigationBackground extends StatelessWidget {
         center: Alignment.topLeft,
         radius: 1.15,
         colors: [
-          dark ? const Color(0xFF3C2433) : const Color(0xFFFFE3EE),
+          dark ? const Color(0xFF24272D) : const Color(0xFFECEDF1),
           colors.background,
         ],
       ),
@@ -73,7 +73,11 @@ class DesktopPageInset extends InheritedWidget {
   final double left;
 
   static double of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<DesktopPageInset>()?.left ?? 0;
+      maybeOf(context) ?? 0;
+
+  /// Null outside the desktop shell.
+  static double? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DesktopPageInset>()?.left;
 
   @override
   bool updateShouldNotify(DesktopPageInset oldWidget) => left != oldWidget.left;

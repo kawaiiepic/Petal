@@ -10,7 +10,6 @@ import 'package:petal/api/backend/backend_api.dart';
 import 'package:petal/api/query_proxy.dart';
 import 'package:petal/navigation/desktop_notifications.dart';
 import 'package:petal/navigation/desktop_tv_shell.dart';
-import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/router/app_router.dart';
 import 'package:petal/theme/app_theme.dart';
@@ -19,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sizer/sizer.dart';
 
 import 'support/recording_adapter.dart';
+import 'support/dock_tab.dart';
 
 void main() {
   testWidgets('Settings and its categories stay inside the navigation shell', (
@@ -77,8 +77,7 @@ void main() {
       await tester.pump();
     }
 
-    final dock = find.byType(IosNavigationDock);
-    final search = find.descendant(of: dock, matching: find.text('Search'));
+    final search = dockTab('Search');
     await draw();
     expect(find.text('Settings & About').hitTestable(), findsOneWidget);
     expect(find.bySemanticsLabel('Back'), findsNothing);

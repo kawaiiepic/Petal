@@ -1,5 +1,9 @@
 import 'package:petal/pages/player/overlay/player_glass_panel.dart';
+import 'package:flutter/cupertino.dart' as ios;
 import 'package:flutter/services.dart';
+import 'package:petal/pages/player/overlay/player_info_tab.dart';
+import 'package:petal/theme/app_theme.dart';
+import 'package:petal/utils/track_language.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:petal/api/playback_preferences.dart';
 import 'package:petal/api/intro_database.dart';
@@ -115,12 +119,49 @@ class _PlayerControlsState extends State<PlayerControls> {
     player.seek(Duration(microseconds: target.inMicroseconds
         .clamp(0, state.duration.inMicroseconds)));
 
+    if (seconds < 0) _showSkippedSubtitles();
+
     // Only the two seek buttons need to rebuild during a burst of skips.
     final previous = _seekSeconds.value;
     _seekSeconds.value = previous.sign == seconds.sign ? previous + seconds : seconds;
     _seekTimer?.cancel();
     _seekTimer = Timer(const Duration(milliseconds: 700), () => _seekSeconds.value = 0);
     _onMouseMove();
+  }
+
+  Timer? _replaySubtitles;
+
+  /// Shows subtitles for a moment after skipping back over missed dialogue,
+  /// without changing the viewer's saved choice.
+  void _showSkippedSubtitles() {
+    final prefs = PlaybackPreferences.instance;
+    if (!prefs.skipBackSubtitles) return;
+    if (_replaySubtitles == null) {
+      if (player.state.track.subtitle.id != 'no') return;
+      final tracks = player.state.tracks.subtitle
+          .where((track) => track.id != 'no' && track.id != 'auto');
+      final track = tracks.where((track) => TrackLanguage.matches(
+              track.language, track.title, prefs.subtitleLanguage)).firstOrNull ??
+          tracks.firstOrNull;
+      if (track == null) return;
+      player.setSubtitleTrack(track);
+    }
+    _replaySubtitles?.cancel();
+    _replaySubtitles = Timer(const Duration(seconds: 10), () {
+      _replaySubtitles = null;
+      player.setSubtitleTrack(SubtitleTrack.no()).catchError((Object _) {});
+    });
+  }
+
+  /// A deliberate choice replaces the temporary subtitles.
+  void _keepSubtitles() {
+    _replaySubtitles?.cancel();
+    _replaySubtitles = null;
+  }
+
+  void _subtitleSelected(SubtitleTrack track) {
+    _keepSubtitles();
+    widget.onSubtitleSelected?.call(track);
   }
 
   Future<TmdbEpisode?> _localNext() async {
@@ -230,6 +271,8 @@ class _PlayerControlsState extends State<PlayerControls> {
         (oldEpisode is Episode ? oldEpisode.episodeNumber : null) != (newEpisode is Episode ? newEpisode.episodeNumber : null) ||
         extras?['offline'] != newExtras?['offline']) {
       _commentMarkers.value = const [];
+      // The next video starts from the viewer's own subtitle setting.
+      _keepSubtitles();
     }
     extras = newExtras;
     _isShow = extras?["episode"] != null;
@@ -341,6 +384,7 @@ class _PlayerControlsState extends State<PlayerControls> {
         _toggleDebug();
       }
     } else if (key == LogicalKeyboardKey.keyS) {
+      _keepSubtitles();
       final p = PlaybackPreferences.instance;
       if (widget.showPreferences) {
         final track = player.state.track.subtitle.id == 'no' ? SubtitleTrack.auto() : SubtitleTrack.no();
@@ -446,6 +490,10 @@ class _PlayerControlsState extends State<PlayerControls> {
   void dispose() {
     PlaybackPreferences.instance.removeListener(_preferencesChanged);
     if (SystemMedia.instance.next == _systemNext) SystemMedia.instance.next = null;
+    if (_replaySubtitles != null) {
+      _keepSubtitles();
+      player.setSubtitleTrack(SubtitleTrack.no()).catchError((Object _) {});
+    }
     _seekTimer?.cancel();
     _seekSeconds.dispose();
     _hideTimer?.cancel();
@@ -457,7 +505,12 @@ class _PlayerControlsState extends State<PlayerControls> {
     super.dispose();
   }
 
-  static const _controlsHeight = 136.0;
+  bool _narrow = false;
+  bool _tabs = false;
+
+  /// Room the bottom bar takes, for subtitles and cards placed above it.
+  double get _controlsHeight => _tabs || _narrow ? 190 : 136;
+
   double? _subtitleBottom;
 
   /// Keep subtitles above the bottom bar while it is visible. Each Video
@@ -482,6 +535,9 @@ class _PlayerControlsState extends State<PlayerControls> {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    _narrow = size.width < 600;
+    _tabs = !_offline && size.height >= 560;
     _syncSubtitles();
     if (!init) {
       return const SplashScreen(status: 'Preparing playback…');
@@ -623,23 +679,24 @@ class _PlayerControlsState extends State<PlayerControls> {
     );
   }
 
-  Widget _titleHeader() {
-    Widget title(String name, String? subtitle) => Column(
+  Widget _titleBlock() {
+    Widget title(String name, String? caption) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (caption != null && caption.isNotEmpty)
+          Text(caption, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: Colors.white.withValues(alpha: .8),
+              fontSize: 14, fontWeight: FontWeight.w500)),
         Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
+          style: const TextStyle(color: Colors.white, fontSize: 24, height: 1.2, fontWeight: FontWeight.w700)),
         if (widget.audioUnavailable)
           Semantics(
             liveRegion: true,
             child: const Text('Sound unavailable. Check your audio output.',
               maxLines: 1, overflow: TextOverflow.ellipsis,
               style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500)),
-          )
-        else if (subtitle != null && subtitle.isNotEmpty)
-          Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 12)),
+          ),
       ],
     );
     if (_offline) return title(extras?['title'] as String? ?? 'Downloaded video',
@@ -648,12 +705,12 @@ class _PlayerControlsState extends State<PlayerControls> {
       future: _isShow ? _showData : _movie,
       builder: (context, snapshot) {
         if (snapshot.hasError) return title(_isShow
-            ? 'S${episode.seasonNumber} · E${episode.episodeNumber}' : 'Movie', null);
+            ? 'S${episode.seasonNumber}, E${episode.episodeNumber}' : 'Movie', null);
         if (!snapshot.hasData) return title('Loading title', null);
         if (_isShow) {
           final data = snapshot.data! as (TmdbShow, TmdbEpisode);
           return title(data.$1.name,
-            'S${data.$2.seasonNumber} · E${data.$2.episodeNumber} · ${data.$2.name}');
+            'S${data.$2.seasonNumber}, E${data.$2.episodeNumber} · ${data.$2.name}');
         }
         return title((snapshot.data! as TmdbMovie).title, null);
       },
@@ -662,8 +719,8 @@ class _PlayerControlsState extends State<PlayerControls> {
 
   Widget _glassTransport({required Widget child}) => glass.GlassContainer(
     useOwnLayer: true,
-    shape: const glass.LiquidRoundedRectangle(borderRadius: 28),
-    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: child),
+    shape: const glass.LiquidRoundedRectangle(borderRadius: 22),
+    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: child),
   );
 
   Widget _seekButton({required bool backward}) => ValueListenableBuilder<int>(
@@ -680,6 +737,7 @@ class _PlayerControlsState extends State<PlayerControls> {
       curve: Curves.easeOut,
       child: ControlButton(
         filled: true,
+        diameter: 52,
         label: backward ? 'Seek backward 10 seconds' : 'Seek forward 10 seconds',
         onTap: () => _seekBy(backward ? -10 : 10),
         icon: SizedBox.square(
@@ -688,7 +746,7 @@ class _PlayerControlsState extends State<PlayerControls> {
               ? Center(child: Text('${backward ? '−' : '+'}$seconds',
                   style: const TextStyle(color: Colors.white, fontSize: 13,
                     fontWeight: FontWeight.w600)))
-              : Icon(backward ? LucideIcons.rotateCcw : LucideIcons.rotateCw, size: 27),
+              : Icon(backward ? ios.CupertinoIcons.gobackward_10 : ios.CupertinoIcons.goforward_10, size: 27),
         ),
       ),
     );
@@ -719,79 +777,102 @@ class _PlayerControlsState extends State<PlayerControls> {
         SafeArea(
           minimum: const EdgeInsets.fromLTRB(16, 8, 16, 10),
           child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    ControlButton(label: 'Close player', filled: true, onTap: () => context.pop(),
-                      icon: const Icon(LucideIcons.x, size: 22)),
-                    const SizedBox(width: 12),
-                    Expanded(child: _titleHeader()),
-                    Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
-                      if (widget.onParty != null)
-                        Builder(builder: (anchor) => ControlButton(filled: true,
-                          label: 'Watch party', onTap: () => widget.onParty?.call(anchor),
-                          icon: Icon(LucideIcons.users, size: 19,
-                            color: widget.partyActive ? const Color(0xFFFF80AC) : Colors.white))),
-                      if (!_offline && mediaId > 0)
-                        Tooltip(tooltip: (_) => const Text('Timed comments'),
-                          child: Builder(builder: (buttonContext) => ControlButton(filled: true,
-                            label: 'Timed comments', onTap: () => _timedCommentsKey.currentState?.openComposer(anchor: playerMenuAnchor(buttonContext)),
-                            icon: const Icon(LucideIcons.messageCircle, size: 19)))),
-                      Tooltip(tooltip: (_) => Text(_showDebug ? 'Hide playback diagnostics' : 'Playback diagnostics'),
-                        child: ControlButton(filled: true, label: _showDebug ? 'Hide playback diagnostics' : 'Playback diagnostics', onTap: _toggleDebug,
-                          icon: Icon(LucideIcons.info, size: 19,
-                            color: _showDebug ? const Color(0xFFFF80AC) : Colors.white))),
-                    ]),
-                  ],
-                ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    PositionDisplay(player: player, visible: _showControls),
-                    const SizedBox(height: 4),
-                    RepaintBoundary(child: SeekSlider(player: player,
-                      visible: _showControls, commentMarkers: _commentMarkers,
-                      scrubFrame: _scrubFrame)),
-                    const SizedBox(height: 8),
-                    LayoutBuilder(builder: (context, constraints) {
-                      final controls = [
-                        if (!Api.isMobile()) VolumeButton(player: player),
-                        if (_isShow && !widget.partyActive) ...[
-                          if (_offline) ...[
-                            Builder(builder: (anchor) => ControlButton(label: 'Downloaded episodes', onTap: () => _downloads(anchor), icon: const Icon(LucideIcons.list, size: 20))),
-                            _downloadStep(-1), _downloadStep(1),
-                          ] else ...[
-                            EpisodeDrawer(showData: _showData, tmdbId: mediaId),
-                            ControlButton(label: 'Next episode', onTap: _playNextEpisode,
-                              icon: const Icon(LucideIcons.skipForward, size: 20)),
-                          ],
-                        ],
-                        SubtitleAudioMenuButton(
-                          key: ValueKey((mediaId, _isShow ? episode.seasonNumber : null,
-                            _isShow ? episode.episodeNumber : null)),
-                          player: player, mediaId: _offline ? 0 : mediaId,
-                          onAudioSelected: widget.onAudioSelected,
-                          showPreferences: widget.showPreferences,
-                          onSubtitleSelected: widget.onSubtitleSelected,
-                          season: _isShow ? episode.seasonNumber : null,
-                          episode: _isShow ? episode.episodeNumber : null,
-                          onChanged: () => setState(() {})),
-                        PlayerSettingsMenuButton(player: player),
-                        ControlButton(label: _isFullscreen() ? 'Exit full screen' : 'Enter full screen', onTap: _toggleFullscreen,
-                          icon: Icon(_isFullscreen() ? RadixIcons.exitFullScreen : RadixIcons.enterFullScreen, size: 20)),
-                      ];
-                      return Align(alignment: Alignment.centerRight,
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: _glassTransport(child: Row(mainAxisSize: MainAxisSize.min, children: controls)),
-                        ));
-                    }),
-                  ],
-                ),
-              ],
-            ),
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [_topBar(), _bottomBar()],
+          ),
         ),
+      ],
+    );
+  }
+
+  Widget _topBar() => Row(
+    children: [
+      ControlButton(label: 'Close player', filled: true, onTap: () => context.pop(),
+        icon: const Icon(LucideIcons.x, size: 22)),
+      const Spacer(),
+      Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
+        if (widget.onParty != null)
+          Builder(builder: (anchor) => ControlButton(filled: true,
+            label: 'Watch party', onTap: () => widget.onParty?.call(anchor),
+            icon: Icon(LucideIcons.users, size: 19,
+              color: widget.partyActive ? AppTheme.switchOn : Colors.white))),
+        if (!_offline && mediaId > 0)
+          Tooltip(tooltip: (_) => const Text('Timed comments'),
+            child: Builder(builder: (buttonContext) => ControlButton(filled: true,
+              label: 'Timed comments', onTap: () => _timedCommentsKey.currentState?.openComposer(anchor: playerMenuAnchor(buttonContext)),
+              icon: const Icon(LucideIcons.messageCircle, size: 19)))),
+        Tooltip(tooltip: (_) => Text(_showDebug ? 'Hide playback diagnostics' : 'Playback diagnostics'),
+          child: ControlButton(filled: true, label: _showDebug ? 'Hide playback diagnostics' : 'Playback diagnostics', onTap: _toggleDebug,
+            icon: Icon(LucideIcons.activity, size: 19,
+              color: _showDebug ? AppTheme.switchOn : Colors.white))),
+        if (!Api.isMobile()) _glassTransport(child: VolumeButton(player: player)),
+      ]),
+    ],
+  );
+
+  /// Title and playback options above the scrubber, times and tabs below it.
+  /// Short landscape phones have no room for the tabs, so Episodes joins the
+  /// options there. Narrow windows move the options down beside the tabs.
+  Widget _bottomBar() {
+    final options = _glassTransport(child: Row(mainAxisSize: MainAxisSize.min, children: [
+      if (_isShow && !widget.partyActive) ...[
+        if (_offline) ...[
+          Builder(builder: (anchor) => ControlButton(label: 'Downloaded episodes', onTap: () => _downloads(anchor), icon: const Icon(LucideIcons.list, size: 20))),
+          _downloadStep(-1), _downloadStep(1),
+        ] else ...[
+          if (!_tabs) EpisodeDrawer(showData: _showData, tmdbId: mediaId),
+          ControlButton(label: 'Next episode', onTap: _playNextEpisode,
+            icon: const Icon(LucideIcons.skipForward, size: 20)),
+        ],
+      ],
+      SubtitleAudioMenuButton(
+        key: ValueKey((mediaId, _isShow ? episode.seasonNumber : null,
+          _isShow ? episode.episodeNumber : null)),
+        player: player, mediaId: _offline ? 0 : mediaId,
+        onAudioSelected: widget.onAudioSelected,
+        showPreferences: widget.showPreferences,
+        onSubtitleSelected: _subtitleSelected,
+        season: _isShow ? episode.seasonNumber : null,
+        episode: _isShow ? episode.episodeNumber : null,
+        onChanged: () => setState(() {})),
+      PlayerSettingsMenuButton(player: player),
+      ControlButton(label: _isFullscreen() ? 'Exit full screen' : 'Enter full screen', onTap: _toggleFullscreen,
+        icon: Icon(_isFullscreen() ? RadixIcons.exitFullScreen : RadixIcons.enterFullScreen, size: 20)),
+    ]));
+    final tabs = [
+      if (_tabs && !_offline) ...[
+        PlayerInfoTab(player: player,
+          show: _isShow ? _showData : null, movie: _isShow ? null : _movie),
+        if (_isShow && !widget.partyActive)
+          EpisodeDrawer(showData: _showData, tmdbId: mediaId, asTab: true),
+      ],
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: 16,
+          children: [
+            Expanded(child: _titleBlock()),
+            if (!_narrow) options,
+          ],
+        ),
+        const SizedBox(height: 4),
+        RepaintBoundary(child: SeekSlider(player: player,
+          visible: _showControls, commentMarkers: _commentMarkers,
+          scrubFrame: _scrubFrame)),
+        PositionDisplay(player: player, visible: _showControls),
+        if (_narrow || tabs.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(spacing: 6, children: [...tabs, if (_narrow) options]),
+            ),
+          ),
+        ],
       ],
     );
   }

@@ -8,6 +8,8 @@ import 'package:petal/navigation/ios_navigation_dock.dart';
 import 'package:petal/theme/app_theme.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
+import 'support/dock_tab.dart';
+
 void main() {
   test(
     'dock clearance counts the safe area once and responds to the mini player',
@@ -40,7 +42,7 @@ void main() {
   );
 
   testWidgets(
-    'large accessibility text keeps all five tabs reachable at phone widths',
+    'large accessibility text keeps every destination reachable at phone widths',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -75,7 +77,7 @@ void main() {
         final bar = tester.getRect(find.byType(IosNavigationDock));
         expect(bar.height, lessThanOrEqualTo(IosNavigationDock.clearance));
         for (final destination in DockDestination.values) {
-          final label = find.text(destination.label).hitTestable();
+          final label = dockTab(destination.label);
           expect(label, findsOneWidget);
           expect(bar.contains(tester.getCenter(label)), isTrue);
           expect(find.bySemanticsLabel(destination.label), findsWidgets);
@@ -157,7 +159,7 @@ void main() {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: IosNavigationDock(
-                selectedDestination: DockDestination.history,
+                selectedDestination: DockDestination.collection,
                 onSelected: (destination) => pressed.add(destination.label),
               ),
             ),
@@ -167,15 +169,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    const destinations = [
-      'Home',
-      'Collection',
-      'History',
-      'Downloads',
-      'Search',
-    ];
+    const destinations = ['Home', 'Library', 'Downloads', 'Search'];
     for (final label in destinations) {
-      final item = find.text(label).hitTestable();
+      final item = dockTab(label);
       expect(item, findsOneWidget);
       await tester.tap(item);
     }
@@ -190,7 +186,7 @@ void main() {
       tester
           .widget<glass.GlassTabBar>(find.byType(glass.GlassTabBar))
           .selectedIndex,
-      2,
+      1,
     );
     expect(tester.takeException(), isNull);
   });

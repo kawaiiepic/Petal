@@ -7,7 +7,7 @@ Counters are materialized by SQL triggers, so checking versions is an indexed
 lookup rather than a scan of watch history. Generation must be rotated after
 restoring a database; see the backend recovery instructions.
 
-Petal stores history, library and On Deck snapshots per server/account/profile.
+Petal stores history, library and Continue Watching snapshots per server/account/profile.
 The snapshot, generation and version live in one preference value. On launch,
 saved data is rendered immediately and revalidated in the background. Matching
 versions skip downloading that dataset. Changed data is replaced using the
@@ -21,7 +21,7 @@ their datasets dirty, invalidate the version check, and guard against older
 in-flight requests overwriting newer data. Explicit refresh waits for validation;
 ordinary cached reads keep displaying saved data while offline.
 
-On Deck also refreshes after five minutes regardless of version. Home revalidates
+Continue Watching also refreshes after five minutes regardless of version. Home revalidates
 on app resume and every five minutes while the app is active, including Upcoming,
 because episode air dates can change without user writes. Artwork and TMDB
 metadata retain their existing independent caches.

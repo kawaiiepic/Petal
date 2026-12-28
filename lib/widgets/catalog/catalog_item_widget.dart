@@ -66,17 +66,18 @@ class CatalogItemWidget extends StatelessWidget {
                         ),
                       if (rank != null)
                         Positioned(
-                          top: 7,
-                          left: 8,
+                          top: 6,
+                          left: 9,
                           child: Text(
                             '$rank',
                             style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 28,
+                              color: Color(0xD9FFFFFF),
+                              fontSize: 40,
                               height: 1,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -2,
                               shadows: [
-                                Shadow(color: Colors.black, blurRadius: 7),
+                                Shadow(color: Color(0x80000000), blurRadius: 10),
                               ],
                             ),
                           ),

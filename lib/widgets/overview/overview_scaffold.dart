@@ -1,5 +1,6 @@
 import 'package:petal/models/tmdb/cast_member.dart';
 import 'package:petal/navigation/ios_navigation_dock.dart';
+import 'package:petal/widgets/overview/overview_inset.dart';
 import 'package:petal/navigation/tv_layout.dart';
 import 'package:petal/widgets/overview/cast_card.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
@@ -22,6 +23,8 @@ class OverviewScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = TvLayout.isCompact(context);
+    // Title artwork runs behind the desktop sidebar; text starts beside it.
+    final leading = compact ? 0.0 : OverviewInset.of(context);
     return Container(
       color: compact ? Theme.of(context).colorScheme.background : null,
       child: CustomScrollView(
@@ -31,9 +34,9 @@ class OverviewScaffold extends StatelessWidget {
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(
+                leading + (compact ? 16 : 32),
                 16,
-                16,
-                16,
+                compact ? 16 : 32,
                 16 + (compact ? DockClearance.of(context) : 16),
               ),
               child: Column(
@@ -89,9 +92,11 @@ class CastShelf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 84 + MediaQuery.textScalerOf(context).scale(36),
+    // Portrait, gap, two caption lines, and room for a lifted card.
+    height: CastCard.portrait + 20 + MediaQuery.textScalerOf(context).scale(38),
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(vertical: 6),
       itemCount: cast?.length ?? 3,
       separatorBuilder: (_, _) => const SizedBox(width: 12),
       itemBuilder: (_, i) =>

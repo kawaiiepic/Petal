@@ -60,10 +60,7 @@ class _DownloadsShelfState extends State<DownloadsShelf> {
         if (items.isEmpty) return const SizedBox.shrink();
         return HomeSection(
           title: 'Downloads',
-          trailing: PetalButton.ghost(
-            onPressed: () => context.push('/downloads'),
-            child: const Text('See all'),
-          ),
+          onOpen: () => context.push('/downloads'),
           child: Column(
             children: [
               for (final entry in items.take(4))

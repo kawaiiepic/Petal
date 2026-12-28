@@ -1,3 +1,4 @@
+import 'package:petal/pages/player/overlay/player_tab.dart';
 import 'package:petal/pages/player/overlay/player_glass_panel.dart';
 import 'package:petal/api/tmdb/tmdb.dart';
 import 'package:petal/models/episode.dart';
@@ -14,7 +15,11 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 class EpisodeDrawer extends StatelessWidget {
   final Future<(TmdbShow, TmdbEpisode)> showData;
   final int tmdbId;
-  const EpisodeDrawer({super.key, required this.showData, required this.tmdbId});
+
+  /// A labelled tab below the scrubber instead of an icon.
+  final bool asTab;
+  const EpisodeDrawer({super.key, required this.showData, required this.tmdbId,
+    this.asTab = false});
 
   Future<void> _open(BuildContext context) async {
     final playback = PlaybackScope.maybeOf(context);
@@ -26,7 +31,9 @@ class EpisodeDrawer extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ControlButton(
+  Widget build(BuildContext context) => asTab ? PlayerTab(
+    label: 'Episodes', onTap: () => _open(context),
+  ) : ControlButton(
     label: 'Episodes',
     onTap: () => _open(context),
     icon: Icon(LucideIcons.listOrdered, size: AppTypography.normalIconSize),

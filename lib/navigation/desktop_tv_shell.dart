@@ -1,5 +1,6 @@
 import 'package:petal/navigation/navigation_background.dart';
 import 'package:petal/navigation/desktop_notifications.dart';
+import 'package:petal/navigation/sidebar_selection.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:petal/models/library/collection_section.dart';
 import 'package:petal/navigation/desktop_media_tabs.dart';
@@ -27,7 +28,9 @@ class DesktopTvShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final inset = Uri.parse(location).path == '/' ? 0.0 : tvDesktopSidebarWidth;
+    // Home and title pages draw their artwork behind the sidebar.
+    final inset = const {'/', '/movie', '/series'}.contains(Uri.parse(location).path)
+        ? 0.0 : tvDesktopSidebarWidth;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -102,7 +105,7 @@ class DesktopTvShell extends StatelessWidget {
                             Padding(
                               padding: const EdgeInsets.fromLTRB(10, 18, 8, 4),
                               child: Text(
-                                'Library',
+                                'Your titles',
                                 style: TextStyle(
                                   color: colors.mutedForeground,
                                   fontSize: 12,
@@ -113,7 +116,7 @@ class DesktopTvShell extends StatelessWidget {
                             _destination(
                               context,
                               '/collection',
-                              'Collection',
+                              'Library',
                               LucideIcons.library,
                             ),
                             for (final section in CollectionSection.values)
@@ -178,19 +181,17 @@ class DesktopTvShell extends StatelessWidget {
     final destination = Uri.parse(path);
     final selected = current.path == destination.path;
     final colors = Theme.of(context).colorScheme;
-    final foreground = selected ? colors.primaryForeground : colors.foreground;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 3),
+    final foreground = colors.foreground;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 3),
+      decoration: sidebarSelection(context, selected: selected),
       child: glass.GlassButton.custom(
         useOwnLayer: true,
         label: label,
         isSelected: selected,
         height: 36,
         shape: const glass.LiquidRoundedSuperellipse(borderRadius: 9),
-        style: selected
-            ? glass.GlassButtonStyle.prominent
-            : glass.GlassButtonStyle.transparent,
-        tintColor: selected ? colors.primary : null,
+        style: glass.GlassButtonStyle.transparent,
         stretch: 0,
         onTap: () => onNavigate(path),
         child: Padding(
@@ -205,7 +206,7 @@ class DesktopTvShell extends StatelessWidget {
                   style: TextStyle(
                     color: foreground,
                     fontSize: 14,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   ),
                 ),
               ),
@@ -236,11 +237,8 @@ class _CollectionNavigationRowState extends State<_CollectionNavigationRow> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final foreground = widget.selected ? colors.primaryForeground : colors.foreground;
+    final foreground = colors.foreground;
     final highlighted = _hovered || _focused;
-    final background = widget.selected
-        ? (highlighted ? Color.lerp(colors.primary, colors.foreground, .1)! : colors.primary)
-        : highlighted ? colors.foreground.withValues(alpha: .09) : Colors.transparent;
     return Semantics(
       button: true, selected: widget.selected, label: widget.section.label,
       child: MouseRegion(
@@ -269,14 +267,13 @@ class _CollectionNavigationRowState extends State<_CollectionNavigationRow> {
               height: 36,
               margin: const EdgeInsets.only(bottom: 3),
               padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: BoxDecoration(
-                color: background,
-                borderRadius: BorderRadius.circular(9),
-              ),
+              decoration: sidebarSelection(context,
+                selected: widget.selected, highlighted: highlighted),
               child: Row(spacing: 9, children: [
                 Icon(widget.icon, size: 16, color: foreground),
                 Expanded(child: Text(widget.section.label, style: TextStyle(
-                  color: foreground, fontSize: 14, fontWeight: FontWeight.w500))),
+                  color: foreground, fontSize: 14,
+                  fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w500))),
               ]),
             ),
           ),

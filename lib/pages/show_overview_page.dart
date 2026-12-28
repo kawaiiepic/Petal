@@ -1,3 +1,5 @@
+import 'package:petal/utils/watch_progress.dart';
+import 'package:petal/widgets/overview/title_information.dart';
 import 'package:petal/widgets/overview/overview_hero.dart';
 import 'package:petal/widgets/overview/overview_details.dart';
 import 'package:petal/utils/taste_match.dart';
@@ -129,6 +131,20 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
       }
     }
   }
+
+  bool _resuming(TmdbShow? show) =>
+      show != null &&
+      WatchProgress.isPartial(
+        WatchProgress.playbackCompletion(
+              tmdbId: show.id,
+              type: MediaType.show,
+              season: episode.seasonNumber,
+              episode: episode.episodeNumber,
+              history: BackendCache.watchHistory.value,
+              nextUp: BackendCache.continueWatching.value,
+            ) ??
+            0,
+      );
 
   // Browsing sources must not reset a finished show's history or downloads.
   void _selectSource(TmdbShow show) {
@@ -323,6 +339,28 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
             title: show?.name,
             backdrop: show?.backdropUrl,
             logo: show?.images?.preferredLogo?.url,
+            genres: [for (final genre in show?.genres ?? const []) genre.name],
+            synopsis: show?.overview,
+            facts: [
+              if (show != null) ...[
+                  if (DateTime.tryParse(show.firstAirDate) case final date?)
+                    '${date.year}',
+                  if (seasonCount > 0)
+                    '$seasonCount ${seasonCount == 1 ? 'season' : 'seasons'}',
+                  if ((show.episodeRunTime.firstOrNull ??
+                          show.lastEpisodeToAir?.runtime ??
+                          0) >
+                      0)
+                    MediaFormatting.formatRuntime(
+                      show.episodeRunTime.firstOrNull ??
+                          show.lastEpisodeToAir!.runtime,
+                    ),
+                  if (show.status.trim().isNotEmpty) show.status,
+                
+                if (show.voteAverage > 0)
+                  'TMDB ${show.voteAverage.toStringAsFixed(1)}',
+              ],
+            ],
             actions: OverviewHeroActions(
               mediaType: MediaType.show,
               tmdbId: _resolvedTmdbId,
@@ -354,7 +392,7 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                         ? () => _playShow(show)
                         : null,
                     leading: Icon(
-                      _targetFailed ? LucideIcons.refreshCw : LucideIcons.play,
+                      _targetFailed ? LucideIcons.refreshCw : BootstrapIcons.playFill,
                       size: 18,
                     ),
                     child: Text(
@@ -365,7 +403,11 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                           ? 'Finding next episode…'
                           : !_hasAiredEpisode
                           ? 'No aired episodes'
-                          : '${_rewatch ? 'Rewatch ' : ''}S${episode.seasonNumber} · E${episode.episodeNumber}',
+                          : '${_rewatch
+                                ? 'Rewatch'
+                                : _resuming(show)
+                                ? 'Resume'
+                                : 'Play'} S${episode.seasonNumber}, E${episode.episodeNumber}',
                     ),
                   ),
                 ),
@@ -375,25 +417,7 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
           children: [
             if (show != null)
               OverviewDetails(
-                facts: [
-                  if (DateTime.tryParse(show.firstAirDate) case final date?)
-                    '${date.year}',
-                  if (seasonCount > 0)
-                    '$seasonCount ${seasonCount == 1 ? 'season' : 'seasons'}',
-                  if ((show.episodeRunTime.firstOrNull ??
-                          show.lastEpisodeToAir?.runtime ??
-                          0) >
-                      0)
-                    MediaFormatting.formatRuntime(
-                      show.episodeRunTime.firstOrNull ??
-                          show.lastEpisodeToAir!.runtime,
-                    ),
-                  if (show.status.trim().isNotEmpty) show.status,
-                ],
-                overview: show.overview,
                 tagline: show.tagline,
-                genres: show.genres.map((g) => g.name).toList(),
-                rating: show.voteAverage,
                 affinity: TitleAffinity(target: TasteTitle.show(show)),
                 sourceLabel:
                     'Source · S${episode.seasonNumber} E${episode.episodeNumber}',
@@ -407,11 +431,6 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
               ),
             if (show != null && show.seasons.isNotEmpty) ...[
               const SizedBox(height: 24),
-              const Text(
-                'Episodes',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 8),
               SeasonDropdown(
                 tvShow: show,
                 selectedSeason: show.seasons.firstWhereOrNull(
@@ -424,6 +443,11 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
                 tmdbId: show.id,
                 season: _season,
                 onRetry: () => _selectSeason(_selectedSeasonNumber),
+                currentEpisode:
+                    _playbackReady &&
+                        episode.seasonNumber == _selectedSeasonNumber
+                    ? episode.episodeNumber
+                    : null,
                 fallbackImage: show.backdropPath ?? show.posterPath,
               ),
               const SizedBox(height: 28),
@@ -431,8 +455,9 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
             TrailersShelf(videos: show?.videos?.results ?? const []),
             if (loading || (recommendations?.isNotEmpty ?? false))
               OverviewSection(
-                title: 'More Like This',
+                title: 'Related',
                 child: PosterCardShelf(
+                  padding: EdgeInsets.zero,
                   itemCount: recommendations?.length ?? 10,
                   itemBuilder: (context, i) =>
                       ShowRecommendationCard(show: recommendations?[i]),
@@ -440,13 +465,14 @@ class _ShowOverviewPageState extends State<ShowOverviewPage> {
               ),
             if (loading || (cast?.isNotEmpty ?? false))
               OverviewSection(
-                title: 'Cast',
+                title: 'Cast & Crew',
                 spacing: 28,
                 child: CastShelf(
                   cast: cast,
                   fallbackIcon: LucideIcons.userRound,
                 ),
               ),
+            if (show != null) TitleInformation.show(show),
             if (_resolvedTmdbId != null) ...[
               const SizedBox(height: 8),
               CollapsibleTitleComments(

@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:petal/models/library/collection_section.dart';
 import 'package:petal/api/user_library.dart';
 import 'package:petal/models/shelf_item.dart';
 import 'package:petal/widgets/poster_shelf.dart';
@@ -15,7 +17,8 @@ class WatchlistShelf extends StatelessWidget {
             .take(12)
             .map((t) => ShelfItem(tmdbId: t.tmdbId, type: t.type))
             .toList();
-        return PosterShelf(title: 'From your watchlist', items: items);
+        return PosterShelf(title: 'From your watchlist', items: items,
+          onOpen: () => context.push(CollectionSection.watchlist.route));
       },
     );
   }

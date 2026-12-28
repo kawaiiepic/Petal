@@ -224,7 +224,7 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
       ),
       CollectionSection.watchlist => (
         LucideIcons.bookmark, 'Save something for later',
-        'Tap the bookmark on a movie or show to add it here.',
+        'Tap + on a movie or show to add it here.',
       ),
       CollectionSection.liked => (
         LucideIcons.heart, 'No favorites yet',
@@ -357,7 +357,7 @@ class _CollectionHomePageState extends State<CollectionHomePage> {
           ? 'No ${_mediaFilter == MediaType.show ? 'shows' : 'movies'} here. Select All to see both.'
           : switch (section) {
               CollectionSection.watching => 'Start watching to pick up where you left off.',
-              CollectionSection.watchlist => 'Tap the bookmark on a title to save it here.',
+              CollectionSection.watchlist => 'Tap + on a title to save it here.',
               CollectionSection.liked => 'Titles you like or love will appear here.',
               CollectionSection.watched => 'Finished movies and shows will appear here.',
               CollectionSection.planned => 'No unstarted titles in your history.',

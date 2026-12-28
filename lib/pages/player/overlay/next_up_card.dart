@@ -271,7 +271,7 @@ class _NextUpCardState extends State<NextUpCard> {
                             (_countdownSeconds - _secondsLeft) /
                             _countdownSeconds,
                         minHeight: 3,
-                        color: Colors.pink,
+                        color: Colors.white,
                         backgroundColor: Colors.white.withValues(alpha: .25),
                       ),
                     ],

@@ -170,7 +170,7 @@ void main() {
   );
 
   testWidgets(
-    'On Deck opens exact episode and movie overviews and retains Resume action',
+    'Continue Watching on Home resumes playback and can still open the episode',
     (tester) async {
       BackendCache.continueWatching.value = [
         episode(),
@@ -202,26 +202,33 @@ void main() {
       );
       await tester.tap(target(42));
       await tester.pumpAndSettle();
-      expect(destination!.path, '/episode');
-      expect(destination!.queryParameters, {'tmdb': '42', 's': '2', 'e': '3'});
+      expect(destination!.path, '/player');
+      expect(destination!.queryParameters, {
+        'media': '42',
+        's': '2',
+        'e': '3',
+        'p': '0.4',
+      });
       router.go('/');
       await tester.pumpAndSettle();
       await tester.tap(target(43));
       await tester.pumpAndSettle();
-      expect(destination!.toString(), '/movie?tmdb=43');
+      expect(destination!.path, '/player');
+      expect(destination!.queryParameters['media'], '43');
+      expect(destination!.queryParameters['p'], '0.5');
       router.go('/');
       await tester.pumpAndSettle();
       final hover = tester.widget<HoverableItem>(
         find.descendant(of: target(42), matching: find.byType(HoverableItem)),
       );
-      final resume = hover.contextItems!.whereType<MenuButton>().firstWhere(
+      final details = hover.contextItems!.whereType<MenuButton>().firstWhere(
         (button) =>
-            button.child is Text && (button.child as Text).data == 'Resume',
+            button.child is Text && (button.child as Text).data == 'Go to Episode',
       );
-      resume.onPressed!(tester.element(target(42)));
+      details.onPressed!(tester.element(target(42)));
       await tester.pumpAndSettle();
-      expect(destination!.path, '/player');
-      expect(destination!.queryParameters['p'], '0.4');
+      expect(destination!.path, '/episode');
+      expect(destination!.queryParameters, {'tmdb': '42', 's': '2', 'e': '3'});
       await tester.pumpWidget(const SizedBox.shrink());
       router.dispose();
     },

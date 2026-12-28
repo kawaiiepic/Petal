@@ -19,6 +19,9 @@ class PlaybackPreferences extends ChangeNotifier {
   bool preferDownloads = true;
   bool autoRecover = true;
   bool seekPreviews = true;
+
+  /// Turn subtitles on briefly after skipping back.
+  bool skipBackSubtitles = true;
   static const countdowns = [0, 5, 10, 15, 30, 45];
   int autoplaySeconds = 45;
   double speed = 1;
@@ -52,6 +55,7 @@ class PlaybackPreferences extends ChangeNotifier {
           preferDownloads = map['preferDownloads'] != false;
           autoRecover = map['autoRecover'] != false;
           seekPreviews = map['seekPreviews'] != false;
+          skipBackSubtitles = map['skipBackSubtitles'] != false;
           autoplaySeconds = countdowns.firstWhere(
             (s) => s == map['autoplaySeconds'],
             orElse: () => 45,
@@ -97,6 +101,7 @@ class PlaybackPreferences extends ChangeNotifier {
     bool? preferDownloads,
     bool? autoRecover,
     bool? seekPreviews,
+    bool? skipBackSubtitles,
     int? autoplaySeconds,
   }) {
     _loaded = true;
@@ -115,6 +120,7 @@ class PlaybackPreferences extends ChangeNotifier {
     if (preferDownloads != null) this.preferDownloads = preferDownloads;
     if (autoRecover != null) this.autoRecover = autoRecover;
     if (seekPreviews != null) this.seekPreviews = seekPreviews;
+    if (skipBackSubtitles != null) this.skipBackSubtitles = skipBackSubtitles;
     if (autoplaySeconds != null && countdowns.contains(autoplaySeconds))
       this.autoplaySeconds = autoplaySeconds;
     notifyListeners();
@@ -123,6 +129,7 @@ class PlaybackPreferences extends ChangeNotifier {
       'chapterMode': this.chapterMode.name,
       'autoRecover': this.autoRecover,
       'seekPreviews': this.seekPreviews,
+      'skipBackSubtitles': this.skipBackSubtitles,
       'preferDownloads': this.preferDownloads,
       'autoplaySeconds': this.autoplaySeconds,
       'audio': audioLanguage,

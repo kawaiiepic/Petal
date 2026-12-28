@@ -39,7 +39,8 @@ scroll view and scroll themselves when given a bounded height.
 
 `TvLayout` passes Sizer's screen type to the router shell and widgets. Desktop
 sizes use `DesktopTvShell` with a Liquid Glass sidebar; phone and tablet sizes
-use a floating dock for Home and Search. Both open `SearchDiscovery`, which
+use a floating dock for Home, Library and Downloads with a separate Search button.
+History is part of Library there. Both open `SearchDiscovery`, which
 browses addon catalog titles by media type and genre before a query is entered.
 
 Both Home layouts feature full-bleed artwork from existing addon catalogs,
@@ -50,6 +51,8 @@ but pauses for a press, keyboard focus, or backgrounding and honors
 reduced-motion settings. Its shared pagination dots track the autoplay timer
 and can be tapped to jump to a title. Portrait catalog cards show centered
 subtext without repeating the title; the title stays in the accessibility label.
+`FocusLift` gives cards, cast and episodes the same lift for pointer hover and
+keyboard or gamepad focus, and opens them with Enter or A.
 Rank badges, playback metadata and inset artwork outlines are shared across
 compact and desktop layouts. Media cards show the original TV network or a
 local subscription platform when TMDB supplies a logo; playback progress
@@ -57,7 +60,12 @@ remains on the card without a watched badge.
 
 Each data adapter returns a `MediaCard` with an image URL, optional overlay,
 accessibility label, and actions. Loading images, error images, hover behavior,
-and clipping are shared. Captions are not rendered below artwork.
+and clipping are shared. Captions are not rendered below artwork, except on episode
+cards, which put the number, title, synopsis and date underneath.
+
+`OverviewHero` holds the title, category, playback, synopsis and facts over the
+artwork, which runs behind the desktop sidebar on `/movie` and `/series`. The rest
+of the page is the season row, trailers, related titles, cast and `TitleInformation`.
 
 Give `MediaCard` a `MediaCardTarget` to enable the shared Play/Resume, Select Source,
 More Info, Watchlist, Watched, and Rate menu. Shelf-specific commands belong in
@@ -146,13 +154,13 @@ Only explicit confirmation marks it watched; declining, launch failure, and prof
 changes leave watched status unchanged.
 
 Home cards use compact title logos and icon-only rating badges (thumbs-up for liked,
-heart for loved). Upcoming and On Deck overlays include season/episode numbers or
+heart for loved). Upcoming and Continue Watching overlays include season/episode numbers or
 `Movie`; Upcoming also includes watchlisted movie releases within its date window.
 Movie and show heroes share working library actions. Their comments are embedded
 below recommendations. Episode details expose a watched/unwatched context menu
 that updates only the selected season and episode.
 
-On Deck mixes resumes and untouched next episodes in one list, newest
+Continue Watching on Home (`OnDeckShelf`) mixes resumes and untouched next episodes in one list, newest
 `last_watched` first. Older backend payloads fall back to the latest available
 watch-history activity. Partial playback also updates its local activity timestamp.
 The shelf holds at most 12 distinct movie/show titles, fills spare slots from the
@@ -166,8 +174,8 @@ the same artwork skeleton and stop animating on failure. Overview failures expos
 retry controls instead of permanent skeletons. Finished badges require all regular
 episodes to meet the 90% watched threshold and a known episode total.
 
-Collection, Playback History, and Downloads share `LibraryPageHeader`, with the
-account avatar in the compact Collection and Downloads headers. Collection uses
+Library, Playback History, and Downloads share `LibraryPageHeader`, with the
+account avatar in the compact Library and Downloads headers. Library uses
 always-open artwork shelves with counts and shares Home's playback caption for
 Watching, Watched, and Planned. Metadata loads through a bounded queue; failed
 lookups stay visible with fallback artwork. Playback History uses the same
@@ -188,10 +196,9 @@ for partial playback of that exact movie or episode. Bars read existing caches,
 make no requests, and hide for unstarted or watched (90%+) items. A show-level card
 does not display an aggregate episode ratio.
 
-On Deck opens the selected episode overview or movie overview. Watchlist show
-suggestions open the first regular season's first episode. Resume and Restart stay
-available in the context menu; overview Play uses the cached resume position.
-Continue Watching and In Progress shelves retain direct resume playback.
+Continue Watching and In Progress cards play the selected episode or movie from
+its saved position. Their context menu has Restart and a link to the title;
+overview Play uses the cached resume position.
 
 The player seek slider commits its final drag value on pointer release even when
 shadcn suppresses an equal-value `onChangeEnd` callback. A release sends one seek;
@@ -243,6 +250,10 @@ cannot mark the new playback item watched during a transition.
 
 Subtitles rise above the bottom bar while player controls are visible, then return
 to the saved subtitle position. Positions already above the bar stay put.
+The title sits above the scrubber. Info and Episodes tabs sit below it, except on
+short screens, where Episodes joins the option buttons.
+Skipping back turns subtitles on for ten seconds when they are off, without
+changing the saved choice; Settings has a switch for this.
 
 Playback preferences are device-local: preferred audio/subtitle language,
 subtitles enabled, speed (0.25–3×), and native subtitle delay (±60 seconds). Settings

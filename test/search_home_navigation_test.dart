@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sizer/sizer.dart';
 
 import 'support/recording_adapter.dart';
+import 'support/dock_tab.dart';
 
 void main() {
   testWidgets('Home remains usable when leaving Search mid-transition', (
@@ -66,12 +67,7 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 500));
-    Finder tab(String label) => find
-        .descendant(
-          of: find.byType(IosNavigationDock),
-          matching: find.text(label),
-        )
-        .hitTestable();
+    const tab = dockTab;
     final navigator = find.byKey(
       router.configuration.routes.whereType<ShellRoute>().single.navigatorKey,
     );

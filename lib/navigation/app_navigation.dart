@@ -105,7 +105,8 @@ class _AppNavigationState extends State<AppNavigation> {
         location.startsWith('/person/') || location.startsWith('/profile/');
     final selectedDestination = DockDestination.values.firstWhere(
       (destination) => destination.path == location,
-      orElse: () => location.startsWith('/collection/') ? DockDestination.collection : _lastDestination,
+      orElse: () => location.startsWith('/collection/') || location == '/history'
+          ? DockDestination.collection : _lastDestination,
     );
     _lastDestination = selectedDestination;
     final hasQuery = currentUri.queryParameters['q']?.isNotEmpty ?? false;

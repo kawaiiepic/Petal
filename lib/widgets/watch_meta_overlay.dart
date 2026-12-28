@@ -8,6 +8,9 @@ class WatchMetaOverlay extends StatelessWidget {
   final bool playback;
   final double? progress;
 
+  /// Short status, such as "New", ahead of the episode number.
+  final String? badge;
+
   const WatchMetaOverlay({
     super.key,
     this.episodeLabel,
@@ -15,6 +18,7 @@ class WatchMetaOverlay extends StatelessWidget {
     this.remainingLabel,
     this.playback = false,
     this.progress,
+    this.badge,
   });
 
   @override
@@ -22,7 +26,7 @@ class WatchMetaOverlay extends StatelessWidget {
     final left = [
       episodeLabel,
       durationLabel,
-    ].whereType<String>().where((s) => s.trim().isNotEmpty).join(' · ');
+    ].whereType<String>().where((s) => s.trim().isNotEmpty).join(playback ? ' • ' : ' · ');
     final right = remainingLabel?.trim() ?? '';
     if (playback) return _playback(context, left, right);
     if (left.isEmpty && right.isEmpty) return const SizedBox.shrink();
@@ -54,43 +58,50 @@ class WatchMetaOverlay extends StatelessWidget {
   }
 
   Widget _playback(BuildContext context, String left, String right) => ArtworkCaption(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 7,
+    child: Row(
+      spacing: 6,
       children: [
-        Row(
-          spacing: 6,
-          children: [
-            const Icon(BootstrapIcons.playFill, color: Colors.white, size: 15),
-            if (left.isNotEmpty) Expanded(child: _captionText(left)),
-            if (right.isNotEmpty)
-              Expanded(child: _captionText(right, secondary: true)),
-          ],
-        ),
-        if (progress case final value? when value > 0 && value < 1)
-          Semantics(
-            label: 'Watch progress',
-            value: '${(value * 100).round()}%',
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: SizedBox(
-                height: 3,
-                width: double.infinity,
-                child: ColoredBox(
-                  color: const Color(0x66FFFFFF),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FractionallySizedBox(
-                      widthFactor: value,
-                      heightFactor: 1,
-                      child: ColoredBox(color: Theme.of(context).colorScheme.primary),
-                    ),
-                  ),
-                ),
-              ),
+        const Icon(BootstrapIcons.playFill, color: Colors.white, size: 15),
+        if (progress case final value? when value > 0 && value < 1) _bar(value),
+        if (badge case final text?) _badge(text),
+        if (left.isNotEmpty) Expanded(child: _captionText(left)),
+        if (right.isNotEmpty)
+          Expanded(child: _captionText(right, secondary: true)),
+      ],
+    ),
+  );
+
+  Widget _bar(double value) => Semantics(
+    label: 'Watch progress',
+    value: '${(value * 100).round()}%',
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(3),
+      child: SizedBox(
+        height: 4,
+        width: 38,
+        child: ColoredBox(
+          color: const Color(0x66FFFFFF),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FractionallySizedBox(
+              widthFactor: value,
+              heightFactor: 1,
+              child: const ColoredBox(color: Colors.white),
             ),
           ),
-      ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _badge(String text) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: const Color(0x4DFFFFFF),
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      child: _captionText(text),
     ),
   );
 
@@ -101,7 +112,7 @@ class WatchMetaOverlay extends StatelessWidget {
     textAlign: secondary ? TextAlign.end : TextAlign.start,
     style: TextStyle(
       color: secondary ? const Color(0xFFD7D9DE) : Colors.white,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: FontWeight.w600,
     ),
   );

@@ -49,7 +49,7 @@ class _DesktopFeaturedHeroState extends State<DesktopFeaturedHero> {
   Widget build(BuildContext context) {
     if (widget.loading) {
       return SizedBox(
-        height: math.max(320.0, MediaQuery.sizeOf(context).height * .55),
+        height: math.max(360.0, MediaQuery.sizeOf(context).height * .72),
         width: double.infinity,
         child: const MediaArtwork(isLoading: true),
       );
@@ -76,7 +76,7 @@ class _DesktopFeaturedHeroState extends State<DesktopFeaturedHero> {
         ? url
         : Api.proxyImage(url);
 
-    final height = math.max(320.0, MediaQuery.sizeOf(context).height * .55);
+    final height = math.max(360.0, MediaQuery.sizeOf(context).height * .72);
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = math.max(1.0, constraints.maxWidth - widget.leadingInset);
@@ -85,59 +85,15 @@ class _DesktopFeaturedHeroState extends State<DesktopFeaturedHero> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              const ColoredBox(color: Color(0xFF17181A)),
-              Positioned.fill(
-                left: hasBackdrop ? 0 : widget.leadingInset + width * .45,
-                child: AnimatedSwitcher(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 330),
-                  layoutBuilder: (current, previous) => Stack(
-                    fit: StackFit.expand,
-                    children: [...previous, ?current],
-                  ),
-                  child: MediaArtwork(key: ValueKey(url), imageUrl: artwork),
-                ),
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Color(0xDD080809),
-                      Color(0x54080809),
-                      Color(0x00080809),
-                    ],
-                    stops: [0, .52, 1],
-                  ),
-                ),
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [Color(0xF5080809), Color(0x00080809)],
-                    stops: [0, .85],
-                  ),
-                ),
-              ),
+              _backdrop(url, artwork,
+                  left: hasBackdrop ? 0 : widget.leadingInset + width * .45),
               Positioned(
-                left: widget.leadingInset + (hasMultiple ? 68 : 32),
+                left: widget.leadingInset + (hasMultiple ? 64 : 32),
                 right: hasMultiple ? 68 : 32,
                 bottom: hasMultiple ? 49 : 22,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'FEATURED',
-                      style: TextStyle(
-                        color: Color(0xFFD3D5DA),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.7,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
                     FeaturedTitle(
                       title: item.name, logo: item.logo, tmdbId: int.tryParse(item.id),
                 type: item.type == 'movie' ? MediaType.movie : MediaType.show,
@@ -192,7 +148,7 @@ class _DesktopFeaturedHeroState extends State<DesktopFeaturedHero> {
                     child: _arrow(
                       -1,
                       'Previous featured title',
-                      LucideIcons.arrowBigLeft,
+                      LucideIcons.chevronLeft,
                     ),
                   ),
                 ),
@@ -204,7 +160,7 @@ class _DesktopFeaturedHeroState extends State<DesktopFeaturedHero> {
                     child: _arrow(
                       1,
                       'Next featured title',
-                      LucideIcons.arrowBigRight,
+                      LucideIcons.chevronRight,
                     ),
                   ),
                 ),
@@ -225,6 +181,62 @@ class _DesktopFeaturedHeroState extends State<DesktopFeaturedHero> {
           ),
         );
       },
+    );
+  }
+
+  /// Artwork and scrims. In dark mode they melt into the shelves below.
+  Widget _backdrop(String url, String artwork, {required double left}) {
+    final layers = Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: Color(0xFF17181A)),
+        Positioned.fill(
+          left: left,
+          child: AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 330),
+            layoutBuilder: (current, previous) => Stack(
+              fit: StackFit.expand,
+              children: [...previous, ?current],
+            ),
+            child: MediaArtwork(key: ValueKey(url), imageUrl: artwork),
+          ),
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Color(0xDD080809),
+                Color(0x54080809),
+                Color(0x00080809),
+              ],
+              stops: [0, .52, 1],
+            ),
+          ),
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+              colors: [Color(0xF5080809), Color(0x00080809)],
+              stops: [0, .85],
+            ),
+          ),
+        ),
+      ],
+    );
+    if (Theme.of(context).colorScheme.brightness == Brightness.light) return layers;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Colors.white, Colors.white, Color(0x00FFFFFF)],
+        stops: [0, .78, 1],
+      ).createShader(bounds),
+      child: layers,
     );
   }
 

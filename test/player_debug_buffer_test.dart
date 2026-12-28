@@ -94,13 +94,13 @@ void main() {
         ),
       );
       final diagnostics = find.ancestor(
-        of: find.byIcon(LucideIcons.info),
+        of: find.byIcon(LucideIcons.activity),
         matching: find.byType(ControlButton),
       );
       final size = tester.getSize(diagnostics);
       expect(size.width, greaterThanOrEqualTo(44));
       expect(size.height, greaterThanOrEqualTo(44));
-      await tester.tap(find.byIcon(LucideIcons.info));
+      await tester.tap(find.byIcon(LucideIcons.activity));
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byType(PlayerDebugOverlay), findsOneWidget);
       await tester.tap(find.text('Playback diagnostics'));
@@ -115,10 +115,10 @@ void main() {
             .opacity,
         1,
       );
-      await tester.tap(find.byIcon(LucideIcons.info));
+      await tester.tap(find.byIcon(LucideIcons.activity));
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byType(PlayerDebugOverlay), findsNothing);
-      await tester.tap(find.byIcon(LucideIcons.info));
+      await tester.tap(find.byIcon(LucideIcons.activity));
       await tester.pump(const Duration(milliseconds: 350));
       await tester.tap(find.descendant(
         of: find.byType(PlayerDebugOverlay),

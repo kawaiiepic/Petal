@@ -23,7 +23,7 @@ class ArtworkFrame extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: corners,
           border: Border.all(
-            color: Colors.white.withValues(alpha: highlighted ? .82 : .18),
+            color: Colors.white.withValues(alpha: highlighted ? .55 : .12),
             width: highlighted ? 1.5 : 1,
           ),
         ),

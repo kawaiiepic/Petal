@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:petal/widgets/catalog/hoverable_item.dart';
 import 'package:petal/widgets/scrollable_widget.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -18,6 +19,12 @@ class MediaShelf extends StatefulWidget {
   final double? cardWidth;
   final EdgeInsets? padding;
 
+  /// Height below the artwork of a horizontal row for text under each card.
+  final double captionHeight;
+
+  /// The card a horizontal row opens at. Changing it scrolls the row there.
+  final int leadingIndex;
+
   const MediaShelf({
     super.key,
     required this.itemCount,
@@ -28,6 +35,8 @@ class MediaShelf extends StatefulWidget {
     this.spacing = 16,
     this.cardWidth,
     this.padding,
+    this.captionHeight = 0,
+    this.leadingIndex = 0,
   }) : assert(itemCount >= 0),
        assert(cardHeight > 0),
        assert(cardWidth == null || cardWidth > 0),
@@ -41,6 +50,34 @@ class _MediaShelfState extends State<MediaShelf> {
   final _controller = ScrollController();
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.leadingIndex > 0) _scrollToLeading(jump: true);
+  }
+
+  @override
+  void didUpdateWidget(MediaShelf oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.leadingIndex != widget.leadingIndex) _scrollToLeading();
+  }
+
+  double _extent = 0;
+
+  void _scrollToLeading({bool jump = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_controller.hasClients) return;
+      final offset = math.min(_extent * widget.leadingIndex,
+        _controller.position.maxScrollExtent);
+      if (jump || MediaQuery.disableAnimationsOf(context)) {
+        _controller.jumpTo(offset);
+      } else {
+        _controller.animateTo(offset,
+          duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
@@ -52,9 +89,15 @@ class _MediaShelfState extends State<MediaShelf> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = MediaQuery.sizeOf(context).width < 600;
-        final padding = widget.padding ?? (compact
+        final base = widget.padding ?? (compact
             ? const EdgeInsets.symmetric(vertical: 4)
-            : const EdgeInsets.symmetric(horizontal: 12, vertical: 8));
+            : const EdgeInsets.symmetric(horizontal: 12));
+        // Rows clip at their edges, so leave room for a lifted card.
+        final padding = compact || widget.scrollDirection == Axis.vertical
+            ? base
+            : base.copyWith(
+                top: math.max(base.top, HoverableItem.liftRoom),
+                bottom: math.max(base.bottom, HoverableItem.liftRoom));
         final spacing = compact && widget.spacing == 16 ? 8.0 : widget.spacing;
         final ratio = widget.orientation == Orientation.portrait ? 3 / 4 : 16 / 9;
         var height = widget.cardHeight;
@@ -85,8 +128,9 @@ class _MediaShelfState extends State<MediaShelf> {
             itemBuilder: widget.itemBuilder,
           );
         }
+        _extent = width + spacing;
         return SizedBox(
-          height: height + padding.vertical,
+          height: height + widget.captionHeight + padding.vertical,
           child: ScrollableWidget(
             controller: _controller,
             offset: 0,

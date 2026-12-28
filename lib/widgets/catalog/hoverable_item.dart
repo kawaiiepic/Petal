@@ -1,8 +1,10 @@
+import 'package:petal/widgets/focus_lift.dart';
 import 'package:petal/widgets/ios/ios_context_menu.dart';
 import 'package:petal/widgets/media/artwork_frame.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
-class HoverableItem extends StatefulWidget {
+/// Artwork that lifts out of its shelf while hovered or focused.
+class HoverableItem extends StatelessWidget {
   final Widget? image;
   final Widget? extraWidget;
   final VoidCallback? onTap;
@@ -18,46 +20,39 @@ class HoverableItem extends StatefulWidget {
     this.extraWidget,
   });
 
-  @override
-  State<StatefulWidget> createState() => _HoverableItemState();
-}
-
-class _HoverableItemState extends State<HoverableItem> {
-  bool _isHovering = false;
+  /// Shelves keep this much space around a card so its lift is not clipped.
+  static const liftRoom = 14.0;
 
   @override
   Widget build(BuildContext context) {
-    final card = AspectRatio(
-      aspectRatio: widget.orientation == Orientation.portrait ? 3 / 4 : 16 / 9,
-      child: ArtworkFrame(
-        highlighted: _isHovering,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            AnimatedScale(
-              scale: _isHovering ? 1.07 : 1,
-              duration: const Duration(milliseconds: 250),
-              child: widget.image,
+    final card = FocusLift(
+      onTap: onTap,
+      builder: (context, lifted) => AspectRatio(
+        aspectRatio: orientation == Orientation.portrait ? 3 / 4 : 16 / 9,
+        child: AnimatedContainer(
+          duration: FocusLift.durationOf(context),
+          curve: Curves.easeOutCubic,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: lifted ? .45 : 0),
+                blurRadius: lifted ? 14 : 0,
+                offset: Offset(0, lifted ? 6 : 0),
+              ),
+            ],
+          ),
+          child: ArtworkFrame(
+            highlighted: lifted,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [?image, ?extraWidget],
             ),
-            if (widget.extraWidget != null) widget.extraWidget!,
-          ],
+          ),
         ),
       ),
     );
-
-    final tappable = MouseRegion(
-      onEnter: (_) => setState(() => _isHovering = true),
-      onExit: (_) => setState(() => _isHovering = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: card,
-      ),
-    );
-
-    if (widget.contextItems == null || widget.contextItems!.isEmpty)
-      return tappable;
-
-    return PetalContextMenu(items: widget.contextItems!, child: tappable);
+    if (contextItems == null || contextItems!.isEmpty) return card;
+    return PetalContextMenu(items: contextItems!, child: card);
   }
 }

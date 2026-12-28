@@ -47,7 +47,7 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
   final _delay = TextEditingController();
   final _custom = <TextEditingController>{};
   late double _size, _outline, _bottom;
-  late bool _background, _enabled, _preferDownloads, _autoRecover, _seekPreviews;
+  late bool _background, _enabled, _preferDownloads, _autoRecover, _seekPreviews, _skipBackSubtitles;
   late SourceMode _source;
   late ChapterMode _chapters;
   late int _countdown;
@@ -83,6 +83,7 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
     _preferDownloads = p.preferDownloads;
     _autoRecover = p.autoRecover;
     _seekPreviews = p.seekPreviews;
+    _skipBackSubtitles = p.skipBackSubtitles;
     _countdown = p.autoplaySeconds;
     _chapters = p.chapterMode;
     if (!_languages.containsKey(_audio.text)) _custom.add(_audio);
@@ -154,6 +155,7 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
         preferDownloads: _preferDownloads,
         autoRecover: _autoRecover,
         seekPreviews: _seekPreviews,
+        skipBackSubtitles: _skipBackSubtitles,
         autoplaySeconds: _countdown,
         chapterMode: _chapters,
       );
@@ -340,6 +342,8 @@ class _PlaybackPreferencesCardState extends State<PlaybackPreferencesCard> {
       if (SeekPreview.supported)
         _row('Preview pictures on the seek bar', PetalSwitch(value: _seekPreviews,
           onChanged: (value) => _change(() => _seekPreviews = value))),
+        _row('Show subtitles briefly after skipping back', PetalSwitch(value: _skipBackSubtitles,
+          onChanged: (value) => _change(() => _skipBackSubtitles = value))),
       _row('Autoplay next episode', PetalPicker<int>(
         title: 'Autoplay next episode', value: _countdown,
         options: {for (final s in PlaybackPreferences.countdowns) s: s == 0 ? 'Off' : '$s seconds'},

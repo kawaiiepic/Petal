@@ -4,29 +4,37 @@ import 'package:shared_preferences/shared_preferences.dart';
 class AppTheme {
   static final ValueNotifier<ThemeMode> mode = ValueNotifier(ThemeMode.system);
 
-  static final lightScheme = ColorSchemes.lightGray.pink.copyWith(
-    primary: () => const Color(0xFFB51258),
+  /// Artwork supplies the colour; controls stay monochrome.
+  static final lightScheme = ColorSchemes.lightNeutral.copyWith(
+    primary: () => const Color(0xFF1C1C1E),
     primaryForeground: () => const Color(0xFFFFFFFF),
+    background: () => const Color(0xFFFFFFFF),
+    mutedForeground: () => const Color(0xFF68686E),
   );
 
-  static final darkScheme = ColorSchemes.darkGray.pink.copyWith(
-    background: () => const Color(0xFF100C15),
-    card: () => const Color(0xFF1B1423),
-    popover: () => const Color(0xFF22192B),
-    secondary: () => const Color(0xFF291D35),
-    muted: () => const Color(0xFF251D2D),
-    accent: () => const Color(0xFF362545),
-    border: () => const Color(0xFF3C3046),
-    input: () => const Color(0xFF3C3046),
+  static final darkScheme = ColorSchemes.darkNeutral.copyWith(
+    primary: () => const Color(0xFFFFFFFF),
+    primaryForeground: () => const Color(0xFF000000),
+    background: () => const Color(0xFF000000),
+    card: () => const Color(0xFF1C1C1E),
+    popover: () => const Color(0xFF242426),
+    secondary: () => const Color(0xFF2C2C2E),
+    muted: () => const Color(0xFF1C1C1E),
+    mutedForeground: () => const Color(0xFFA1A1A8),
+    accent: () => const Color(0xFF2C2C2E),
+    border: () => const Color(0xFF3A3A3C),
+    input: () => const Color(0xFF3A3A3C),
   );
 
-  static final desktopDarkScheme = ColorSchemes.darkGray.pink.copyWith(
-    primary: () => const Color(0xFFFF80AC),
-    primaryForeground: () => const Color(0xFF300C1C),
+  static final desktopDarkScheme = darkScheme.copyWith(
     background: () => const Color(0xFF101113),
     card: () => const Color(0xFF1B1D20),
     popover: () => const Color(0xFF25272B),
   );
+
+  /// Switches need a colour of their own: a monochrome track would hide the
+  /// white thumb.
+  static const switchOn = Color(0xFF34C759);
 
   static const _prefsKey = 'theme_mode';
 

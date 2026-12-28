@@ -199,7 +199,7 @@ class _FriendsListState extends State<_FriendsList> {
     );
     final onAccent =
         CupertinoTheme.of(context).primaryColor.computeLuminance() > .25
-        ? const Color(0xFF300C1C)
+        ? CupertinoColors.black
         : CupertinoColors.white;
     final list = data, inviteOnly = widget.partyCode != null;
     final code = list?.hosting;

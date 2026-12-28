@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:petal/models/catalog.dart';
 import 'package:petal/models/catalog_item.dart';
 import 'package:petal/widgets/catalog/catalog_item_widget.dart';
@@ -23,13 +24,18 @@ class CatalogRow extends StatelessWidget {
         : '${type[0].toUpperCase()}${type.substring(1)}';
     final ranked = catalog?.id == 'top';
     final labelText = ranked
-        ? 'Popular ${type == 'movie' ? 'Movies' : 'TV Shows'}'
+        ? 'Top 10 ${type == 'movie' ? 'Movies' : 'TV Shows'}'
         : catalog == null
         ? 'Popular ― Movie'
         : '${catalog!.name} ― $label';
+    final count = catalogItems?.length ?? 10;
     return HomeSection.posters(
       title: title ?? labelText,
-      itemCount: catalogItems?.length ?? 10,
+      // The chart stops at ten; its heading opens the rest.
+      onOpen: ranked
+          ? () => context.push('/petal-catalog?type=${type == 'movie' ? 'movie' : 'tv'}')
+          : null,
+      itemCount: ranked && count > 10 ? 10 : count,
       itemBuilder: (context, index) {
         final item = catalogItems?[index];
         return CatalogItemWidget(

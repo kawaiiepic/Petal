@@ -23,14 +23,18 @@ class OverviewHeroActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = TvLayout.isCompact(context);
     return Wrap(
+      alignment: compact ? WrapAlignment.center : WrapAlignment.start,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
-      runSpacing: 8,
+      runSpacing: 12,
       children: [
-        play,
-        if (tmdbId != null && title != null && !TvLayout.isCompact(context))
-          MediaTabPinButton(tmdbId: tmdbId!, type: mediaType, title: title!),
+        // Phones give playback its own full-width line.
+        if (compact)
+          SizedBox(width: 320, child: play)
+        else
+          play,
         if (tmdbId != null)
           LibraryActions(
             tmdbId: tmdbId!,
@@ -38,6 +42,8 @@ class OverviewHeroActions extends StatelessWidget {
             show: show,
             title: title,
           ),
+        if (tmdbId != null && title != null && !TvLayout.isCompact(context))
+          MediaTabPinButton(tmdbId: tmdbId!, type: mediaType, title: title!),
       ],
     );
   }

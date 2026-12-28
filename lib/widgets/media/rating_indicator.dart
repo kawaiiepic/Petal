@@ -29,7 +29,7 @@ class RatingIndicator extends StatelessWidget {
             child: const Icon(
               LucideIcons.thumbsUp,
               size: 16,
-              color: Colors.pink,
+              color: Colors.white,
             ),
           ),
         ),

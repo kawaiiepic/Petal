@@ -12,7 +12,7 @@ class HomeLayout extends ChangeNotifier {
     'surprise': 'Surprise me',
     'stats': 'Statistics',
     'upcoming': 'Upcoming',
-    'deck': 'On Deck',
+    'deck': 'Continue Watching',
     'start': 'Start now',
     'watchlist': 'Watchlist',
     'liked': 'Liked',

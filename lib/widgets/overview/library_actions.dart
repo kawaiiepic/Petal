@@ -27,6 +27,18 @@ class LibraryActions extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: 8,
       children: [
+        ValueListenableBuilder(
+          valueListenable: UserLibrary.watchlist,
+          builder: (context, _, __) {
+            final saved = UserLibrary.isInWatchlist(tmdbId, mediaType);
+            return LibraryActionButton(
+              label: saved ? 'Remove from watchlist' : 'Add to watchlist',
+              icon: saved ? LucideIcons.check : LucideIcons.plus,
+              active: saved,
+              onTap: () => UserLibrary.toggleWatchlist(tmdbId, mediaType),
+            );
+          },
+        ),
         ListenableBuilder(
           listenable: Listenable.merge([
             BackendCache.watchHistory, UserLibrary.pendingWatched,
@@ -35,23 +47,11 @@ class LibraryActions extends StatelessWidget {
             final watched = UserLibrary.isWatched(tmdbId, mediaType, totalEpisodes: show?.numberOfEpisodes);
             return LibraryActionButton(
               label: watched ? 'Mark as unwatched' : 'Mark as watched',
-              icon: LucideIcons.check,
+              icon: LucideIcons.eye,
               active: watched,
               busy: UserLibrary.isChangingWatched(tmdbId, mediaType),
               onTap: () =>
                   UserLibrary.toggleWatched(tmdbId, mediaType, show: show, watched: watched),
-            );
-          },
-        ),
-        ValueListenableBuilder(
-          valueListenable: UserLibrary.watchlist,
-          builder: (context, _, __) {
-            final saved = UserLibrary.isInWatchlist(tmdbId, mediaType);
-            return LibraryActionButton(
-              label: saved ? 'Remove from watchlist' : 'Add to watchlist',
-              icon: LucideIcons.bookmark,
-              active: saved,
-              onTap: () => UserLibrary.toggleWatchlist(tmdbId, mediaType),
             );
           },
         ),

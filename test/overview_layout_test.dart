@@ -43,16 +43,15 @@ void main() {
                       type: MediaType.movie,
                       id: null,
                       title: title,
+                      genres: ['Drama'],
+                      synopsis: 'The synopsis',
+                      facts: ['2024'],
                       actions: OverviewHeroActions(
                         mediaType: MediaType.movie,
                         play: Text('Resume'),
                       ),
                     ),
                     OverviewDetails(
-                      facts: const [],
-                      rating: 0,
-                      genres: const [],
-                      overview: 'The synopsis',
                       onSource: () => selected = true,
                       onDownload: () {},
                       affinity: const Text('75% taste match'),
@@ -72,9 +71,11 @@ void main() {
         lessThan(tester.getTopLeft(find.text('Resume')).dy),
       );
       expect(
-        tester.getBottomLeft(find.text('75% taste match')).dy,
+        tester.getBottomLeft(find.text('Resume')).dy,
         lessThan(tester.getTopLeft(find.text('The synopsis')).dy),
       );
+      expect(find.text('Movie · Drama'), findsOneWidget);
+      expect(find.text('75% taste match'), findsOneWidget);
       await tester.tap(find.text('Source'));
       expect(selected, isTrue);
     },

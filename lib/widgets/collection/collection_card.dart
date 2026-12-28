@@ -61,7 +61,7 @@ class CollectionCard extends StatelessWidget {
       playback: true,
       episodeLabel: episode == null
           ? 'Series'
-          : 'S${episode.season} · E${episode.episode}',
+          : 'S${episode.season}, E${episode.episode}',
       durationLabel: WatchMeta.minutes(runtime),
       progress: episode?.completion,
       remainingLabel: finished

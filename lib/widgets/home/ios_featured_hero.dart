@@ -87,7 +87,7 @@ class _IosFeaturedHeroState extends State<IosFeaturedHero> {
 
     final viewportHeight = MediaQuery.sizeOf(context).height;
     final largeType = MediaQuery.textScalerOf(context).scale(14) > 21;
-    final height = (viewportHeight * .60).clamp(largeType ? 420.0 : 350.0, 1000.0);
+    final height = (viewportHeight * .72).clamp(largeType ? 420.0 : 350.0, 1000.0);
     // Keep controls above the dock on unusually short viewports.
     final dockTop =
         viewportHeight -
@@ -185,10 +185,10 @@ class _IosFeaturedHeroState extends State<IosFeaturedHero> {
               colors: [
                 const Color(0x99000000),
                 const Color(0x00000000),
-                const Color(0xD9090A0C),
+                background.withValues(alpha: .7),
                 background,
               ],
-              stops: const [0, .32, .96, 1],
+              stops: const [0, .32, .74, 1],
             ),
           ),
         ),

@@ -71,8 +71,8 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Season 1 · 12 episodes'), findsOneWidget);
-      await tester.tap(find.text('Season 1 · 12 episodes'));
+      expect(find.text('Season 1'), findsOneWidget);
+      await tester.tap(find.text('Season 1'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Season 2 · 1 episode'));
       await tester.pumpAndSettle();
