@@ -157,6 +157,7 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard>
           '/player?media=${state.tmdbId}&s=${next.season}&e=${next.episode}${next.completion > 0.0 && next.completion < 1.0 ? '&p=${next.completion}' : ''}',
         );
       },
+      badge: isNew ? 'New' : null,
       imageUrl: _artwork(show?.backdropPath) ?? episode?.stillUrl ?? _artwork(show?.posterPath),
       label: show?.name ?? episode?.name,
       semanticLabel: [
@@ -170,7 +171,7 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard>
         bottom: 0,
         child: WatchMetaOverlay(
           playback: true,
-          badge: isNew ? 'New' : null,
+          onKeyArt: true,
           progress: next?.completion,
           episodeLabel: next == null ? null : 'S${next.season}, E${next.episode}',
           durationLabel: _timeLeft(runtime, completion),
@@ -223,6 +224,7 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard>
         bottom: 0,
         child: WatchMetaOverlay(
           playback: true,
+          onKeyArt: true,
           progress: state.completion,
           durationLabel: _timeLeft(snapshot.data?.runtime ?? 0, state.completion),
         ),

@@ -82,10 +82,11 @@ class WatchlistLandscapeCard extends StatelessWidget {
                   right: 0,
                   bottom: 0,
                   child: ArtworkCaption(
+                    onKeyArt: true,
                     child: Text(
                       'In Watchlist',
-                      style: TextStyle(color: Colors.white, fontSize: 12,
-                          fontWeight: FontWeight.w600),
+                      style: TextStyle(color: ArtworkCaption.keyArtColor,
+                          fontSize: 13, fontWeight: FontWeight.w500),
                     ),
                   ),
                 )

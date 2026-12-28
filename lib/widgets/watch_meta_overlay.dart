@@ -8,8 +8,8 @@ class WatchMetaOverlay extends StatelessWidget {
   final bool playback;
   final double? progress;
 
-  /// Short status, such as "New", ahead of the episode number.
-  final String? badge;
+  /// Quieter caption for cards that show the title as key art.
+  final bool onKeyArt;
 
   const WatchMetaOverlay({
     super.key,
@@ -18,7 +18,7 @@ class WatchMetaOverlay extends StatelessWidget {
     this.remainingLabel,
     this.playback = false,
     this.progress,
-    this.badge,
+    this.onKeyArt = false,
   });
 
   @override
@@ -58,12 +58,16 @@ class WatchMetaOverlay extends StatelessWidget {
   }
 
   Widget _playback(BuildContext context, String left, String right) => ArtworkCaption(
+    onKeyArt: onKeyArt,
     child: Row(
       spacing: 6,
       children: [
-        const Icon(BootstrapIcons.playFill, color: Colors.white, size: 15),
+        Icon(
+          BootstrapIcons.playFill,
+          color: onKeyArt ? ArtworkCaption.keyArtColor : Colors.white,
+          size: 15,
+        ),
         if (progress case final value? when value > 0 && value < 1) _bar(value),
-        if (badge case final text?) _badge(text),
         if (left.isNotEmpty) Expanded(child: _captionText(left)),
         if (right.isNotEmpty)
           Expanded(child: _captionText(right, secondary: true)),
@@ -94,26 +98,19 @@ class WatchMetaOverlay extends StatelessWidget {
     ),
   );
 
-  Widget _badge(String text) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: const Color(0x4DFFFFFF),
-      borderRadius: BorderRadius.circular(4),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      child: _captionText(text),
-    ),
-  );
-
   Widget _captionText(String text, {bool secondary = false}) => Text(
     text,
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
     textAlign: secondary ? TextAlign.end : TextAlign.start,
     style: TextStyle(
-      color: secondary ? const Color(0xFFD7D9DE) : Colors.white,
-      fontSize: 12,
-      fontWeight: FontWeight.w600,
+      color: secondary
+          ? const Color(0xFFD7D9DE)
+          : onKeyArt
+          ? ArtworkCaption.keyArtColor
+          : Colors.white,
+      fontSize: onKeyArt ? 13 : 12,
+      fontWeight: onKeyArt ? FontWeight.w500 : FontWeight.w600,
     ),
   );
 

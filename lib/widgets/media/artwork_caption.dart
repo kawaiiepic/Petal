@@ -2,12 +2,23 @@ import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
 /// A readable bottom caption that fades into the artwork above it.
 class ArtworkCaption extends StatelessWidget {
-  const ArtworkCaption({super.key, required this.child});
+  const ArtworkCaption({super.key, required this.child, this.onKeyArt = false});
+
+  /// Text color for captions on key art.
+  static const keyArtColor = Color(0xD9FFFFFF);
 
   final Widget child;
 
+  /// Key art cards bring their own shade and keep a service logo in the corner.
+  final bool onKeyArt;
+
   @override
-  Widget build(BuildContext context) => DecoratedBox(
+  Widget build(BuildContext context) => onKeyArt
+      ? Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 40, 11),
+          child: child,
+        )
+      : DecoratedBox(
     decoration: const BoxDecoration(
       gradient: LinearGradient(
         begin: Alignment.topCenter,

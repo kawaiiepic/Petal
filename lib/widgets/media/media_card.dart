@@ -48,6 +48,9 @@ class MediaCard extends StatefulWidget {
   /// Anchors the title artwork this far above the bottom edge, as key art,
   /// and falls back to [label] when the title has none.
   final double? titleBottom;
+
+  /// Short status in the top left of key art, such as "New".
+  final String? badge;
   final String? logoUrl;
 
   const MediaCard({
@@ -68,6 +71,7 @@ class MediaCard extends StatefulWidget {
     this.topRightAccessory,
     this.showPlatform = true,
     this.titleBottom,
+    this.badge,
     this.isLoading = false,
     this.progress,
     this.showProgress = true,
@@ -482,7 +486,7 @@ class _MediaCardState extends State<MediaCard> {
       const Positioned.fill(child: DecoratedBox(
         decoration: BoxDecoration(gradient: LinearGradient(
           begin: Alignment.topCenter, end: Alignment.bottomCenter,
-          colors: [Color(0x00000000), Color(0x99000000)], stops: [.35, 1],
+          colors: [Color(0x00000000), Color(0xB3000000)], stops: [.35, 1],
         )),
       )),
       Positioned(
@@ -503,6 +507,21 @@ class _MediaCardState extends State<MediaCard> {
           ),
         ))),
       ),
+      if (widget.badge case final badge?)
+        Positioned(
+          top: 10, left: 10,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: const Color(0x99000000),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: Text(badge, style: const TextStyle(color: Colors.white,
+                  fontSize: 11, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ),
     ];
   }
 
@@ -577,7 +596,7 @@ class _MediaCardState extends State<MediaCard> {
                     ),
                   if (_resolvedId != null && widget.target != null)
                     Positioned(
-                      top: 48,
+                      top: widget.titleBottom == null ? 48 : 12,
                       right: 12,
                       child: RatingIndicator(
                         tmdbId: _resolvedId!,
@@ -586,7 +605,8 @@ class _MediaCardState extends State<MediaCard> {
                     ),
                   if (_platform != null || widget.topRightAccessory != null)
                     Positioned(
-                      top: 8,
+                      top: widget.titleBottom == null ? 8 : null,
+                      bottom: widget.titleBottom == null ? null : 8,
                       right: 8,
                       child: FutureBuilder<MediaPlatform?>(
                         future: _platform,
@@ -604,7 +624,9 @@ class _MediaCardState extends State<MediaCard> {
                               if (platform != null)
                                 SizedBox.square(
                                   dimension: 21,
-                                  child: MediaPlatformBadge(platform: platform),
+                                  child: widget.titleBottom == null
+                                      ? MediaPlatformBadge(platform: platform)
+                                      : ClipOval(child: MediaPlatformBadge(platform: platform)),
                                 ),
                             ],
                           );
