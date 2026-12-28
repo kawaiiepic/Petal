@@ -87,8 +87,12 @@ void main() {
       'logos': [
         {'file_path': '/logo.png'},
       ],
+      'backdrops': [
+        {'file_path': '/titled.jpg', 'iso_639_1': 'en'},
+      ],
     });
     expect(await TMDB.titleLogo(27, MediaType.movie), endsWith('/logo.png'));
+    expect(await TMDB.titledBackdrop(27, MediaType.movie), endsWith('/titled.jpg'));
     expect(
       adapter.requests.single.queryParameters['url'],
       '/movie/27/images?include_image_language=en,null',

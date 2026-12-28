@@ -29,6 +29,19 @@ class TmdbImages {
     return candidates.firstOrNull;
   }
 
+  /// Wide artwork with the English title already drawn on it. TMDB tags images
+  /// that contain text with its language.
+  TmdbImage? get titledBackdrop {
+    final candidates = backdrops
+        .where((image) => image.iso6391 == 'en' && image.filePath.isNotEmpty)
+        .toList();
+    candidates.sort((a, b) {
+      final rating = b.voteAverage.compareTo(a.voteAverage);
+      return rating != 0 ? rating : b.width.compareTo(a.width);
+    });
+    return candidates.firstOrNull;
+  }
+
   factory TmdbImages.fromJson(Map<String, dynamic> json) => TmdbImages(
     backdrops: (json['backdrops'] as List? ?? [])
         .map((e) => TmdbImage.fromJson(e))

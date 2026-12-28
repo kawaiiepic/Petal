@@ -16,6 +16,20 @@ void main() {
     expect(images.preferredLogo!.filePath, '/neutral.png');
   });
 
+  test('titled backdrops are English, best rated, and never textless', () {
+    final images = TmdbImages.fromJson({
+      'backdrops': [
+        {'file_path': '/clean.jpg', 'iso_639_1': null, 'vote_average': 10},
+        {'file_path': '/french.jpg', 'iso_639_1': 'fr', 'vote_average': 9},
+        {'file_path': '/low.jpg', 'iso_639_1': 'en', 'vote_average': 3},
+        {'file_path': '/best.jpg', 'iso_639_1': 'en', 'vote_average': 6},
+      ],
+    });
+    expect(images.titledBackdrop!.filePath, '/best.jpg');
+    images.backdrops.removeWhere((image) => image.iso6391 == 'en');
+    expect(images.titledBackdrop, isNull);
+  });
+
   test('empty paths are ignored and ties use resolution', () {
     final images = TmdbImages.fromJson({
       'logos': [

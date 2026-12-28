@@ -200,6 +200,11 @@ Continue Watching and In Progress cards play the selected episode or movie from
 its saved position. Their context menu has Restart and a link to the title;
 overview Play uses the cached resume position.
 
+Cards in Home's Continue Watching shelf set `titledArtwork`, which prefers TMDB's
+best rated English backdrop because it already includes the title. The plain
+backdrop shows until that image loads. The separate title logo returns when TMDB
+has no such backdrop or it fails to load. Logo and backdrop share one request.
+
 The player seek slider commits its final drag value on pointer release even when
 shadcn suppresses an equal-value `onChangeEnd` callback. A release sends one seek;
 cancellation sends none. It awaits the native command, handles failure, and ignores

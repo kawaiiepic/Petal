@@ -54,6 +54,51 @@ void main() {
     expect(await width(6), 780);
   });
 
+  testWidgets('titled artwork replaces the separate title until it fails', (tester) async {
+    Widget card(int id) => harness(MediaCard(
+      key: ValueKey(id),
+      imageUrl: 'https://image.tmdb.org/t/p/w780/clean.jpg',
+      label: 'Separate title',
+      orientation: Orientation.landscape,
+      titleBottom: 36,
+      titledArtwork: true,
+      showPlatform: false,
+      target: MediaCardTarget(tmdbId: id, type: MediaType.movie),
+    ));
+    Finder titled() => find.byWidgetPredicate((widget) =>
+        widget is CachedNetworkImage && widget.imageUrl.contains('titled.jpg'));
+
+    adapter.respond = (_) => jsonBody({
+      'logos': [],
+      'backdrops': [
+        {'file_path': '/titled.jpg', 'iso_639_1': 'en'},
+      ],
+    });
+    await tester.pumpWidget(card(42));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
+    expect(titled(), findsOneWidget);
+    expect(find.text('Separate title'), findsNothing);
+
+    tester.widget<CachedNetworkImage>(titled()).errorListener!(Exception('missing'));
+    await tester.pump();
+    await tester.pump();
+    expect(titled(), findsNothing);
+    expect(find.text('Separate title'), findsOneWidget);
+
+    adapter.respond = (_) => jsonBody({
+      'logos': [],
+      'backdrops': [
+        {'file_path': '/titled.jpg', 'iso_639_1': null},
+      ],
+    });
+    await tester.pumpWidget(card(43));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
+    expect(titled(), findsNothing);
+    expect(find.text('Separate title'), findsOneWidget);
+  });
+
   testWidgets('covers show their title only when artwork is unavailable', (tester) async {
     const title = 'A title with no cover';
     await tester.pumpWidget(harness(const MediaCard(showTitleOnArtworkError: true, label: title, isLoading: true)));

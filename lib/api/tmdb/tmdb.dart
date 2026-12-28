@@ -6,10 +6,10 @@ import 'package:petal/api/cache/async_cache.dart';
 import 'package:petal/api/tmdb/metadata_request_queue.dart';
 import 'package:petal/models/media_type.dart';
 import 'package:petal/models/tmdb/images.dart';
+import 'package:petal/models/tmdb/tmdb_images.dart';
 import 'package:petal/models/tmdb/media_platform.dart';
 import 'package:petal/models/tmdb/tmdb_episode.dart';
 import 'package:petal/models/tmdb/tmdb_image_urls.dart';
-import 'package:petal/models/tmdb/tmdb_images.dart';
 import 'package:petal/models/tmdb/tmdb_movie.dart';
 import 'package:petal/models/tmdb/tmdb_person.dart';
 import 'package:petal/models/tmdb/tmdb_search_result.dart';
@@ -48,20 +48,29 @@ class TMDB {
     imageData.clear();
   }
 
-  static Future<String?> titleLogo(int tmdbId, MediaType type) async {
+  static Future<String?> titleLogo(int tmdbId, MediaType type) async =>
+      (await _images(tmdbId, type))?.preferredLogo?.url;
+
+  /// Shares its request with [titleLogo].
+  static Future<String?> titledBackdrop(int tmdbId, MediaType type) async =>
+      (await _images(tmdbId, type))?.titledBackdrop?.url;
+
+  static Future<TmdbImages?> _images(int tmdbId, MediaType type) async {
     final path = '/${type == MediaType.movie ? 'movie' : 'tv'}/$tmdbId';
     // Reuse details if available, but don't request credits, recommendations
     // and videos merely to decorate a thumbnail.
     if (_requests.peek('$path$_details') != null) {
-      final images = type == MediaType.movie
+      return type == MediaType.movie
           ? (await movie(tmdbId)).images
           : (await tvShow(tmdbId)).images;
-      return images?.preferredLogo?.url;
     }
     final response = await tmdbApi('$path/images?include_image_language=en,null', decoration: true);
     final data = response.data;
     if (data is! Map) return null;
-    return TmdbImages.fromJson({'logos': data['logos']}).preferredLogo?.url;
+    return TmdbImages.fromJson({
+      'logos': data['logos'],
+      'backdrops': data['backdrops'],
+    });
   }
 
   /// Prefer the original network for TV. For other titles, only show a

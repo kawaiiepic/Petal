@@ -130,6 +130,7 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard>
       primaryActionLabel: 'Play',
       showProgress: false,
       titleBottom: 36,
+      titledArtwork: true,
       target: MediaCardTarget(
         tmdbId: state.tmdbId,
         type: state.mediaType,
@@ -198,6 +199,7 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard>
       primaryActionLabel: 'Play',
       showProgress: false,
       titleBottom: 36,
+      titledArtwork: true,
       target: MediaCardTarget(tmdbId: state.tmdbId, type: state.mediaType),
       extraContextItems: [
         MenuButton(

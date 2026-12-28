@@ -92,6 +92,7 @@ class WatchlistLandscapeCard extends StatelessWidget {
                 )
               : null,
           titleBottom: openEpisode ? 36 : 12,
+          titledArtwork: openEpisode,
           label: name,
           target: MediaCardTarget(
             tmdbId: item.tmdbId,

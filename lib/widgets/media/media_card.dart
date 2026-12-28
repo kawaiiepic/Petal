@@ -1,3 +1,6 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:petal/api/api.dart';
+import 'package:petal/utils/thumbnail_url.dart';
 import 'package:petal/widgets/media/rating_menu.dart';
 import 'package:petal/api/history_actions.dart';
 import 'package:petal/widgets/media/media_progress_bar.dart';
@@ -49,6 +52,10 @@ class MediaCard extends StatefulWidget {
   /// and falls back to [label] when the title has none.
   final double? titleBottom;
 
+  /// Prefers artwork that already includes the title over [imageUrl] with a
+  /// separate logo, when TMDB has some.
+  final bool titledArtwork;
+
   /// Short status in the top left of key art, such as "New".
   final String? badge;
   final String? logoUrl;
@@ -71,6 +78,7 @@ class MediaCard extends StatefulWidget {
     this.topRightAccessory,
     this.showPlatform = true,
     this.titleBottom,
+    this.titledArtwork = false,
     this.badge,
     this.isLoading = false,
     this.progress,
@@ -92,6 +100,8 @@ class _MediaCardState extends State<MediaCard> {
 
   Future<int?>? _idFuture;
   Future<String?>? _logo;
+  String? _titledUrl;
+  bool _titledPending = false;
   Future<MediaPlatform?>? _platform;
   String? _region;
   bool _regionReady = false;
@@ -131,6 +141,7 @@ class _MediaCardState extends State<MediaCard> {
         oldWidget.orientation != widget.orientation ||
         oldWidget.showLogo != widget.showLogo ||
         oldWidget.logoUrl != widget.logoUrl ||
+        oldWidget.titledArtwork != widget.titledArtwork ||
         oldWidget.isLoading != widget.isLoading ||
         oldWidget.target?.totalEpisodes != widget.target?.totalEpisodes) {
       _load();
@@ -147,6 +158,8 @@ class _MediaCardState extends State<MediaCard> {
     _totalEpisodes = widget.target?.totalEpisodes;
     _resolvedId = widget.target?.tmdbId;
     _logo = null;
+    _titledUrl = null;
+    _titledPending = false;
     if (_regionReady) _loadPlatform();
     if (widget.isLoading) return;
     _resolveProgressTarget();
@@ -158,8 +171,30 @@ class _MediaCardState extends State<MediaCard> {
       _logo = _resolveId().then(
         (id) => id == null ? null : TMDB.titleLogo(id, type),
       );
+      if (widget.titledArtwork) _loadTitledArtwork(type);
     }
   }
+
+  Future<void> _loadTitledArtwork(MediaType type) async {
+    final generation = _generation;
+    _titledPending = true;
+    String? url;
+    try {
+      final id = await _resolveId();
+      if (id != null) url = await TMDB.titledBackdrop(id, type);
+    } catch (_) {
+      // The plain artwork and separate title remain.
+    }
+    if (!mounted || generation != _generation) return;
+    setState(() {
+      _titledPending = false;
+      _titledUrl = url;
+    });
+  }
+
+  void _titledArtworkFailed(String url) => Future.microtask(() {
+    if (mounted && _titledUrl == url) setState(() => _titledUrl = null);
+  });
 
   void _loadPlatform() {
     _platform = null;
@@ -489,7 +524,7 @@ class _MediaCardState extends State<MediaCard> {
           colors: [Color(0x00000000), Color(0xB3000000)], stops: [.35, 1],
         )),
       )),
-      Positioned(
+      if (!_titledPending && _titledUrl == null) Positioned(
         left: 12, right: 12, bottom: bottom,
         child: IgnorePointer(child: SizedBox(height: 46, child: Align(
           alignment: Alignment.bottomLeft,
@@ -642,11 +677,28 @@ class _MediaCardState extends State<MediaCard> {
                     // Allow for the hover lift and reuse decodes across similar card sizes.
                     final pixels = bounds.maxWidth * MediaQuery.devicePixelRatioOf(context) * 1.07;
                     final width = pixels.isFinite ? ((pixels / 64).ceil() * 64).clamp(64, 780) : 780;
-                    return MediaArtwork(
+                    final plain = MediaArtwork(
                       imageUrl: widget.imageUrl,
                       fallbackTitle: widget.showTitleOnArtworkError ? widget.label : null,
                       monogramTitle: widget.showTitleOnArtworkError ? null : widget.label,
                       cacheWidth: width,
+                    );
+                    final titled = _titledUrl;
+                    if (titled == null) return plain;
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        plain,
+                        CachedNetworkImage(
+                          imageUrl: thumbnailUrl(Api.proxyImage(titled), width),
+                          fit: BoxFit.cover,
+                          memCacheWidth: width,
+                          fadeInDuration: const Duration(milliseconds: 200),
+                          placeholder: (_, _) => const SizedBox.shrink(),
+                          errorWidget: (_, _, _) => const SizedBox.shrink(),
+                          errorListener: (_) => _titledArtworkFailed(titled),
+                        ),
+                      ],
                     );
                   }),
       ),
