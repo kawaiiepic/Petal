@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
@@ -13,10 +14,27 @@ class SeekPreview {
   static const step = Duration(seconds: 5);
   static const _keep = 120;
 
-  /// Pointer hover and spare decoding power make this a desktop feature.
-  static bool get supported => !kIsWeb && const {
-    TargetPlatform.linux, TargetPlatform.windows, TargetPlatform.macOS,
-  }.contains(defaultTargetPlatform);
+  /// Web playback has no second native player to take frames from.
+  static bool get supported => !kIsWeb;
+
+  /// How long an unused second player stays connected. Phones let go sooner to
+  /// save battery and memory.
+  static Duration get idle => const {
+    TargetPlatform.android, TargetPlatform.iOS,
+  }.contains(defaultTargetPlatform)
+      ? const Duration(seconds: 30) : const Duration(minutes: 2);
+
+  /// Shrinks frames to [_width] before they are copied out of the player.
+  /// The Android and iOS builds of mpv leave out ffmpeg's scale filter, so this
+  /// uses mpv's own format filter, which needs both dimensions.
+  @visibleForTesting
+  static String? shrink(int width, int height) {
+    if (width <= _width || height <= 0) return null;
+    final scaled = math.max(2, (_width * height / width / 2).round() * 2);
+    return 'format=convert=yes:w=$_width:h=$scaled:dw=$_width:dh=$scaled';
+  }
+
+  static const _width = 640;
 
   final _frames = LinkedHashMap<int, Uint8List>();
   Player? _player;
@@ -92,16 +110,17 @@ class SeekPreview {
     final player = Player(
       configuration: const PlayerConfiguration(
         muted: true, bufferSize: 4 * 1024 * 1024, vo: 'null',
+        // The main player owns the audio session.
+        iosManageAudioSession: false,
       ),
     );
     try {
       final native = player.platform as NativePlayer;
       for (final (name, value) in const [
-        ('vid', 'auto'), ('aid', 'no'), ('sid', 'no'), ('hwdec', 'no'),
+        ('ao', 'null'), ('vid', 'auto'), ('aid', 'no'), ('sid', 'no'), ('hwdec', 'no'),
         ('hr-seek', 'no'), ('cache-on-disk', 'no'),
         ('vd-lavc-threads', '2'), ('vd-lavc-skiploopfilter', 'all'),
         ('cache-secs', '2'), ('demuxer-readahead-secs', '1'),
-        ('vf', 'scale=640:-2'),
       ]) {
         await native.setProperty(name, value);
       }
@@ -113,12 +132,28 @@ class SeekPreview {
           .startWithCurrent(player.state.duration)
           .firstWhere((d) => d > Duration.zero)
           .timeout(const Duration(seconds: 15));
+      final (width, height) = await _dimensions(native);
       if (_disposed) throw StateError('Closed');
+      final filter = shrink(width, height);
+      if (filter != null) await native.setProperty('vf', filter);
       return player;
     } catch (_) {
       unawaited(player.dispose());
       rethrow;
     }
+  }
+
+  /// Display size of the video, known once its first frame is decoded.
+  Future<(int, int)> _dimensions(NativePlayer native) async {
+    final elapsed = Stopwatch()..start();
+    while (!_disposed && elapsed.elapsed < const Duration(seconds: 15)) {
+      final width = int.tryParse(await native.getProperty('video-params/dw'));
+      final height = int.tryParse(await native.getProperty('video-params/dh'));
+      if (width != null && height != null && width > 0 && height > 0)
+        return (width, height);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+    }
+    throw StateError('No video');
   }
 
   Future<bool> _settled(NativePlayer native) async {

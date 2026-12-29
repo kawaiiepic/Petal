@@ -44,6 +44,7 @@ class _SeekSliderState extends State<SeekSlider> {
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   SeekPreview? _preview;
   Timer? _previewTimer, _restTimer;
+  late final AppLifecycleListener _lifecycle;
   double? _hover;
 
   bool get _previews =>
@@ -80,7 +81,7 @@ class _SeekSliderState extends State<SeekSlider> {
     }
     _preview!.warm();
     _restTimer?.cancel();
-    _restTimer = Timer(const Duration(minutes: 2), () => _preview?.rest());
+    _restTimer = Timer(SeekPreview.idle, () => _preview?.rest());
   }
 
   void _requestPreview() {
@@ -127,6 +128,8 @@ class _SeekSliderState extends State<SeekSlider> {
   @override
   void initState() {
     super.initState();
+    // Nothing can be dragged while the app is covered.
+    _lifecycle = AppLifecycleListener(onHide: () => _preview?.rest());
     _attachPlayer();
   }
 
@@ -208,6 +211,7 @@ class _SeekSliderState extends State<SeekSlider> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _previewTimer?.cancel();
     _restTimer?.cancel();
     _preview?.dispose();

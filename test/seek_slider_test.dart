@@ -9,6 +9,7 @@ import 'package:petal/api/seek_preview.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:petal/pages/player/overlay/seek_preview_card.dart';
 import 'package:petal/pages/player/overlay/seek_slider.dart';
 import 'package:shadcn_flutter/shadcn_flutter_experimental.dart';
 
@@ -112,7 +113,47 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await player.dispose();
     frame.dispose();
-  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+  }, variant: const TargetPlatformVariant({
+    TargetPlatform.linux, TargetPlatform.android, TargetPlatform.iOS,
+  }));
+
+  testWidgets('a finger drag shows the frame and time without a mouse', (tester) async {
+    late FakePreview preview;
+    SeekSlider.createPreview = (url) => preview = FakePreview(url)..loaded = true;
+    addTearDown(() => SeekSlider.createPreview = SeekPreview.new);
+    final native = FakeSeekPlayer();
+    native.state = native.state.copyWith(playlist: Playlist([Media('file:///a.mkv')]));
+    final player = Player(platformPlayer: native);
+    final frame = ValueNotifier<Uint8List?>(null);
+    await tester.pumpWidget(ShadcnApp(home: Scaffold(child: Center(child: SizedBox(
+      width: 360,
+      child: SeekSlider(player: player, visible: true, scrubFrame: frame))))));
+    final rect = tester.getRect(find.byType(GlassSlider));
+    final touch = await tester.startGesture(Offset(rect.left + 40, rect.center.dy));
+    await touch.moveBy(const Offset(80, 0));
+    await tester.pump();
+    await touch.moveBy(const Offset(60, 0));
+    await tester.pump();
+    expect(preview.requests, isNotEmpty);
+    expect(frame.value, same(preview.frame));
+    expect(find.byType(SeekPreviewCard), findsOneWidget);
+    await touch.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump();
+    expect(frame.value, isNull);
+    expect(find.byType(SeekPreviewCard), findsNothing);
+    expect(native.targets, hasLength(1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await player.dispose();
+    frame.dispose();
+  }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+
+  test('large frames shrink with a filter that mobile builds of mpv include', () {
+    expect(SeekPreview.shrink(1920, 1080), 'format=convert=yes:w=640:h=360:dw=640:dh=360');
+    expect(SeekPreview.shrink(3840, 1604), contains(':h=268:'));
+    expect(SeekPreview.shrink(640, 360), isNull);
+  });
 
   testWidgets(
     'releasing after a rendered drag sends the final position exactly once',
